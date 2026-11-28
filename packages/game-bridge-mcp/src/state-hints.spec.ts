@@ -71,6 +71,22 @@ describe('extractEnvironmentHints', () => {
     expect(extractEnvironmentHints(STATE, 10 * 60, [roomy])).not.toContain('已满');
   });
 
+  it('体力降到 25% 以下就提前提醒留回家余量；透支时说得更重（秋28）', () => {
+    const mk = (st: string) => `时间：第1年秋28日 13:00（Tue），天气：晴
+金钱：4302g  体力：${st}  生命：100/100
+## 位置
+地点：Farm (64,15)
+## 背包
+5: 木材 x22
+背包空位：10 个（共 36 格）`;
+    // 270 的 25% = 67.5，65 触发提前提醒
+    expect(extractEnvironmentHints(mk('65/270'), 13 * 60, [])).toContain('留够走回家');
+    // 100/270 不触发
+    expect(extractEnvironmentHints(mk('100/270'), 13 * 60, [])).not.toContain('留够走回家');
+    // 透支
+    expect(extractEnvironmentHints(mk('0/270'), 13 * 60, [])).toContain('透支');
+  });
+
   it('状态里有扭动的蚯蚓时，明说要先走到相邻格再 use_tool（冬2 17:50）', () => {
     const s = `时间：第1年冬2日 17:50（Tue），天气：雪
 金钱：4302g  体力：152/270  生命：100/100

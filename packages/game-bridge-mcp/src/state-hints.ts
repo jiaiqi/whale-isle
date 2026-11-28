@@ -445,6 +445,17 @@ export function extractEnvironmentHints(
 
   if (staminaM?.[1] !== undefined && staminaM[2] !== undefined && bag !== null) {
     const stamina = Number(staminaM[1]);
+    const staminaMax = Number(staminaM[2]);
+    // 真机 2026-11-28 秋28：回执里出现「⚠ 筋疲力尽了（体力 -16）：跑不动，只能慢走（速度不到平时
+    // 一半，回家要…）」——体力已经**透支**，回家都走不快，最后 13:40 就被迫收工。
+    // 原来的提示只在 stamina<=50 时给，等于「撞墙了才提醒」。这里提前一档（<=25%）说明余量，
+    // 只陈述体力与后果，不指定该做什么。
+    const ratio = staminaMax > 0 ? stamina / staminaMax : 1;
+    if (stamina <= 0) {
+      urgent.push(`体力已经透支（${stamina}/${staminaMax}）：再耗会「筋疲力尽」只能慢走，回家都变慢。这是今天最后一次能安全收工的窗口`);
+    } else if (ratio <= 0.25 && stamina > 50) {
+      urgent.push(`体力只剩 ${stamina}/${staminaMax}（约 ${Math.round(ratio * 100)}%）：留够走回家和收工的余量，别再开新的一段耗体大事`);
+    }
     if (stamina <= 50) {
       const edibles = listEdibleNames(bag);
       if (edibles.length > 0) {
