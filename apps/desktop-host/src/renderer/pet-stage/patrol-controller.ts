@@ -34,6 +34,16 @@ export interface PatrolStepInput {
   dragging: boolean;
   asleep: boolean;
   busy: boolean;
+  /**
+   * 角色是否允许水平镜像（V2-P2-11B 禁镜像闸门）。
+   *
+   * ★ 异色瞳角色（小星 Gemini 娘「观察者左紫右金」）的硬约束：运行时巡逻用
+   * CSS `scaleX(-1)` 镜像精灵，镜像会直接违反角色身份锁禁改项。
+   *
+   * 缺省视为允许 → 既有调用方与既有单测行为完全不变；
+   * 置 `false` 后 `flipX` 恒为 false（角色靠动画自带朝向表达方向，不靠镜像）。
+   */
+  mirrorAllowed?: boolean;
 }
 
 export interface PatrolState {
@@ -109,6 +119,8 @@ export function stepPatrol(
   rng: () => number = Math.random,
 ): PatrolStepResult {
   const eligible = canPatrol(input);
+  // 禁镜像闸门（V2-P2-11B）：任一层禁镜像则 flipX 恒为 false。
+  const mirrorAllowed = input.mirrorAllowed !== false;
   if (state.status === 'idle') {
     if (!eligible || now < state.nextAt) {
       return { state, dx: 0, flipX: false, walking: false, started: false, stopped: false };
@@ -123,7 +135,7 @@ export function stepPatrol(
       return {
         state: next,
         dx: 0,
-        flipX: input.facing !== null && input.facing !== (input.direction < 0 ? 'left' : 'right'),
+        flipX: mirrorAllowed && input.facing !== null && input.facing !== (input.direction < 0 ? 'left' : 'right'),
         walking: true,
         started: true,
         stopped: false,
@@ -166,7 +178,7 @@ export function stepPatrol(
     }
     x = clampX(x, input.bounds, input.workArea);
   }
-  const flipX = input.facing !== null && input.facing !== (direction < 0 ? 'left' : 'right');
+  const flipX = mirrorAllowed && input.facing !== null && input.facing !== (direction < 0 ? 'left' : 'right');
   return {
     state: { ...state, direction },
     dx: speed === null ? 0 : Math.round(x - input.bounds.x),

@@ -615,4 +615,21 @@
 | V2-P2-11 114 项动作清单 V2.0 原文 | — | 🔴 **缺失**，需 owner 提供；否则无法逐项编写 `PetActionScript` |
 | V2-P2-11 视频生成 Provider 指定 | — | 🔴 **未指定**，需给出已授权 API / 凭据状态 / 首期预算上限；未指定前不得批量提交付费任务 |
 | V2-P2-11 阶段 B 五项动作闭环 | `[REAL-DEVICE]` | 🚫 待 Provider 指定后开工（帧归一化 + 透明编码 + 运行时接线） |
-| V2-P2-11 运行时 `mirrorAllowed` 接线（`applyPatrolFlip`） | `[E2E-HOST]` | ⏳ 未开始（下一切片）；未接线前小星若触发巡逻翻转会违反异色瞳禁改项 |
+| V2-P2-11 运行时 `mirrorAllowed` 接线（`applyPatrolFlip`） | `[E2E-HOST]` | ✅ 已于 **V2-P2-11B** 完成（角色级清单总闸 + 片段级 AND 语义 + 纯逻辑/DOM 双保险）；真机视觉验证待小星资产包就位后进行 |
+
+## 2026-11-28 批次（V2-P2-11B 运行时镜像闸门接线）
+
+### Mock/沙盒验证已通过项
+
+| 项 | 等级 | 证据 | 日期 |
+| --- | --- | --- | --- |
+| V2-P2-11B 禁镜像闸门（契约 + 纯函数 + 运行时双保险） | `[SIMULATION]` | ① **契约**：`PetAvatarManifestSchema` 增角色级 `mirrorAllowed: z.boolean().optional()`（`required` 列表不变 → 向后兼容；既有 114 条 clip 与全部既有清单行为完全不变），单测断言缺省为 `undefined`、显式 `false` 锁定、非布尔值拒绝。② **纯函数** `resolveMirrorAllowed(manifest, clip)`（AND 语义：角色级 false 一票否决、片段级可单独收紧、缺省/null/undefined 一律允许），单测 4 组。③ **纯逻辑** `patrol-controller.ts`：`PatrolStepInput.mirrorAllowed?`，进入 walking 的起始帧与行走中的每帧**两处** `flipX` 计算都乘闸门，单测断言禁镜像时 flipX 恒 false 且**位移与边缘夹紧行为不受影响**（只锁镜像不锁巡逻）。④ **DOM** `pet-stage/main.ts`：新增 `currentMirrorAllowed()`，`applyPatrolFlip` 改用 `effective = flip && currentMirrorAllowed()`，`patrolTick` 的 `stepPatrol` 入参传入闸门——纯逻辑层与 DOM 层**双保险**。⑤ 三个分包 `tsc --noEmit` 零错误；`pnpm gen:contracts` 重生成 123 契约 / 123 $defs | 2026-11-28 |
+| V2-P2-11B 回归（既有行为不变） | `[SIMULATION]` | shared-protocol **38/38**、pet-renderer **27/27**、desktop-host 巡逻 **14/14**；既有 `flipX` 用例（facing left → true、facing right → false、facing null → false）在缺省 `mirrorAllowed` 下**全部保持原值** | 2026-11-28 |
+
+### 待人类宿主真机验收项
+
+| 项 | 等级 | 状态 |
+| --- | --- | --- |
+| V2-P2-11B 运行时镜像闸门真机视觉验证 | `[REAL-DEVICE]` | ⏳ 未做——本轮无 Electron 实机镜像截图；需小星资产包（含逐条 `facing`）就位后在真实桌宠窗口确认「巡逻时异色瞳方向不变、精灵不带 scaleX(-1)」 |
+| V2-P2-11 114 项动作清单 V2.0 原文 | — | 🔴 **缺失**，需 owner 提供 |
+| V2-P2-11 视频生成 Provider 指定 | — | 🔴 **未指定**，需已授权 API / 凭据状态 / 首期预算上限 |

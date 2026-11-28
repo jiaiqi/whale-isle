@@ -362,4 +362,60 @@ dsh-pet 的 `CANVAS_W=2160 / CANVAS_H=1215 / TARGET_HEIGHT=900 / FEET_Y=1115` �
 - `[REAL-DEVICE]`：五张图为本机真实图像服务产出（`codex-imagegen`），非仿真、非占位；一致性结论来自逐项目视核验。
 - `[SIMULATION]`：落点量化由背景色差分法程序化测得，可复算。
 - `[REAL-DEVICE]`（**未做**）：像素级 alpha 校验、帧归一化、透明编码 —— 属阶段 B，本轮未产生视频资产。
+---
+
+## 12. 运行时镜像闸门接线（V2-P2-11B，2026-11-28 20:10）
+
+### 12.1 问题复述（§6.1 红线的落地）
+
+§6.1 记录的最高红线在本轮**真正修掉**：运行时桌面自主巡逻用 CSS `scaleX(-1)` 镜像精灵元素，会把小星的「观察者左紫右金」异色瞳翻成「左金右紫」，同时镜像不对称服装（披肩、发饰固定在角色左侧）。既有 114 条 clip 都没有 `facing` 字段，只是**侥幸**没触发——一旦小星资产带 `facing` 并参与巡逻，破功。
+
+dsh-pet 对应机制是 `shared/pickers.ts:65` 的 `noMirror` 布尔标（带文字的分类不参与随机链）。本仓把它提升为**身份锁级硬闸门**。
+
+### 12.2 三级判定与 AND 语义
+
+| 层级 | 字段 | 缺省 | 作用 |
+| --- | --- | --- | --- |
+| 角色级 | `PetAvatarManifest.mirrorAllowed`（本轮新增） | 视为允许 | 清单顶层一处 `false` 即禁全包镜像，**不必逐条 clip 标注** |
+| 片段级 | `PetAvatarClip.mirrorAllowed`（V2-P2-11 已落） | 视为允许 | 可单独收紧某条 clip |
+| 动作级 | `PetActionScript.mirrorAllowed`（V2-P2-11 已落） | `true` | 动作剧本层，`playScript()` 通道尚未接线，属后续切片 |
+
+判定函数 `resolveMirrorAllowed(manifest, clip)`（`packages/pet-renderer/src/webm-renderer.ts`）：
+
+```ts
+if (manifest?.mirrorAllowed === false) return false;   // 角色级一票否决
+if (clip?.mirrorAllowed === false) return false;       // 片段级可再收紧
+return true;                                           // 缺省允许 → 既有行为不变
+```
+
+**AND 语义（任一层 false 即禁）的理由**：片段级**不能覆盖**角色级。若允许片段级解禁，则「角色级置 false + 某条 clip 误写 true」就会破功；一票否决让「漏标某条 clip」永远是安全侧。
+
+### 12.3 落点与双保险
+
+| 层 | 文件 | 改动 |
+| --- | --- | --- |
+| 契约 | `packages/shared-protocol/src/index.ts` | `PetAvatarManifestSchema` 增 `mirrorAllowed: z.boolean().optional()`（`required` 列表不变 → 向后兼容） |
+| 纯函数 | `packages/pet-renderer/src/webm-renderer.ts` | 新增 `resolveMirrorAllowed()`；从包出口 `index.ts` 导出 |
+| 纯逻辑 | `apps/desktop-host/src/renderer/pet-stage/patrol-controller.ts` | `PatrolStepInput` 增 `mirrorAllowed?: boolean`；**两处** `flipX` 计算（进入 walking 的那一帧 + 行走中的每帧）都乘闸门 |
+| DOM | `apps/desktop-host/src/renderer/pet-stage/main.ts` | 新增 `currentMirrorAllowed()`；`applyPatrolFlip()` 改用 `effective = flip && currentMirrorAllowed()`；`patrolTick` 的 `stepPatrol` 入参传入 `mirrorAllowed` |
+
+**双保险**：纯逻辑层（`patrol-controller`）先算出 `flipX`，DOM 层（`applyPatrolFlip`）再查一次当前 clip 与清单。任一层单独被绕过都不会导致镜像发生。
+
+### 12.4 单测证据（`[SIMULATION]`）
+
+| 文件 | 断言 | 结果 |
+| --- | --- | --- |
+| `packages/shared-protocol/src/index.spec.ts` | 既有清单缺省 `mirrorAllowed` 为 `undefined`（行为不变）；显式 `false` 锁定；非布尔值拒绝 | 38/38 |
+| `packages/pet-renderer/src/webm-renderer.spec.ts` | 缺省/null/undefined 一律允许；角色级 false 一票否决（片段级 true 也无法解禁）；片段级 false 单独收紧；清单顶层 false 禁全包 | 27/27 |
+| `apps/desktop-host/src/renderer/pet-stage/patrol-controller.spec.ts` | 缺省仍按 facing 计算 flipX；`mirrorAllowed=false` 时 flipX 恒 false（含进入 walking 的那一帧）；禁镜像**不影响位移与夹紧**（只锁镜像不锁巡逻） | 14/14 |
+
+三个分包 `tsc --noEmit` 零错误；`pnpm gen:contracts` 重生成（123 契约 / 123 $defs，`PetAvatarManifest.required` 未变）。
+
+### 12.5 遗留与诚实边界
+
+1. **禁镜像角色必须为素材标注 `facing`**：否则 `updateFacingFromSprite` 会用巡逻方向推断气泡朝向，与角色视觉朝向不一致。小星的三视图基准图已产出（右侧面可见角色右眼＝紫），阶段 B 产帧时需逐条带 `facing`。
+2. **禁镜像不等于不巡逻**：巡逻位移仍按 `moving` 帧区间推进，只是不再镜像。若素材未自带转身帧，角色会「倒着走」——这是 dsh-pet 同款设计（方向由动画自身表达），阶段 B 需产带转向的序列。
+3. **动作级 `PetActionScript.mirrorAllowed` 尚未接线**：`playScript()` 通道属后续切片；届时动作级闸门与角色级总闸同为 AND 关系。
+4. **`[REAL-DEVICE]` 未做**：本轮无 Electron 实机镜像截图；DOM 层断言依赖单测与代码路径审读，真机视觉验证待阶段 B 与小星资产包就位后进行。
+
 

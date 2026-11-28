@@ -2,7 +2,7 @@
  * pet-stage 渲染层装配（T-M1-02）：WebmVideoRenderer + alpha 穿透探针 + 拖拽甩抛。
  * 注意：webm 资产不入库（DEV_ONLY_NON_COMMERCIAL），未放置资产时舞台为透明空窗——属预期。
  */
-import { mergePoseEffects, normalizePoseEffect, PoseSkinRenderer, SpritesheetRenderer, WebmVideoRenderer, pickAmbient, poseEffectOffsets, poseEffectSvg, spriteFrameIndex, spriteFrameRect, type RendererHost, type SpriteAudioController, type VideoFactory, type VideoHandle } from '@workbench/pet-renderer';
+import { mergePoseEffects, normalizePoseEffect, PoseSkinRenderer, resolveMirrorAllowed, SpritesheetRenderer, WebmVideoRenderer, pickAmbient, poseEffectOffsets, poseEffectSvg, spriteFrameIndex, spriteFrameRect, type RendererHost, type SpriteAudioController, type VideoFactory, type VideoHandle } from '@workbench/pet-renderer';
 import { classifyAutodriveReceipt, GAME_EVENT_ACTION_MAP, RICE_LEVEL_ACTION_MAP } from '@workbench/pet-renderer/emotion-map';
 import type { PetActionState, PetAvatarClip, PetBubbleKind, PetBubbleMood } from '@workbench/shared-protocol';
 import { ALPHA_THRESHOLD, createAlphaProbe } from './alpha-probe';
@@ -1722,17 +1722,33 @@ function findPatrolClip(): AmbientManifestClip | null {
   const withMoving = allSpriteClips().filter((clip) => Array.isArray(clip.moving) && clip.moving.length > 0);
   return withMoving.find((clip) => clip.category === '移动' || /走|跑|巡|散步|踏步/.test(clip.clipId)) ?? withMoving[0] ?? null;
 }
+/**
+ * 禁镜像闸门（V2-P2-11B）：当前角色是否允许水平镜像。
+ *
+ * 角色级（清单顶层 `mirrorAllowed`）与片段级（当前 clip `mirrorAllowed`）任一显式
+ * 禁镜像即禁止；缺省视为允许 → 既有角色行为完全不变。
+ *
+ * ★ 异色瞳角色（小星 Gemini 娘「观察者左紫右金」+ 不对称服装）被 `scaleX(-1)`
+ * 镜像会直接违反角色身份锁禁改项，故这是硬闸门而非可关闭的开关。
+ */
+function currentMirrorAllowed(): boolean {
+  const manifest = renderer.manifest;
+  const clip = renderer instanceof SpritesheetRenderer ? renderer.activeClip() : null;
+  return resolveMirrorAllowed(manifest, clip);
+}
 function applyPatrolFlip(flip: boolean): void {
-  if (patrolFlipped === flip) {
-    updateFacingFromSprite(flip, patrolState.status === 'walking' ? patrolState.direction : undefined);
+  // 禁镜像闸门：禁镜像角色永不翻转精灵，方向由动画素材自身携带的 facing 表达。
+  const effective = flip && currentMirrorAllowed();
+  if (patrolFlipped === effective) {
+    updateFacingFromSprite(effective, patrolState.status === 'walking' ? patrolState.direction : undefined);
     return;
   }
-  patrolFlipped = flip;
+  patrolFlipped = effective;
   // 只镜像精灵元素；#stage 与气泡文字绝不翻转
   for (const el of stage.querySelectorAll<HTMLElement>('video, canvas, img')) {
-    el.style.transform = flip ? 'scaleX(-1)' : '';
+    el.style.transform = effective ? 'scaleX(-1)' : '';
   }
-  updateFacingFromSprite(flip, patrolState.status === 'walking' ? patrolState.direction : undefined);
+  updateFacingFromSprite(effective, patrolState.status === 'walking' ? patrolState.direction : undefined);
 }
 function playPatrolClip(): void {
   const clip = findPatrolClip();
@@ -1775,6 +1791,8 @@ async function patrolTick(): Promise<void> {
     dragging,
     asleep: interaction.asleep,
     busy: workBusy || workAsking || gameDockActive || Date.now() < autodriveBusyUntil,
+    // V2-P2-11B 禁镜像闸门：异色瞳角色不得被巡逻 scaleX(-1) 镜像
+    mirrorAllowed: currentMirrorAllowed(),
   }, nowMs);
   patrolState = result.state;
   if (result.started) playPatrolClip();

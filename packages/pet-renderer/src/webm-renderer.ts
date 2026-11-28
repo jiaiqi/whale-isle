@@ -29,6 +29,25 @@ export function computeFootlineLayout(
   return { offsetX: 0, offsetY: Math.round(offsetY), width: 0, height: frameHeight };
 }
 
+/**
+ * 禁镜像闸门判定（V2-P2-11B）。
+ *
+ * AND 语义：角色级（清单）与片段级（clip）任一显式为 `false` 即禁止水平镜像；
+ * 缺省视为允许镜像 → 既有 114 条 clip 与全部既有清单行为完全不变。
+ *
+ * ★ 异色瞳角色的硬约束：小星 Gemini 娘的「观察者左紫右金」异色瞳与不对称服装
+ * 被运行时巡逻的 CSS `scaleX(-1)` 镜像会直接违反身份锁禁改项；
+ * 角色级一票否决保证漏标某条 clip 也不会破功。
+ */
+export function resolveMirrorAllowed(
+  manifest: { mirrorAllowed?: boolean } | null | undefined,
+  clip: { mirrorAllowed?: boolean } | null | undefined,
+): boolean {
+  if (manifest?.mirrorAllowed === false) return false;
+  if (clip?.mirrorAllowed === false) return false;
+  return true;
+}
+
 export interface WebmRendererOptions {
   host: RendererHost;
   /** 缺省时 load() 报 NO_FACTORY（真实 DOM 工厂由 desktop-host 提供） */

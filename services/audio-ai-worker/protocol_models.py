@@ -2040,6 +2040,7 @@ class PetAvatarManifest(BaseModel):
     width: Annotated[int | None, Field(ge=16, le=4096)] = 640
     height: Annotated[int | None, Field(ge=16, le=4096)] = 360
     footlineRatio: Annotated[float | None, Field(ge=0.0, le=1.0)] = 0.92
+    mirrorAllowed: bool | None = None
     defaultAction: DefaultAction | None = 'idle'
     actions: Annotated[list[Action], Field(min_length=1)]
     ambientPool: Annotated[

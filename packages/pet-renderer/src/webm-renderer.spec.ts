@@ -1,7 +1,7 @@
 import manifestFixture from '../fixtures/blue-whale-maid.manifest.json';
 import { describe, expect, it } from 'vitest';
 import { PetAvatarManifestSchema, type PetAvatarManifest } from '@workbench/shared-protocol';
-import { computeFootlineLayout, WebmVideoRenderer } from './webm-renderer';
+import { computeFootlineLayout, resolveMirrorAllowed, WebmVideoRenderer } from './webm-renderer';
 import { squashAt } from './squash';
 import { PetRendererError, type RendererHost, type VideoFactory, type VideoHandle } from './types';
 
@@ -391,5 +391,32 @@ describe('playClip 单条预览（T-M5-16）', () => {
     await first;
     expect(host.ops).toContain('detach(webm/daiji-huxi-xiuxian.webm)');
     expect(renderer.currentAction()).toBe('rage_spray');
+  });
+});
+
+/** [SIMULATION] V2-P2-11B 禁镜像闸门：异色瞳角色不得被运行时 scaleX(-1) 镜像 */
+describe('resolveMirrorAllowed（禁镜像闸门，AND 语义）', () => {
+  it('缺省一律允许镜像 → 既有 114 条 clip 与既有清单行为完全不变', () => {
+    expect(resolveMirrorAllowed(null, null)).toBe(true);
+    expect(resolveMirrorAllowed(undefined, undefined)).toBe(true);
+    expect(resolveMirrorAllowed({}, {})).toBe(true);
+    expect(resolveMirrorAllowed({ mirrorAllowed: true }, { mirrorAllowed: true })).toBe(true);
+  });
+
+  it('角色级 false 一票否决：片段级无法解禁', () => {
+    expect(resolveMirrorAllowed({ mirrorAllowed: false }, null)).toBe(false);
+    expect(resolveMirrorAllowed({ mirrorAllowed: false }, { mirrorAllowed: true })).toBe(false);
+    expect(resolveMirrorAllowed({ mirrorAllowed: false }, {})).toBe(false);
+  });
+
+  it('片段级 false 可单独收紧某条 clip', () => {
+    expect(resolveMirrorAllowed({}, { mirrorAllowed: false })).toBe(false);
+    expect(resolveMirrorAllowed({ mirrorAllowed: true }, { mirrorAllowed: false })).toBe(false);
+  });
+
+  it('清单顶层挂 false 即禁全包镜像（不必逐条 clip 标注）', () => {
+    const manifest = PetAvatarManifestSchema.parse({ ...manifestFixture, mirrorAllowed: false });
+    expect(manifest.mirrorAllowed).toBe(false);
+    expect(resolveMirrorAllowed(manifest, manifest.actions[0]?.clips[0])).toBe(false);
   });
 });

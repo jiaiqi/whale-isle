@@ -755,6 +755,21 @@ export const PetAvatarManifestSchema = z.object({
   height: z.number().int().min(16).max(4096).default(360),
   /** 脚底基准线在帧高内的比例（0=头顶，1=脚底；渲染器据此做脚底对齐） */
   footlineRatio: z.number().min(0).max(1).default(0.92),
+  /**
+   * 角色级禁镜像总闸（V2-P2-11B）。
+   *
+   * ★ 异色瞳角色的关键闸门：小星 Gemini 娘有「观察者左紫右金」异色瞳与不对称服装，
+   * 运行时桌面巡逻会用 CSS `scaleX(-1)` 镜像精灵元素，镜像会直接违反
+   * 角色身份锁禁改项「不得互换紫瞳与金瞳的左右方向」。
+   *
+   * 语义：**缺省视为允许镜像**（运行时按 `mirrorAllowed !== false` 判定），
+   * 既有全部 manifest 行为完全不变；禁镜像角色在清单顶层置 `false` 即可，
+   * 无需逐条 clip 标注（片段级 `PetAvatarClip.mirrorAllowed` 可再单独收紧）。
+   *
+   * 与片段级的关系：**AND 语义**——任一层为 false 即禁镜像，片段级**无法覆盖**角色级，
+   * 保证「角色级一票否决」，避免漏标某条 clip 就破功。
+   */
+  mirrorAllowed: z.boolean().optional(),
   defaultAction: PetActionStateSchema.default('idle'),
   actions: z
     .array(

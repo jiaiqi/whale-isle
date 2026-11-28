@@ -138,3 +138,31 @@ describe('stepPatrol：帧区间驱动位移', () => {
     expect(PATROL_EDGE_MARGIN).toBe(8);
   });
 });
+
+/** [SIMULATION] V2-P2-11B 禁镜像闸门：异色瞳角色不得被巡逻镜像 */
+describe('stepPatrol：禁镜像闸门（V2-P2-11B）', () => {
+  const walking = { status: 'walking' as const, nextAt: 0, endsAt: 10_000, direction: 1 as const };
+
+  it('缺省仍按 facing 与行进方向计算 flipX（既有行为不变）', () => {
+    expect(stepPatrol(walking, input({ facing: 'left' }), 1_000).flipX).toBe(true);
+    expect(stepPatrol(walking, input({ facing: 'right' }), 1_000).flipX).toBe(false);
+  });
+
+  it('mirrorAllowed=false 时 flipX 恒为 false（异色瞳不得被镜像）', () => {
+    expect(stepPatrol(walking, input({ facing: 'left', mirrorAllowed: false }), 1_000).flipX).toBe(false);
+    expect(stepPatrol(walking, input({ facing: 'right', mirrorAllowed: false }), 1_000).flipX).toBe(false);
+  });
+
+  it('进入 walking 的那一帧同样受闸门约束', () => {
+    const idle = { status: 'idle' as const, nextAt: 0, endsAt: 0, direction: 1 as const };
+    const hit = stepPatrol(idle, input({ facing: 'left', mirrorAllowed: false }), 1_000, () => 0);
+    expect(hit.started).toBe(true);
+    expect(hit.flipX).toBe(false);
+  });
+
+  it('禁镜像不影响位移与夹紧行为（只锁镜像，不锁巡逻）', () => {
+    const result = stepPatrol(walking, input({ facing: 'left', mirrorAllowed: false }), 1_000);
+    expect(result.dx).toBe(2);
+    expect(result.walking).toBe(true);
+  });
+});

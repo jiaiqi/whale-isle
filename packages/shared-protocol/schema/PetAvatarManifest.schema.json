@@ -48,6 +48,9 @@
           "minimum": 0,
           "maximum": 1
         },
+        "mirrorAllowed": {
+          "type": "boolean"
+        },
         "defaultAction": {
           "default": "idle",
           "type": "string",

@@ -371,6 +371,17 @@ describe('PetAvatarManifest（桌宠资产清单）', () => {
   it('actions 为空数组拒绝', () => {
     expect(PetAvatarManifestSchema.safeParse({ ...baseManifest, actions: [] }).success).toBe(false);
   });
+
+  it('角色级 mirrorAllowed 总闸：缺省不改变既有行为，显式 false 锁定禁镜像', () => {
+    // 既有 114 条 clip 的清单必须继续合法且不带该字段
+    const legacy = PetAvatarManifestSchema.parse(baseManifest);
+    expect(legacy.mirrorAllowed).toBeUndefined();
+    // 禁镜像角色只需清单顶层一处 false
+    const locked = PetAvatarManifestSchema.parse({ ...baseManifest, mirrorAllowed: false });
+    expect(locked.mirrorAllowed).toBe(false);
+    // 非布尔值拒绝
+    expect(PetAvatarManifestSchema.safeParse({ ...baseManifest, mirrorAllowed: 'no' }).success).toBe(false);
+  });
 });
 
 describe('契约注册表', () => {
