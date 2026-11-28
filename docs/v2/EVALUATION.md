@@ -53,6 +53,18 @@
 
 四段链路（Envoy 只读材料 → Evidence Pack → 候选知识 → 真实 `get_state` 实玩回执）代码完成：`verify:gate` 8/8，本单 5 文件 38 用例，Electron E2E 1/1（2968ms），新增核心文件分支覆盖率 99.17% / 95.45% / 91.2%。证据主体为 `[SIMULATION]` + `[E2E-HOST]`；**真实环境 probe 如实 `unavailable`**（本机无 envoy、无 owner 授权材料），未生成外部证据、未发游戏动作。四个反例均有自动化：材料缺失、Envoy 不可用、BWF 不可达、执行前后状态无变化。真实 Envoy/owner 材料读取、两次 digest 复现、真实游戏同链路与 Windows 子进程回收未验，状态为 `IMPLEMENTED_UNVERIFIED`；`P4-01` 仍为唯一 `NEXT`。详见 [EXTERNAL-FUSION-D1-slice-verification.md](./evidence/EXTERNAL-FUSION-D1-slice-verification.md)。
 
+## ECO 能力包系列收口（2026-11-29 02:05）
+
+| 能力包 | 状态 | 关键证据 |
+| --- | --- | --- |
+| **PACK 01 Whale Stardew（ECO-17）** | **`DONE`** | 并发真机实例：48 回执/40 带 effect（verified-change 8 / no-effect 2 / not-applicable 6 / unknown 24）、`close_menu→no-effect`、`clear_area→already-satisfied`、真实 UI「世界已满足」徽标、失败账本 136 条跨秋11→冬2；受控真机跑：C8/D1/D2、C10 接管 8→8 冻结/交还 `gameSync=applied`/停止再启动、在飞 `forage` cancel；C5 分层（索引 822 字 + 集成 prompt 断言 + 真机 llm 决策）；D4 因果单测 |
+| PACK 02 Whale Knowledge（ECO-18） | `IMPLEMENTED_UNVERIFIED` | 必需依赖 3 项 ready（e2e-host）；知识 Skill（ECO-14）已交付；**ECO-21 视频分镜 / ECO-22 ASR 为可选缺口，均 `BLOCKED`**（视觉槽未实测；whisper.cpp 已装但无模型权重） |
+| PACK 03 Whale Companion（ECO-19） | `IMPLEMENTED_UNVERIFIED` | 12 项 requires 全 present（素材登记后），整包等级 simulation；氛围放行门（ECO-15）14/14 |
+| 生态与能力中心（ECO-04/08/10/11/12） | `DONE` | 只读目录 UI + 安装/卸载/更新/回滚 + journal；`verify:gate` 8/8（1540 文件 0 违规） |
+
+**口径**：PACK 02/03 的整包 `IMPLEMENTED_UNVERIFIED` 是「组件齐备但组合真机端到端未跑」的如实状态；PACK 01 已按 CHECKLIST 三层证据收口。
+**全局遗留**：Electron 45（Node 24）的 `--permission` 不覆盖 net（Node 26 才拦），net 审计仍由 PolicyBroker 承担；PACK 02 两个可选组件为外部依赖阻塞。
+
 ## 一、四级证据口径（强制前缀标注）
 
 | 证据标识 | 定义与边界 | 允许宣称范围 |
