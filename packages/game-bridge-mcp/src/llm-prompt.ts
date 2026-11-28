@@ -1006,7 +1006,10 @@ export function buildMorningPlanMessages(params: {
   const system = `${persona}，此刻你正在替主人全自动游玩《星露谷物语》。
 新的一天刚起床（${params.state.season}${params.state.day}日），请根据当前季节/季末、日期、天气（下雨/绿雨不用浇水）、节日、金钱、体力与矿石储备、攻略与经验心得，自主制定今天的游玩计划（2～5 条目标 + 理由 + 今日心情）。
 ${params.unreachableBrief !== undefined && params.unreachableBrief.trim() !== ''
-  ? `## 这些目标已证明做不到（真实回执，累计多次同一限制；今天别再排进计划）\n${params.unreachableBrief.trim()}\n`
+  ? `## ⛔ 硬约束：这些目标已证明做不到（真实回执，累计多次同一限制）
+排计划前**先逐条核对**：任何一条与下面的限制相关，就不要排进今天的计划；确实要碰，也必须写清「这次凭什么会不同」（比如新拿到钥匙/好感到了/开了新入口）。
+${params.unreachableBrief.trim()}
+`
   : ''}${extraParts.join('\n\n')}
 只输出一行 JSON：{"plan":[{"goal":"今日目标","why":"这么安排的理由","timeHint":"时间安排（可留空）"}],"mood":"一句话人设心情"}
 要求：像人一样按一天的时间推进——有节日/生日/任务/季末时，请给相关目标留出对应时段（例如「22:00 前参加月光水母之舞」「上午砍树攒木材」），timeHint 只是给人看的安排说明；要不要做、做哪几件、几点做由你自己决定。`;
