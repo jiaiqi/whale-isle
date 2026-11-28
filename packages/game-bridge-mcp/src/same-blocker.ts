@@ -49,7 +49,9 @@ export function detectBlocker(tool: string, summary: string): BlockerHit | null 
   }
 
   // 任务物品根本不在背包：送不了也交不了。
-  const missing = /背包里没有可以送人的[“"「]([^”"」]{1,20})[”"」]|背包里没有[“"「]([^”"」]{1,20})[”"」]/.exec(first);
+  // 注意「背包里没有“需要多汁的虫子！”要的东西…（1/100）」是订单进度，不是缺货，
+  // 所以只认后面紧跟「背包里能用的有」这条 BWF 缺货回执措辞。
+  const missing = /背包里没有可以送人的[“"「]([^”"」]{1,20})[”"」]|背包里没有[“"「]([^”"」]{1,20})[”"」][。\s]*背包里能用的有/.exec(first);
   if (missing !== null) {
     const item = missing[1] ?? missing[2] ?? '';
     return { kind: '物品不在背包', key: item, tool, line };
@@ -95,6 +97,19 @@ export function detectBlocker(tool: string, summary: string): BlockerHit | null 
   const poor = /钱不够[（(]单价\s*(\d+)\s*g/.exec(first);
   if (poor !== null) {
     return { kind: '钱不够', key: `${poor[1]}g`, tool, line };
+  }
+
+  // 订单投递进度不足（真机 2026-11-28 秋25 16:30）：
+  // special_order_dropbox 回执「背包里没有“需要多汁的虫子！”要的东西…（1/100）」——
+  // 这是**进度 1/100**，不是参数错也不是背包缺货，容易误以为再投一次就够。
+  if (/要的东西|投递箱|放进/.test(first)) {
+    const progress = /[（(]\s*(\d{1,4})\s*\/\s*(\d{1,4})\s*[）)]/.exec(first);
+    if (progress !== null) {
+      const name = /[“"「]([^”"」]{1,24})[”"」]\s*要的东西/.exec(first)?.[1]
+        ?? /“([^”]{1,24})”/.exec(first)?.[1]
+        ?? '订单';
+      return { kind: '订单进度不足', key: `${name} ${progress[1]}/${progress[2]}`, tool, line };
+    }
   }
 
   return null;
@@ -155,7 +170,9 @@ export function buildSameBlockerSection(recentReceipts: readonly string[]): stri
             ? '\n  宝箱不是用 interact 开的：取东西用 take_items，放东西用 store_items，别再对着箱子 interact。'
             : a.kind === '钱不够'
               ? '\n  钱不够这件东西就不会卖出：别再对它 buy/sell，先攒钱（卖货/交任务）或换更便宜的替代方案。'
-              : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
+              : a.kind === '订单进度不足'
+                ? '\n  括号里是订单的**已完成/总量**，不是「还差几件就够」；反复投同一批货不加进度，要按回执写的地点去凑够数量。'
+                : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
     return `- ${a.kind}${who} 已在最近 ${a.count} 次失败里反复挡路（用过 ${a.tools.join(' / ')}），最近一次：${a.lastLine}${extra}`;
   });
   return `\n\n## 同一门槛被反复撞（真实回执事实）\n${lines.join('\n')}`;

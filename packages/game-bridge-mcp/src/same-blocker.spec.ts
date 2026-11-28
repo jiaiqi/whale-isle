@@ -154,6 +154,33 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     expect(section).toContain('先攒钱');
   });
 
+  it('订单投递进度不足 → 归成「订单进度不足」，并说清括号是已完成/总量（秋25 16:30）', () => {
+    const line = '失败：背包里没有“需要多汁的虫子！”要的东西：把虫肉放进威利房子旁边的桶里。（1/100）';
+    const hit = detectBlocker('special_order_dropbox', line);
+    expect(hit?.kind).toBe('订单进度不足');
+    expect(hit?.key).toContain('1/100');
+    const section = buildSameBlockerSection([`FAILED special_order_dropbox: ${line}`, `FAILED special_order_dropbox: ${line}`]);
+    expect(section).toContain('订单进度不足');
+    expect(section).toContain('已完成/总量');
+    // 普通「背包里没有 X」不应被它抢走
+    expect(detectBlocker('ship_items', '失败：背包里没有“翡翠”。背包里能用的有：石头')?.kind).toBe('物品不在背包');
+  });
+
+  it('订单进度回执里没有书名号时 key 退回「订单」；没有分数时不算门槛', () => {
+    const bare = detectBlocker('special_order_dropbox', '失败：投递箱要的东西还没凑够（3/20）');
+    expect(bare?.kind).toBe('订单进度不足');
+    expect(bare?.key).toBe('订单 3/20');
+    // 有「投递箱」字样但没有 完成数/总量 → 不认
+    expect(detectBlocker('special_order_dropbox', '失败：投递箱在威利房子旁边')).toBeNull();
+  });
+
+  it('缺货回执两种措辞都能取到物品名', () => {
+    expect(detectBlocker('give_gift', '失败：背包里没有可以送人的“黄水仙”')?.key).toBe('黄水仙');
+    expect(detectBlocker('ship_items', '失败：背包里没有“翡翠”。背包里能用的有：石头')?.key).toBe('翡翠');
+    // 只有「背包里没有“X”」但没有「能用的有」→ 不算缺货（避免吃掉订单进度）
+    expect(detectBlocker('ship_items', '失败：背包里没有“翡翠”')).toBeNull();
+  });
+
   it('没有坐标的普通失败、非 FAILED 行、空摘要都被跳过', () => {
     expect(detectBlocker('move_to', '走不到那里')).toBeNull();
     const mixed = [
