@@ -983,8 +983,39 @@ export function extractEnvironmentHints(
   if (tookThenMissed.length > 0) {
     mustFacts.push(`「${tookThenMissed[0]}」刚从箱子取出来过、现在又不在背包（多半是 tidy_backpack 又收回去 / 或取出时被别的格子挤掉）：要送/要交之前先确认它还在背包里，不在就再 take_items 一次，别直接 give_gift`);
   }
+
+  // ── 箱子里只有「X 种子」，没有「X」→ 这东西得**种出来**，翻箱子拿不到 ──────────
+  // 真机 2026-11-29 第2年春7 10:20（第 5 次撞花椰菜）：
+  //   list_chests → …、花椰菜种子x2、…（**没有花椰菜**）
+  //   take_items  → 失败：箱子里没有符合的东西（36/36 格：…花椰菜种子x2…）
+  //   give_gift   → 失败：背包里没有可以送人的"花椰菜"
+  // 这是**第三种**情况：不是「差一步 take_items」，也不是「拿不到」，
+  // 而是「这个东西还没被种出来」——翻遍箱子也拿不到，得先播种、等成熟、收获。
+  // 顺带说明为什么 give_gift 会「命中」种子：BWF 用**子串匹配**，
+  // 「花椰菜种子」包含「花椰菜」→ 送错东西还掉好感（回执：送给 乔迪 一个 花椰菜种子）。
+  const seedOnly = new Map<string, number>();
+  for (const receipt of recentReceipts.slice(-10)) {
+    // 「箱子里没有符合的东西，箱子里（…格）：…花椰菜种子x2…」这类回执
+    const m = /箱子里没有符合的东西[\s\S]{0,600}/.exec(receipt);
+    if (m === null) continue;
+    const body = m[0];
+    for (const mm of body.matchAll(/([^\s，。：、（）]{1,12}?)种子x\d+/g)) {
+      // 捕获组是**作物名**（「花椰菜种子」→ 「花椰菜」）
+      const crop = String(mm[1]);
+      if (crop === '') continue;
+      // 箱子里如果已经有作物本体（花椰菜x2），就不算「只有种子」
+      if (new RegExp(`${crop}\\s*x\\d+`).test(body)) continue;
+      seedOnly.set(crop, (seedOnly.get(crop) ?? 0) + 1);
+    }
+  }
+  for (const [crop, times] of seedOnly) {
+    if (times >= 1) {
+      mustFacts.push(`箱子里只有「${crop}种子」，没有「${crop}」本身：翻箱子拿不到${crop}，得先播种、等它成熟再收获。（另外 give_gift 用**子串匹配**，「${crop}种子」会被当成「${crop}」送出去——那样交不成任务还掉好感）`);
+      break;
+    }
+  }
   // 只有「没有刚从箱子取出」这条线索时，才劝它放弃
-  if (tookThenMissed.length === 0) {
+  if (tookThenMissed.length === 0 && seedOnly.size === 0) {
     for (const [item, times] of bagMissHits) {
       if (times === 1 && bag !== null && !inBag(item)) {
         mustFacts.push(`回执说「${item}」不在背包，状态里的背包段也确实没有它：这件东西现在拿不到。计划里如果挂着它，先 planUpdate.remove 或标「本周做不到」并写 why；要用得先去箱子/商店/种植拿到`);

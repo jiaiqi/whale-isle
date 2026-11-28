@@ -553,6 +553,28 @@ describe('extractEnvironmentHints', () => {
     expect(noTook).not.toContain('刚从箱子取出来过');
   });
 
+  it('箱子里只有「X 种子」没有「X」→ 说「得先种出来」（春7 10:20 花椰菜第 5 次）', () => {
+    const state = '时间：第2年春7日 10:20\n金钱：722g  体力：200/270  生命：120/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 木材 x20\n背包空位：5 个（共 24 格）';
+    const hints = extractEnvironmentHints(state, 10 * 60 + 20, [
+      'FAILED take_items: 失败：箱子里没有符合的东西，箱子里（36/36 格）：石英x78、石头x876、树液x67、史莱姆泥x59、花椰菜种子x2、弹弓x1',
+      'FAILED give_gift: 失败：背包里没有可以送人的“花椰菜”。背包里能用的有：木材',
+    ]);
+    expect(hints).toContain('只有「花椰菜种子」');
+    expect(hints).toContain('先播种');
+    expect(hints).toContain('子串匹配');
+    // 不该说「放弃」也不该说「再 take_items 一次」——它是第三种情况
+    expect(hints).not.toContain('现在拿不到');
+    expect(hints).not.toContain('再 take_items 一次');
+    // 顺序：mustFacts 优先于 urgent，「只有种子」这条必须排在「送礼前先核对背包」前面，
+    // 否则模型看到的是笼统的「背包里没有」，而不是「得先种出来」
+    expect(hints.indexOf('只有「花椰菜种子」')).toBeLessThan(hints.indexOf('送礼前先核对背包'));
+    // 箱子里同时有作物本体时不该出这条
+    const hasBoth = extractEnvironmentHints(state, 10 * 60 + 20, [
+      'FAILED take_items: 失败：箱子里没有符合的东西，箱子里（36/36 格）：花椰菜x2、花椰菜种子x2',
+    ]);
+    expect(hasBoth).not.toContain('只有「花椰菜种子」');
+  });
+
   it('「走不到(X,Y) 旁边」点名坐标，别第二天再去同一格（春5–春6 两次 13,7）', () => {
     const state = '时间：第2年春6日 12:00\n金钱：722g  体力：200/270  生命：120/120\n## 位置\n地点：AnimalShop\n## 背包（序号: 物品）\n1: 斧头\n背包空位：8 个（共 24 格）';
     const hints = extractEnvironmentHints(state, 12 * 60, [
