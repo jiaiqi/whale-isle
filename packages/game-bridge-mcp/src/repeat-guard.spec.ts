@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { actionSignature, judgeRepeat, REPEAT_GUARD_EXEMPT, stableArgsKey, stateDigest } from './repeat-guard';
+
+const base = {
+  gameClock: '第1年秋13日 07:00',
+  money: 1589,
+  stamina: 270,
+  location: 'Farm',
+  freeSlots: 6,
+  menu: '无（可以自由行动）',
+};
+
+describe('repeat-guard（重复执行防护）', () => {
+  it('参数签名与键序无关，undefined 键被忽略', () => {
+    expect(stableArgsKey({ x: 69, y: 16 })).toBe(stableArgsKey({ y: 16, x: 69 }));
+    expect(stableArgsKey({ x: 69, y: undefined })).toBe(stableArgsKey({ x: 69 }));
+    expect(actionSignature('take_items', { x: 69, y: 16 })).toBe(actionSignature('take_items', { y: 16, x: 69 }));
+    expect(actionSignature('take_items', { x: 69, y: 16 })).not.toBe(actionSignature('take_items', { x: 70, y: 16 }));
+  });
+
+  it('状态摘要包含会决定成败的客观量', () => {
+    expect(stateDigest(base)).toContain('第1年秋13日 07:00');
+    expect(stateDigest(base)).toContain('f6');
+    expect(stateDigest(base)).not.toBe(stateDigest({ ...base, freeSlots: 5 }));
+    expect(stateDigest(base)).not.toBe(stateDigest({ ...base, gameClock: '第1年秋13日 07:10' }));
+  });
+
+  it('同参数 + 同状态 → 判定重复并给出事实陈述（不指定该做什么）', () => {
+    const memo = { signature: actionSignature('take_items', { x: 69, y: 16 }), digest: stateDigest(base), summary: '失败：(69,16) 四周没有可以站的地方' };
+    const d = judgeRepeat(memo, 'take_items', { x: 69, y: 16 }, stateDigest(base), 0);
+    expect(d.skip).toBe(true);
+    expect(d.reason).toContain('状态一点没变');
+    expect(d.reason).toContain('四周没有可以站的地方');
+    expect(d.reason).not.toContain('你应该');
+  });
+
+  it('状态变了就必须放行（时钟/背包空位/界面任一变化）', () => {
+    const memo = { signature: actionSignature('take_items', { x: 69, y: 16 }), digest: stateDigest(base), summary: 'x' };
+    expect(judgeRepeat(memo, 'take_items', { x: 69, y: 16 }, stateDigest({ ...base, freeSlots: 5 }), 0).skip).toBe(false);
+    expect(judgeRepeat(memo, 'take_items', { x: 69, y: 16 }, stateDigest({ ...base, menu: '商店界面（SeedShop）' }), 0).skip).toBe(false);
+  });
+
+  it('参数不同或没有失败记录时不拦', () => {
+    const memo = { signature: actionSignature('take_items', { x: 69, y: 16 }), digest: stateDigest(base), summary: 'x' };
+    expect(judgeRepeat(memo, 'take_items', { x: 70, y: 16 }, stateDigest(base), 0).skip).toBe(false);
+    expect(judgeRepeat(null, 'take_items', { x: 69, y: 16 }, stateDigest(base), 0).skip).toBe(false);
+    expect(judgeRepeat(memo, 'interact', { x: 69, y: 16 }, stateDigest(base), 0).skip).toBe(false);
+  });
+
+  it('生存类工具永不拦截（放开名单逐个验证）', () => {
+    for (const tool of REPEAT_GUARD_EXEMPT) {
+      const memo = { signature: actionSignature(tool, {}), digest: stateDigest(base), summary: 'x' };
+      expect(judgeRepeat(memo, tool, {}, stateDigest(base), 2).skip).toBe(false);
+    }
+  });
+});

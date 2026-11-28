@@ -16,6 +16,7 @@ import { GameCharacterControlLease, type GameCharacterControlLeaseState } from '
 import type { DayPlanItem } from './day-plan';
 import type { ChatStanceEmission, PlanEmission } from './llm-planner';
 import { parseGameState, RulePlanner, type Planner, type PlannerDecision } from './planner';
+import { actionSignature, judgeRepeat, stateDigest, type RepeatMemo } from './repeat-guard';
 import { BwfStateSectionCache } from './state-cache';
 
 interface AutonomousPlannerHooks {
@@ -141,6 +142,12 @@ export class AutodriveRunner {
   private stallSignature: string | null = null;
   private stallClock = '';
   private stallCount = 0;
+  /**
+   * 同一动作同一状态下的重复执行防护（真机 2026-11-28 秋13：同一决策周期连发两次
+   * take_items(69,16)，两次回执一模一样，各耗 10 分钟游戏时间）。
+   */
+  private lastFailedAction: RepeatMemo | null = null;
+  private repeatSkipCount = 0;
   /** T-M6-73：主人临时接管中（true 时循环只读状态，不发任何动作/keepalive） */
   private humanControl = false;
   /** 接管的触发来源：宿主开关 or 游戏内键鼠（BWF 上报【玩家接管中】） */
@@ -418,6 +425,22 @@ export class AutodriveRunner {
     await this.loopTask;
   }
 
+  /**
+   * 熔断记账：同一 (tool + FAILED summary) 且游戏时钟未推进就累加。
+   * 真实执行与「判定重复而跳过」共用同一套记账，避免跳过把卡死掩盖掉。
+   */
+  private noteStall(tool: string, summary: string, gameClock: string): number {
+    const signature = `${tool}|${summary}`;
+    if (signature === this.stallSignature && gameClock === this.stallClock) {
+      this.stallCount += 1;
+    } else {
+      this.stallSignature = signature;
+      this.stallClock = gameClock;
+      this.stallCount = 1;
+    }
+    return this.stallCount;
+  }
+
   private async loop(): Promise<void> {
     const sleep = this.options.sleep ?? defaultSleep;
     const clock = this.options.now ?? Date.now;
@@ -607,6 +630,33 @@ export class AutodriveRunner {
         }
 
         this.onEvent({ type: 'decision', planner: fromDirective ? 'remote' : this.planner.name, tool: decision.tool, args: decision.args, intent: decision.intent });
+        // 重复执行防护：同参数 + 同状态 + 上一次刚失败 → 不真的发往游戏（省掉真实的游戏时间浪费），
+        // 把「状态没变」如实回给规划器，让它自己换目标或换参数。只观察、不替模型决定做什么。
+        const digest = stateDigest(state);
+        const repeat = judgeRepeat(this.lastFailedAction, decision.tool, decision.args, digest, this.repeatSkipCount);
+        if (repeat.skip) {
+          this.repeatSkipCount += 1;
+          this.onEvent({ type: 'receipt', tool: decision.tool, status: 'FAILED', summary: `失败：${repeat.reason ?? ''}` });
+          this.planner.observeReceipt?.(decision.tool, 'FAILED', repeat.reason ?? '');
+          // 跳过也要计入熔断记账：省掉游戏时间不等于掩盖卡死，连续跳过 3 次照样告警。
+          // 跳过时沿用「上一次真实失败」的签名与摘要记账，否则跳过会把同一个卡死拆成两条不同的
+          // 签名，熔断就永远数不到 3 次——省掉游戏时间不能等于把卡死掩盖掉。
+          const skippedTimes = this.noteStall(decision.tool, this.lastFailedAction?.summary ?? (repeat.reason ?? ''), state.gameClock);
+          if (skippedTimes >= 3) {
+            this.onEvent({
+              type: 'watchdog',
+              kind: 'stuck',
+              detail: `同一动作连续失败 ${skippedTimes} 次且游戏时间未推进：${decision.tool}（状态没变，重复请求已被跳过；${(repeat.reason ?? '').slice(0, 60)}）→ 暂停 30s，请主人检查是否缺工具/卡菜单`,
+            });
+            this.onEvent({ type: 'cycle-end', delayMs: 30_000 });
+            this.stallCount = 0;
+            this.stallSignature = null;
+            await sleep(30_000);
+          }
+          await sleep(stepDelay);
+          continue;
+        }
+        this.repeatSkipCount = 0;
         const result = await this.lock.execute(decision.tool, decision.args);
         this.lastMutationAt = clock();
         const receipt = this.adapter.classifyReceipt({
@@ -634,15 +684,10 @@ export class AutodriveRunner {
         // 全局防刷屏熔断（2026-11-24 真机）：同一 (tool + FAILED summary) 连续 ≥3 次且游戏时钟
         // 未推进 → 暂停 30s 并告警。这是任何规划器/兜底都失效时的最后一道网，绝不让事件流无限刷屏。
         if (receipt.status === 'FAILED') {
-          const signature = `${decision.tool}|${receipt.summary}`;
-          if (signature === this.stallSignature && state.gameClock === this.stallClock) {
-            this.stallCount++;
-          } else {
-            this.stallSignature = signature;
-            this.stallClock = state.gameClock;
-            this.stallCount = 1;
-          }
-          if (this.stallCount >= 3) {
+          // 记下这次失败的动作签名 + 当时的状态摘要，供下一轮判「同参数同状态」是否重复
+          this.lastFailedAction = { signature: actionSignature(decision.tool, decision.args), digest, summary: receipt.summary };
+          this.repeatSkipCount = 0;
+          if (this.noteStall(decision.tool, receipt.summary, state.gameClock) >= 3) {
             this.onEvent({
               type: 'watchdog',
               kind: 'stuck',

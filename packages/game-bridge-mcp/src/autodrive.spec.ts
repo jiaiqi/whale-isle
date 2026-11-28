@@ -1210,6 +1210,77 @@ describe('T-M6-10 真机回归：BWF 自暂停与冻结恢复', () => {
   });
 });
 
+describe('重复执行防护（2026-11-28 秋13 真机：同周期连发两次 take_items(69,16)）', () => {
+  it('同参数 + 同状态 + 上一次刚失败 → 不再发往游戏，并如实把「状态没变」回给规划器', async () => {
+    const events: AutodriveEvent[] = [];
+    const executed: string[] = [];
+    const runner = new AutodriveRunner((e) => { if (events.length < 200) events.push(e); }, {
+      sleep: async () => {},
+      endpoint: 'http://mock/mcp',
+      maxCycles: 4,
+    });
+    runner.setPlanner({
+      name: 'always-take',
+      decide: async () => ({ kind: 'act', tool: 'take_items', args: { x: 69, y: 16 }, intent: '取木材' }),
+    });
+    const impl = async (_url: unknown, init?: { body?: string }) => {
+      const body = JSON.parse(init?.body ?? '{}') as { params: { name: string } };
+      const tool = body.params.name;
+      if (tool !== 'get_state') executed.push(tool);
+      const text = tool === 'get_state' ? STATE_OK : '失败：(69,16) 四周没有可以站的地方';
+      return {
+        text: async () => JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          result: { content: [{ type: 'text', text }], isError: tool !== 'get_state' },
+        }),
+      } as Response;
+    };
+    (runner.client as unknown as { fetchImpl: typeof fetch }).fetchImpl = impl as unknown as typeof fetch;
+    await runner.start();
+    await new Promise((r) => setTimeout(r, 150));
+    // 状态常量（STATE_OK 时钟/金钱/体力/地点/界面全不变）⇒ 第一次真执行，之后一律跳过
+    expect(executed.length).toBe(1);
+    expect(events.filter((e) => e.type === 'decision').length).toBeGreaterThanOrEqual(2);
+    const skip = events.find((e) => e.type === 'receipt' && e.summary.includes('状态一点没变'));
+    expect(skip).toBeDefined();
+  });
+
+  it('状态一变就放行（背包空位/界面变化）', async () => {
+    const executed: string[] = [];
+    let call = 0;
+    const runner = new AutodriveRunner(() => undefined, { sleep: async () => {}, endpoint: 'http://mock/mcp', maxCycles: 3 });
+    runner.setPlanner({
+      name: 'always-take',
+      decide: async () => ({ kind: 'act', tool: 'take_items', args: { x: 69, y: 16 }, intent: '取木材' }),
+    });
+    const impl = async (_url: unknown, init?: { body?: string }) => {
+      const body = JSON.parse(init?.body ?? '{}') as { params: { name: string } };
+      const tool = body.params.name;
+      let text = '';
+      if (tool === 'get_state') {
+        call += 1;
+        // 每次 get_state 游戏时钟都推进 10 分钟，模拟世界真的变了（时钟参与状态摘要）
+        text = STATE_OK.replace('07:30', `0${7 + Math.floor(call / 6)}:${String((30 + call * 10) % 60).padStart(2, '0')}`);
+      } else {
+        executed.push(tool);
+        text = '失败：(69,16) 四周没有可以站的地方';
+      }
+      return {
+        text: async () => JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          result: { content: [{ type: 'text', text }], isError: tool !== 'get_state' },
+        }),
+      } as Response;
+    };
+    (runner.client as unknown as { fetchImpl: typeof fetch }).fetchImpl = impl as unknown as typeof fetch;
+    await runner.start();
+    await new Promise((r) => setTimeout(r, 120));
+    expect(executed.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
 describe('全局防刷屏熔断（2026-11-24 真机没鱼竿 fish 循环）', () => {
   it('相同失败签名 + 时钟未推进连续 3 次 → watchdog 暂停 30s，不再无限刷屏', async () => {
     const events: AutodriveEvent[] = [];
