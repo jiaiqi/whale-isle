@@ -1009,6 +1009,18 @@ export function extractEnvironmentHints(
   const stashedNote = stashedTools.length > 0
     ? `；且「${stashedTools.join('、')}」刚被 tidy_backpack 收进箱子，先 take_items 取回`
     : '';
+  // ── 工具不在身上，但状态背包段**根本没有它** = 当下事实，不必依赖历史回执 ──
+  // 真机 2026-11-29 第2年春5 07:50：soak 重启后回执窗口清零，第 11 笔的
+  // 「tidy_backpack 回执里被收走的工具」解析不到，模型又直接 use_tool(axe) 空跑。
+  // 教训（与第 14 笔同一条）：**历史回执窗口是脆弱的，状态才是当下事实**。
+  // 只要状态里有背包段、而里面连一件工具都没有，就是「空手去砍/挖」的确定性前提。
+  const toolsInBag = bag === null ? null : TOOL_WORDS.filter((t) => inBag(t));
+  // 只在**最近一条回执刚撞了工具缺失**时才给（否则属泛泛提醒，会白占 240 字预算把
+  // 「买不起」「少挖几层」这些同样重要的必须项挤掉——实测一次就红了 2 个既有断言）。
+  const justHitTool = toolMiss !== null || /背包里没有工具/.test(recentReceipts[recentReceipts.length - 1] ?? '');
+  if (justHitTool && bag !== null && (toolsInBag?.length ?? 0) === 0) {
+    mustFacts.push('背包里一件工具都没有（斧头/镐/锄/喷壶/鱼竿）：先 list_chests + take_items 取回再干活');
+  }
   if (toolMiss !== null) {
     const asked = String(toolMiss[1]);
     const ascii = /^[\x20-\x7e]+$/.test(asked);
@@ -1098,7 +1110,9 @@ export function extractEnvironmentHints(
     }
   }
 
-  if (bag !== null && !/鱼竿/.test(bag)) {
+  // 只缺鱼竿（其它工具都在身上）时才单说鱼竿；
+  // 一件工具都没有的情况已由上面的 mustFacts 说完，这里不再重复抢预算。
+  if (bag !== null && !/鱼竿/.test(bag) && !/一件工具都没有/.test(mustFacts.join(''))) {
     normal.push('背包没有鱼竿(竹鱼竿)：先查箱子 list_chests，没有再去鱼店买（09:00-17:00）');
   }
 

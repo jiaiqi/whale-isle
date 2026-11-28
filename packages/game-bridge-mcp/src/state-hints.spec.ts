@@ -12,6 +12,8 @@ import {
 const STATE = `时间：第1年春16日 07:30（Tue），天气：晴
 金钱：640g  体力：98/270  生命：100/100
 ## 背包
+0: 斧头
+1: 十字镐
 5: 防风草种子 x15
 6: 木材 x22
 背包空位：2 个（共 12 格）`;
@@ -580,6 +582,23 @@ describe('extractEnvironmentHints', () => {
       'FAILED use_tool: 失败：背包里没有工具“斧头”',
     ]);
     expect(tool).not.toContain('确认不在背包里');
+  });
+
+  it('状态背包段里一件工具都没有 + 刚撞过 use_tool → 直说（重启后窗口清零仍有效）', () => {
+    // 真机 第2年春5 07:50：重启后没有任何 tidy_backpack 回执在窗口里
+    const noTools = '时间：第2年春5日 07:50\n金钱：722g  体力：270/270  生命：120/120\n## 位置\n地点：Forest\n## 背包（序号: 物品）\n1: 木材 x12\n2: 石头 x30\n背包空位：13 个（共 24 格）';
+    const hit = ['FAILED use_tool: 失败：背包里没有工具“axe”'];
+    const hints = extractEnvironmentHints(noTools, 7 * 60 + 50, hit);
+    expect(hints).toContain('一件工具都没有');
+    expect(hints).toContain('take_items');
+    // 背包里有斧头 → 不该出这条
+    const withAxe = noTools.replace('1: 木材 x12', '1: 斧头\n2: 木材 x12');
+    expect(extractEnvironmentHints(withAxe, 7 * 60 + 50, hit)).not.toContain('一件工具都没有');
+    // 没有背包段（未知）→ 不硬断言
+    const noBag = '时间：第2年春5日 07:50\n金钱：722g  体力：270/270  生命：120/120\n## 位置\n地点：Forest';
+    expect(extractEnvironmentHints(noBag, 7 * 60 + 50, hit)).not.toContain('一件工具都没有');
+    // 没撞过工具缺失 → 不占预算（泛泛提醒会让既有必须项被挤掉）
+    expect(extractEnvironmentHints(noTools, 7 * 60 + 50, [])).not.toContain('一件工具都没有');
   });
 
   it('单次「背包里没有」+ 状态背包段也没它 → 一次就成立（重启后窗口清零不再空跑）', () => {
