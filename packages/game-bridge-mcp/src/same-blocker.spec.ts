@@ -52,14 +52,25 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     expect(section).toContain('别对着同一个箱子重试');
   });
 
-  it('回执没带箱内清单时，才用「换了箱子还是没有」口径（不点名单箱）', () => {
-    const section = buildSameBlockerSection([
+  it('回执没带箱内清单时，才用「换了箱子还是没有」口径（不点名单箱）', () => {    const section = buildSameBlockerSection([
       'FAILED take_items: 失败：箱子里没有符合的东西',
       'FAILED take_items: 失败：箱子里没有符合的东西',
     ]);
     expect(section).toContain('已经换了箱子还是没有');
     expect(section).toContain('在你翻过的这些箱子里都没有');
     expect(section).not.toContain('回执每次括号里都列了');
+  });
+
+  it('认得出「商店还没开门」（冬10 06:00 连撞木匠店 3 次）', () => {
+    const line = '失败：木匠的商店（ScienceHouse）还没开门（营业 09:00-20:00，现在 06:00），还要 180 分钟才开，走过去大约 60 分钟，到了还得在门口干等 40 分钟，没有出发。先干别的，07:40 左右再出发';
+    const hit = detectBlocker('travel_to', line);
+    expect(hit?.kind).toBe('商店未开门');
+    expect(hit?.key).toBe('ScienceHouse');
+    // 回执带前缀（give_gift 包了一层「去 X 那里失败：…」）也要认得出
+    expect(detectBlocker('give_gift', `失败：去 塞巴斯蒂安 那里（SebastianRoom）失败：${line.slice(3)}`)?.key).toBe('ScienceHouse');
+    const section = buildSameBlockerSection([`FAILED travel_to: ${line}`, `FAILED travel_to: ${line}`]);
+    expect(section).toContain('商店未开门');
+    expect(section).toContain('在开门之前再出发结果只会一样');
   });
 
   it('同一门槛被不同工具撞够次数 → 生成事实段，并说明换工具/换坐标无用', () => {

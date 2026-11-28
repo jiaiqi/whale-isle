@@ -168,6 +168,18 @@ export function detectBlocker(tool: string, summary: string): BlockerHit | null 
     return { kind: '路线不通', key: `${noRoute[1]}→${noRoute[2]}`, tool, line };
   }
 
+  // 商店还没开门（真机 2026-11-28 冬10 06:00）：travel_to 回执
+  // 「木匠的商店（ScienceHouse）还没开门（营业 09:00-20:00，现在 06:00），还要 180 分钟才开，
+  //  走过去大约 60 分钟，到了还得在门口干等 40 分钟，没有出发。先干别的，07:40 左右再出发」
+  // 回执已经把开门时间、路程、以及在门口干等多久都算给模型了，它仍连撞 3 次同一家店。
+  // 这是时段硬约束：在开门时间之前再出发，结果只会一样（到了干等）。
+  // 回执可能被前缀包住（「去 塞巴斯蒂安 那里（…）失败：木匠的商店（ScienceHouse）还没开门…」），
+  // 所以不做行首锚定，只认「（英文地点名）还没开门（营业 hh:mm-hh:mm」这一段。
+  const closed = /（([A-Za-z]{2,24})）还没开门（营业\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}/.exec(first);
+  if (closed !== null) {
+    return { kind: '商店未开门', key: closed[1] ?? '', tool, line };
+  }
+
   return null;
 }
 
@@ -245,7 +257,9 @@ export function buildSameBlockerSection(recentReceipts: readonly string[]): stri
                       ? '\n  节日还没到开场时间：早调 festival enter 不会生效，先做别的事，到回执写的时间再去。'
                       : a.kind === '路线不通'
                         ? '\n  这个地点现在没有可达路线（多半要先进条件，比如下水道要先拿到生锈钥匙）。换起点、换说法都不通，别反复 travel_to 同一处。'
-                        : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
+                        : a.kind === '商店未开门'
+                          ? '\n  回执已经把开门时间、路程和「到了还要干等多久」都算给你了：在开门之前再出发结果只会一样。先做别的事，到回执写的时间再出发。'
+                          : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
     return `- ${a.kind}${who} 已在最近 ${a.count} 次失败里反复挡路（用过 ${a.tools.join(' / ')}），最近一次：${a.lastLine}${extra}`;
   });
   return `\n\n## 同一门槛被反复撞（真实回执事实）\n${lines.join('\n')}`;
