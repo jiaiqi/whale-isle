@@ -200,9 +200,17 @@ export class ManualMediaHost {
     let lastFrame: VideoFrameStats | null = null;
     let alphaSource: MediaVideoProcessReport['alphaSource'] = 'none';
     if (measurer !== null) {
-      firstFrame = await measurer.measure(outputPath, 0.05);
-      lastFrame = await measurer.measure(outputPath, Math.max(0.05, outputProbe.durationMs / 1000 - 0.05));
-      alphaSource = 'chromium-frame';
+      // ★ 抽帧器**失败**时诚实降级到 L1，而不是让整单导入失败：
+      //   报告里的 alphaSource 会如实降级标注，并附上失败原因告警。
+      try {
+        firstFrame = await measurer.measure(outputPath, 0.05);
+        lastFrame = await measurer.measure(outputPath, Math.max(0.05, outputProbe.durationMs / 1000 - 0.05));
+        alphaSource = 'chromium-frame';
+      } catch (error) {
+        firstFrame = null;
+        lastFrame = null;
+        warnings.push(`产出物像素级 alpha 实测失败（已降级为中间帧推断）：${(error as Error).message}`);
+      }
     } else {
       warnings.push('产出物像素级 alpha 未由真实解码器（Chromium）实测，仅凭抠像中间帧推断；建议在 Electron 主进程内重新导入以获得 chromium-frame 级证据');
       if (keying.producesAlpha) alphaSource = 'intermediate-frame';
@@ -279,11 +287,16 @@ export class ManualMediaHost {
     const measurer = this.options.measurer ?? null;
     if (measurer !== null) {
       let acc: Bounds | null = null;
-      for (const t of times) {
-        const stats = await measurer.measure(sourcePath, t);
-        acc = unionBounds(acc, boundsFromStats(stats));
+      try {
+        for (const t of times) {
+          const stats = await measurer.measure(sourcePath, t);
+          acc = unionBounds(acc, boundsFromStats(stats));
+        }
+        if (acc !== null) return acc;
+      } catch (error) {
+        // ★ 抽帧器失败 → 退回整帧口径并如实告警，**不让整单导入失败**
+        warnings.push(`源视频轮廓定位的抽帧失败（已退回整帧口径）：${(error as Error).message}`);
       }
-      if (acc !== null) return acc;
     }
     warnings.push('源视频未抠像且未能读取其 alpha 通道，归一化按整帧计算，角色实际尺寸可能偏小');
     return fullFrame;

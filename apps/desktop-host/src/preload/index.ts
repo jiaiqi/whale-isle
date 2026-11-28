@@ -419,6 +419,8 @@ contextBridge.exposeInMainWorld('directorBridge', {
   v2MediaSubmit: (input: unknown): Promise<unknown> => ipcRenderer.invoke('v2:media-submit', input),
   v2MediaReview: (input: unknown): Promise<unknown> => ipcRenderer.invoke('v2:media-review', input),
   v2MediaCancel: (jobId: string): Promise<unknown> => ipcRenderer.invoke('v2:media-cancel', jobId),
+  // V2-P2-11L：手动导入视频（处理段）——不发起任何生成调用，只处理用户从外部平台带回的产物
+  v2MediaManualImport: (input: unknown): Promise<unknown> => ipcRenderer.invoke('v2:media-manual-import', input),
   v23dToolchain: (): Promise<unknown> => ipcRenderer.invoke('v2:3d-toolchain'),
   v23dJobs: (characterId?: string): Promise<unknown[]> => ipcRenderer.invoke('v2:3d-jobs', characterId),
   v23dSubmit: (input: unknown): Promise<unknown> => ipcRenderer.invoke('v2:3d-submit', input),

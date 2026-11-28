@@ -620,6 +620,12 @@ export interface DirectorBridge {
   petActionClipUnregister(input: { characterId: string; clipId: string }): Promise<import('../../main/pet-action-host').PetActionMutationResponse>;
   petActionClipRollback(input: { characterId: string; clipId: string }): Promise<import('../../main/pet-action-host').PetActionMutationResponse>;
   petActionPickVideo(): Promise<{ ok: boolean; path?: string }>;
+  /**
+   * V2-P2-11L：手动导入视频（处理段）——探测 → 抠像 → 归一化 → 转码 → **像素级 alpha 实测**
+   * → 落成候选资产（带实测报告），复用人工审核链路。
+   * **不发起任何生成调用**：只处理用户从外部平台带回的产物。
+   */
+  v2MediaManualImport(input: unknown): Promise<{ ok: boolean; job?: unknown; error?: string }>;
   /** T-M6-48 友谊 / 小本子 / 互聊 / 多宠召唤 */
   friendRecord(characterId: string, action: 'pat' | 'poke' | 'chat' | 'cowork' | 'cofinish'): Promise<unknown>;
   friendNotebook(characterId: string): Promise<{

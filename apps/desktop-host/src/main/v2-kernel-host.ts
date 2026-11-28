@@ -100,6 +100,7 @@ import { applyCommentPausePolicy } from './social-comment-pause';
 import { createNativeInjector, ensureNativeInputHelper } from './native-input-helper';
 import { createNativeAudioPlayer, ensureNativeAudioHelper } from './native-audio-player';
 import { MediaGenerationGateway } from './media-gateway';
+import { ChromiumFrameMeasurer } from './video-frame-measurer';
 import { VoiceWorkshop, createSpeakerCosineRunner } from './voice-workshop';
 import { Pipeline3dManager } from './pipeline-3d';
 import { CharacterStudioV2, inspectLive2dOrLayered2d } from './character-studio-v2';
@@ -1973,6 +1974,11 @@ export async function createV2KernelHost(options: {
     userDataDir: options.userDataDir,
     vaultPath: options.vaultPath,
     homeDir: process.env['HOME'] ?? '',
+    // V2-P2-11L：手动导入视频的处理段需要**真实 Chromium 抽帧器**——
+    // 产出物的 alpha 真值由应用真实解码器实测（alphaSource=chromium-frame），
+    // 而不是退化成 ffmpeg 中间帧推断。ChromiumFrameMeasurer 构造是**惰性**的
+    // （隐藏窗口在第一次真正测量时才创建），故这里不会给每次启动增加窗口开销。
+    manualMeasurer: new ChromiumFrameMeasurer(),
   });
   ipcMain.handle('v2:media-providers', (_e, descriptors?: ImageGenProviderDescriptor[]) =>
     mediaGateway.probeProviders(Array.isArray(descriptors) ? descriptors : []),
@@ -1998,6 +2004,16 @@ export async function createV2KernelHost(options: {
     allowLivestream?: boolean;
   }) => mediaGateway.reviewCandidate(rawInput));
   ipcMain.handle('v2:media-cancel', (_e, jobId: string) => mediaGateway.cancelJob(String(jobId)));
+  // V2-P2-11L：手动导入视频（**不发起任何生成调用**，只处理用户从外部平台带回的产物）。
+  // 产物落成候选资产（携带 videoProcess 实测报告）→ 复用人工审核链路 → 注册动作 Manifest。
+  ipcMain.handle('v2:media-manual-import', async (_e, rawInput: unknown) => {
+    try {
+      const job = await mediaGateway.submitManualImport(rawInput);
+      return { ok: true, job };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
   // V2-P2-04：3D 大模型生成与 Blender / VRM 质检管线 IPC
   const pipeline3d = new Pipeline3dManager({
     userDataDir: options.userDataDir,

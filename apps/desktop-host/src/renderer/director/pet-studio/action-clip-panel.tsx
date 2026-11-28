@@ -35,9 +35,14 @@ export function ActionClipPanel(props: {
   characterName: string;
   /** 内置角色的清单随包只读 → 禁止注册 */
   builtin: boolean;
+  /** 114 项动作清单目录（由页签统一拉取，两个面板共用一份） */
+  catalog: PetActionCatalogResponse | null;
+  /** 语义槽位全集（取自契约） */
+  slots: string[];
+  /** 已注册片段变化时由父级触发刷新 */
+  reloadToken?: number;
 }): React.JSX.Element {
-  const { characterId, characterName, builtin } = props;
-  const [catalog, setCatalog] = useState<PetActionCatalogResponse | null>(null);
+  const { characterId, characterName, builtin, catalog, slots, reloadToken } = props;
   const [clips, setClips] = useState<PetActionClipView[]>([]);
   const [search, setSearch] = useState('');
   const [actionId, setActionId] = useState('');
@@ -61,17 +66,8 @@ export function ActionClipPanel(props: {
   }, [characterId]);
 
   useEffect(() => {
-    void window.directorBridge.petActionCatalog()
-      .then((res) => {
-        setCatalog(res as PetActionCatalogResponse);
-        if (!res.ok) setError(res.error ?? '动作清单读取失败');
-      })
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
-  }, []);
-
-  useEffect(() => {
     void reloadClips();
-  }, [reloadClips]);
+  }, [reloadClips, reloadToken]);
 
   const filtered = useMemo<PetActionCatalogItem[]>(() => {
     const items = catalog?.items ?? [];
@@ -251,7 +247,7 @@ export function ActionClipPanel(props: {
               className="mt-1 w-full rounded-xl px-3 py-1.5 text-[12px] outline-none disabled:opacity-50"
               style={{ border: '1px solid var(--stroke-2)', background: 'var(--bg-elev)', color: 'var(--text-1)' }}
             >
-              {(catalog?.slots ?? []).map((slot) => (
+              {slots.map((slot) => (
                 <option key={slot} value={slot}>{slot}</option>
               ))}
             </select>

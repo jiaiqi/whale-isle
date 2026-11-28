@@ -782,3 +782,26 @@
 | V2-P2-11K 内置角色可注册动作 | — | ⏳ 未做（**按设计如此**：内置/随包清单只读）——需先在创作中心克隆/创建自定义角色，该入口本轮未做 |
 | V2-P2-11 视频生成 Provider 指定 | — | 🔴 **未指定**，需已授权 API / 凭据状态 / 首期预算上限；**在指定前不得批量消耗付费额度** |
 | V2-P2-11 视频生成 Provider 指定 | — | 🔴 **未指定**，需已授权 API / 凭据状态 / 首期预算上限；**在指定前不得批量消耗付费额度** |
+
+## 2026-11-29 批次（V2-P2-11L 工坊「外部产物处理 + 候选审核」）
+
+### Mock/沙盒/宿主 E2E 已通过项
+
+| 项 | 等级 | 证据 | 日期 |
+| --- | --- | --- | --- |
+| V2-P2-11L 处理段接入真实抽帧器 | `[E2E-HOST]` | 媒体网关注入**惰性** `ChromiumFrameMeasurer`（隐藏窗口在第一次真正测量时才创建，不给每次启动加窗口开销）→ 产出物 alpha 真值由**应用真实解码器**实测，`alphaSource=chromium-frame`；单测断言**无 Chromium 时如实降级**为 `intermediate-frame` 并带告警 | 2026-11-29 |
+| V2-P2-11L 抽帧失败诚实降级 | `[SIMULATION]` | 单测新例「抽帧器失败时诚实降级（不整单失败）」：产出物**照样落地**，但 `alphaSource` **不得**继续标 `chromium-frame`，失败原因必须写进告警（`产出物像素级 alpha 实测失败`）——降级不降级由报告自己说了算 | 2026-11-29 |
+| V2-P2-11L 处理段 → 候选 → 审核 → 注册 全链路 | `[E2E-HOST]` | `apps/desktop-host/e2e/pet-action-studio.e2e.spec.ts` **3/3 全绿**（**真实 app**，非模拟）：① 清单目录 **114 项** + 槽位 ≥11 + 状态 `DRAFT_AWAITING_OWNER_RATINATION` + 内置角色提交**确实 disabled**；② 直接注册已处理好的 WebM → 面板出现该片段且显示「1 版」→ **从主进程读回** `placement=slot` / `versionCount=1` / `activeVersionId=v1`（面板不是假数据）；③ **★ 处理段全链路**：外部 **mp4**（绿幕 + 中央红方块）→ 选动作 + 填平台/模型/参数 + 抠像 `chroma` → 处理并入库 → 候选 **alpha 证据等级 = `chromium-frame`（真实解码器实测）**、**实测透明占比 > 0.3**（确有透明像素，**不是标签推断**）→ 未审核时「注册为动作」**disabled** → 点通过后状态变 `approved` → 一键注册 → 桌宠清单出现该动作且 `versionCount=1` / `activeVersionId=v1` | 2026-11-29 |
+| V2-P2-11L 契约收紧与面板复用 | `[SIMULATION]` | `PetActionCatalogItem.actionState` 由 `string` **收紧为契约类型 `PetActionState`**（非法槽位名在主进程读取清单时即被丢弃）；**114 项清单只拉一份**（注册面板与候选池面板共用 `pet-studio/index.tsx` 统一拉取的结果，避免同屏两次 IPC）；单测 `manual-media-host.spec.ts` **6/6**（含真实 ffmpeg 端到端 4 例）、11K **4/4**、11J **11/11** | 2026-11-29 |
+| V2-P2-11L 类型与边界 | `[SIMULATION]` | 顶层 `pnpm typecheck`（strict + `noUncheckedIndexedAccess`）零错误；`pnpm lint:deps`（dependency-cruiser）零违规（**1268 modules / 3084 dependencies**）；`pnpm --filter @workbench/desktop-host build` 四入口打包通过；**`pnpm verify:gate` 8 过 / 0 跳过 / 0 待接线** | 2026-11-29 |
+
+### 待人类宿主真机验收项
+
+| 项 | 等级 | 状态 |
+| --- | --- | --- |
+| V2-P2-11L 真实外部平台产物跑通 | `[REAL-DEVICE]` | ⏳ 未做——豆包 / Google Flow / 即梦 / PixVerse 账号仅 Owner 有；E2E 用 **ffmpeg 合成的 mp4**（绿幕 + 红方块）。平台产物的编码、分辨率、时长、是否带 alpha、有无水印差异**一律未实测** |
+| V2-P2-11L 面板人眼验收（版式/文案/交互） | `[REAL-DEVICE]` | ⏳ 未做——本轮只验「链路能走通、清单真的有」，**没人眼看**这屏好不好用 |
+| V2-P2-11L 桌宠播小星片段的人眼观感 | `[REAL-DEVICE]` | ⏳ 未做——**未用真实外部平台产物**；小星 114 份 WebM **仍未产出** |
+| V2-P2-11L alpha 全片逐帧实测 | — | ⏳ 未做——Chromium 只抽首/末帧与轮廓采样**三点**，**非全片逐帧** |
+| V2-P2-11L 权利三开关放开 | — | ⏳ 未做且**刻意不做**——需权利人授权 + Gemini 名称商标与授权审查（人工决策），界面**不提供放开入口** |
+| V2-P2-11 视频生成 Provider 指定 | — | 🔴 **未指定**，需已授权 API / 凭据状态 / 首期预算上限；**在指定前不得批量消耗付费额度** |

@@ -14,6 +14,8 @@ import type { AutodriveEventView, CharacterSummary } from '../bridge';
 import { PetStagePanel } from '../pet-stage-panel';
 import { CharacterStrip } from './character-strip';
 import { ActionClipPanel } from './action-clip-panel';
+import { MediaCandidatePanel } from './media-candidate-panel';
+import type { PetActionCatalogResponse } from '../../../main/pet-action-host';
 import { ActionPlayer } from './action-player';
 import { NotebookPanel } from './notebook-panel';
 import { CreatorCenter } from './creator-center';
@@ -56,6 +58,10 @@ export function PetStudioPanel(props: {
   const [creatorInitialTab, setCreatorInitialTab] = useState<'char' | 'egg' | 'import' | 'pixel' | undefined>(undefined);
   const [benchOpen, setBenchOpen] = useState(false);
   const [catalog, setCatalog] = useState<PetStudioCatalog | null>(null);
+  // V2-P2-11L：114 项动作清单（注册面板与候选池面板共用一份，避免重复拉取）
+  const [actionCatalog, setActionCatalog] = useState<PetActionCatalogResponse | null>(null);
+  const [catalogSlots, setCatalogSlots] = useState<string[]>([]);
+  const [clipReloadToken, setClipReloadToken] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [skinId, setSkinId] = useState<string>(() => {
     try { return localStorage.getItem(SKIN_STORAGE_KEY) ?? ''; } catch { return ''; }
@@ -73,6 +79,16 @@ export function PetStudioPanel(props: {
   useEffect(() => {
     if (openBenchSignal !== undefined && openBenchSignal > 0) setBenchOpen(true);
   }, [openBenchSignal]);
+
+  useEffect(() => {
+    void window.directorBridge.petActionCatalog()
+      .then((res) => {
+        const parsed = res as PetActionCatalogResponse;
+        setActionCatalog(parsed);
+        setCatalogSlots(parsed.slots ?? []);
+      })
+      .catch(() => setActionCatalog(null));
+  }, []);
 
   useEffect(() => {
     void window.directorBridge.petStudioCatalog()
@@ -164,11 +180,24 @@ export function PetStudioPanel(props: {
       {tab === 'work' && <WorkFollowPanel characterId={characterId} characterName={characterName} />}
 
       {tab === 'video' && (
-        <ActionClipPanel
-          characterId={characterId}
-          characterName={characterName}
-          builtin={active?.builtin ?? false}
-        />
+        <div className="flex flex-col gap-4">
+          <MediaCandidatePanel
+            characterId={characterId}
+            characterName={characterName}
+            builtin={active?.builtin ?? false}
+            catalog={actionCatalog?.items ?? []}
+            slots={catalogSlots}
+            onRegistered={() => setClipReloadToken((v) => v + 1)}
+          />
+          <ActionClipPanel
+            characterId={characterId}
+            characterName={characterName}
+            builtin={active?.builtin ?? false}
+            catalog={actionCatalog}
+            slots={catalogSlots}
+            reloadToken={clipReloadToken}
+          />
+        </div>
       )}
 
       <CreatorCenter

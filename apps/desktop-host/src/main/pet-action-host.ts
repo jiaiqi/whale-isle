@@ -20,7 +20,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dialog, ipcMain } from 'electron';
 import { z } from 'zod';
-import { PetActionKindSchema, PetActionStateSchema } from '@workbench/shared-protocol';
+import { PetActionKindSchema, PetActionStateSchema, type PetActionState } from '@workbench/shared-protocol';
 import { AssetRegistryV2 } from './asset-registry-v2';
 import {
   actionAssetId,
@@ -67,7 +67,8 @@ export interface PetActionCatalogItem {
   actionId: string;
   displayName: string;
   placement: 'slot' | 'ambient';
-  actionState?: string;
+  /** 语义槽位（**已过真实契约** PetActionStateSchema，非法值在读取时即被丢弃） */
+  actionState?: PetActionState;
   kind?: string;
   category?: string;
   weight?: number;

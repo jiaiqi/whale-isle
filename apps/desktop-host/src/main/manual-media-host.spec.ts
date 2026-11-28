@@ -179,6 +179,29 @@ describe.skipIf(!HAS_FFMPEG)('手动导入：真实 ffmpeg 端到端（本机无
     expect(result.report.output.warnings.some((w) => w.includes('alpha 比例不可信'))).toBe(true);
   });
 
+
+  it('抽帧器失败时诚实降级（不整单失败），失败原因写进告警', async () => {
+    const host = new ManualMediaHost({
+      measurer: {
+        measure: async (): Promise<never> => {
+          throw new Error('Chromium 窗口创建失败');
+        },
+      },
+    });
+    const outDir = join(workDir, 'out-measurer-fail');
+    const result = await host.importVideo({
+      request: buildRequest({
+        sourceFilePath: sourcePath,
+        keying: { mode: 'chroma', keyColor: '0x00FF00' },
+      }),
+      outputDir: outDir,
+    });
+    // 产出物照样落地（处理段不因为抽帧器故障而全盘失败）
+    expect(existsSync(result.outputPath)).toBe(true);
+    // 但 alpha 证据等级必须**降级**，不许继续标 chromium-frame
+    expect(result.report.alphaSource).not.toBe('chromium-frame');
+    expect(result.report.warnings.some((w) => w.includes('产出物像素级 alpha 实测失败'))).toBe(true);
+  });
   it('人工抠像（静态遮罩）也能产出带 alpha 的 WebM', async () => {
     const host = new ManualMediaHost();
     const outDir = join(workDir, 'out-matte');
