@@ -225,6 +225,17 @@ export function detectBlocker(tool: string, summary: string): BlockerHit | null 
     return { kind: '升级材料不足', key: upgradNeed[2] ?? '', tool, line };
   }
 
+  // 工具正在升级中，不在手上（真机 2026-11-29 冬17）：
+  // upgrade_tool 成功的回执写「把 十字镐 交给 Clint 升级成 铜十字镐…**升级期间这件工具不能用！**」，
+  // 20 分钟后模型就调 explore_mine，撞「没有镐子，没法在矿洞里敲石头」。
+  // 这是**动作副作用**：升级会暂时收走工具，模型没把它当资源缺口。
+  if (/没有镐子[^\n]{0,20}没法在矿洞里敲石头|升级期间这件工具不能用|正在铁匠铺升级[^。\n]{0,20}同一时间只能升级一件/.test(first)) {
+    // ⚠️ key 不能取具体工具名：「没有镐子」得到「镐子」、「铜十字镐正在升级」得到「铜十字镐」，
+    // 两条会分到不同 key、各撞 1 次，永远达不到阈值 2（第一版就是这么写的，单测当场报空 section）。
+    // 它们讲的是**同一件事**：现在有工具被 Clint 收着。所以用一个固定 key。
+    return { kind: '工具升级中不可用', key: 'clint', tool, line };
+  }
+
   return null;
 }
 
@@ -312,6 +323,8 @@ export function buildSameBlockerSection(recentReceipts: readonly string[]): stri
                           ? '\n  这是**存档级一次性**内容：同一存档里再调多少次都不会有新产出（回执说「每个存档只有一次」）。把它从今天的计划里划掉，或标成 done，别再排进后续日程。'
                           : a.kind === '升级材料不足'
                           ? '\n  upgrade_tool 只认**背包**里的锭/矿。回执已给出两条解法：先 list_chests({"item":"..."}) 查箱子里有没有现成的，或把矿石放进熔炉（还要煤炭）炼成锭再取出来。别对着铁匠柜台反复升级。'
+                          : a.kind === '工具升级中不可用'
+                          ? '\n  upgrade_tool 成功的回执就写着「升级期间这件工具不能用」和「2 天后来铁匠铺用 upgrade_tool 领取」——工具是被 Clint 收走的，不是你丢了。这几天别排需要它的活（敲石头/砍树/锄地），到日子去领回来。'
                           : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
     return `- ${a.kind}${who} 已在最近 ${a.count} 次失败里反复挡路（用过 ${a.tools.join(' / ')}），最近一次：${a.lastLine}${extra}`;
   });

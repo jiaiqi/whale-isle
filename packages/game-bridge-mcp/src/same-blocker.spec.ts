@@ -61,6 +61,23 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     expect(section).not.toContain('回执每次括号里都列了');
   });
 
+  it('认得出「工具升级中不可用」（冬17 升级镐子后 20 分钟去下矿）', () => {
+    const hit = detectBlocker('explore_mine', '失败：没有镐子，没法在矿洞里敲石头');
+    expect(hit?.kind).toBe('工具升级中不可用');
+    // 升级成功的回执本身也带这句警告
+    expect(detectBlocker('upgrade_tool', '成功：把 十字镐 交给 Clint 升级成 铜十字镐（花费 2000g + 5个铜锭），2 天后来铁匠铺用 upgrade_tool 领取。升级期间这件工具不能用！')?.kind)
+      .toBe('工具升级中不可用');
+    // 同义回执：正在升级时又调 upgrade_tool
+    expect(detectBlocker('upgrade_tool', '失败：铜十字镐 正在铁匠铺升级，还要 2 天，同一时间只能升级一件')?.kind)
+      .toBe('工具升级中不可用');
+    const section = buildSameBlockerSection([
+      'FAILED explore_mine: 失败：没有镐子，没法在矿洞里敲石头',
+      'FAILED upgrade_tool: 失败：铜十字镐 正在铁匠铺升级，还要 2 天，同一时间只能升级一件',
+    ]);
+    expect(section).toContain('工具升级中不可用');
+    expect(section).toContain('工具是被 Clint 收走的');
+  });
+
   it('认得出升级材料不足（冬17 11:00 铜锭 0 个但箱子里有 12 个）', () => {
     const line = '失败：升级 十字镐 → 铜十字镐 还不够：材料差 5 个铜锭（要 5 个，背包里有 0 个；可以先 list_chests item=铜锭 看看箱子里有没有，矿石放进熔炉加煤炭能炼成锭）（这次没有出门）';
     const hit = detectBlocker('upgrade_tool', line);
