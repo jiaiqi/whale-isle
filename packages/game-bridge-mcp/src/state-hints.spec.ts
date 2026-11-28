@@ -71,6 +71,15 @@ describe('extractEnvironmentHints', () => {
     expect(extractEnvironmentHints(STATE, 10 * 60, [roomy])).not.toContain('已满');
   });
 
+  it('送礼失败时把背包里能送的摊出来（冬7 16:20 连试鱼肉/番红花都不在背包）', () => {
+    const miss = 'FAILED give_gift: 失败：背包里没有可以送人的“鱼肉”。背包里能用的有：花椰菜种子、石头、太阳精华、史莱姆泥';
+    const hints = extractEnvironmentHints(STATE, 16 * 60, [miss]);
+    expect(hints).toContain('送礼前先核对背包');
+    expect(hints).toContain('花椰菜种子');
+    // 没有送礼失败回执时不出现
+    expect(extractEnvironmentHints(STATE, 16 * 60, [])).not.toContain('送礼前先核对背包');
+  });
+
   it('状态里有【正在执行】长动作时，明说别发新动作（冬7 11:40）', () => {
     const s = `时间：第1年冬7日 11:40（Tue），天气：雪
 金钱：3007g  体力：211/270  生命：100/100

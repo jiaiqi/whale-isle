@@ -399,6 +399,17 @@ export function extractEnvironmentHints(
     urgent.push('商店现在是开着的：要买东西直接 buy({"item":"...","count":N})，买完再 close_menu；先关掉再 buy 会报「没有打开商店，先用 open_shop」');
   }
 
+  // 真机 2026-11-28 冬7 16:20：模型连续两次 give_gift 送背包里根本没有的东西
+  // （「鱼肉」「番红花」），回执两次都写「背包里没有可以送人的 X。背包里能用的有：…」。
+  // 它显然在按「这个人最爱什么」挑礼物，却没核对背包。
+  // 这里把回执里已经列出的可选物品直接摊出来（不指定送哪个，只陈述背包事实）。
+  const giftMiss = /背包里没有可以送人的[“"「]([^”"」]{1,20})[”"」][。\s]*背包里能用的有[：:]\s*([^\n]{1,80})/.exec(last3Receipts);
+  if (giftMiss !== null) {
+    const tried = giftMiss[1] ?? '';
+    const available = (giftMiss[2] ?? '').slice(0, 60);
+    urgent.unshift(`送礼前先核对背包：刚试的「${tried}」不在背包里。背包现在能送的只有：${available}。要么从这几样里挑他喜欢的（gift_info 查），要么先去拿到想要的礼物`);
+  }
+
   // 真机 2026-11-28 冬7 11:40：explore_mine 长动作执行中，模型连发 3 次 fight，
   // 回执分别是「上一个动作（explore_mine…）还在执行」+ 被 repeat-guard 拦住的后两次。
   // 拦住是对的，但白白浪费两轮决策。状态里其实已经写着「正在执行」——直接把可选项摊开。
