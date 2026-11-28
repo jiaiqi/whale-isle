@@ -644,6 +644,22 @@ export function mountBubbleWidgets(stage: HTMLElement, stageBox: StageBox): Bubb
       node.root.dataset.readingBlocked = String(blocked);
       if (blocked) {
         // 没有可容纳一个字的空间时不显示空心气泡壳；保留原文等待下一次布局恢复。
+        // ⚠️ 取证：这个分支以前是**静默**的 —— 真机上「外壳很高、正文全空」若来自
+        // 「正文区高度塌陷」（而不是文本本身没墨），只有这里会命中，却一条日志都不打，
+        // 现场无法区分「文本空」与「布局塌」。这里补一条与 L695 同格式的现场日志。
+        const warnKey = `${kind}\u0000${fullText.slice(0, 32)}\u0000blocked`;
+        if (!emptyShellWarned.has(warnKey)) {
+          emptyShellWarned.add(warnKey);
+          console.warn('[bubble] empty-shell', JSON.stringify({
+            kind,
+            reason: 'blocked-no-room',
+            fullText,
+            availableH,
+            linePx,
+            textBox: { width: node.text.clientWidth, height: node.text.clientHeight },
+            body: { width: node.body.clientWidth, height: node.body.clientHeight },
+          }));
+        }
         node.text.textContent = '';
         node.root.style.display = 'none';
         node.root.dataset.pageText = remaining;
