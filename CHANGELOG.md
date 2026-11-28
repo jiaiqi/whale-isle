@@ -45,6 +45,14 @@
 
 ## [Unreleased] — 2026-11-28
 
+### Added（`ECO-04` 全量能力发现 + 组件身份契约，`[SIMULATION]`）
+
+- **新建 `packages/ecosystem-catalog/`**（纯函数目录层，无 Electron 依赖）：`deriveComponentId` 确定性派生（`${type}:${ns}:${name}`，幂等且三段式可解析）、五套旧许可枚举 → 统一枚举映射、8 个域投影器（native / plugin / skill / game-mod / provider / adapter / asset-pack / song-asset）、`EcosystemCatalog` 聚合（单域失败隔离，不用空数组冒充「没有组件」）、22 条内置能力清单。
+- **契约新增** `EcosystemComponentSchema`：10 类组件、8 值许可范围、5 级验证等级（证据分级首次进代码）、六组 40+ 字段全部带默认值。补登 `AgentSkillManifest` / `McpServerConfig` / `PluginSandboxHealth` 三份此前从未进 `CONTRACT_SCHEMAS` 的生态域契约。
+- **三条不夺权边界落进代码**：状态只读（无写接口）、动作转发（各域权威自己做）、身份只编不造（不改各域原有 id）。删掉本包各域照常运行。
+- **三处许可语义陷阱**：`licensed_livestream` 是表演权非分发权 → `needs-authorization`；`LGPL` 不与 `GPL` 合并（弱 copyleft，判 `prohibited` 是过度保守的失真，第一版错误已被测试抓到）；`CC-BY-NC-*` 任何变体都非商用。
+- **验证**：新包 3 spec / 66 用例全绿，catalog / identity / license-map / native-registry 四模块分支 **100%**、project 96.73%；`pnpm gen:contracts` **108 契约**（原 104 + 4）；`pnpm py:check` 68 passed；`pnpm verify:gate` **8 过 / 0 跳过**。**未验证**：各域投影器尚未接线（待 ECO-08 装配），`SkillRegistry` 仍零调用方、`AssetRegistryV2` 仍登记 0 条（ECO-05/06 范围）；本单纯目录层，无真机可观察行为。证据见 [ECO-04-ecosystem-catalog.md](docs/v2/evidence/ECO-04-ecosystem-catalog.md)。
+
 ### Fixed（V2-P4-01 每日 Todo 记录，持续验收中）
 
 - 模型计划显示显式0基ref，避免完成/推进/移除错项；重排保留旧目标创建时间和完成时间，完成项不被无意重开，移除最后目标后正确发布空计划。
