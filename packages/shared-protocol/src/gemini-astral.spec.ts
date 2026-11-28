@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  GEMINI_ASTRAL_ANCHOR,
   GEMINI_ASTRAL_CORE_FEATURES,
   GEMINI_ASTRAL_FORBIDDEN_CHANGES,
   GEMINI_ASTRAL_PALETTE,
@@ -190,6 +191,28 @@ describe('Gemini 娘身份锁契约', () => {
     expect(lock.hair.buns).toBe(2);
     expect(lock.headBodyRatio).toBe('2.5');
     expect(lock.forbiddenChanges.length).toBeGreaterThanOrEqual(9);
+  });
+
+  it('正式锚点固定为候选 B 且哈希锁定', () => {
+    expect(GEMINI_ASTRAL_ANCHOR.variant).toBe('b');
+    expect(GEMINI_ASTRAL_ANCHOR.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(GEMINI_ASTRAL_ANCHOR.filePath).toContain('gemini-astral-anchor.png');
+    expect(GEMINI_ASTRAL_ANCHOR.width).toBe(1024);
+    expect(GEMINI_ASTRAL_ANCHOR.height).toBe(1536);
+  });
+
+  it('锚点四维设计细节齐备且与 B 套一致', () => {
+    const d = GEMINI_ASTRAL_ANCHOR.design;
+    expect(d.faceShape).toContain('方圆脸');
+    expect(d.hairStrandStructure).toContain('三股盘绕辫');
+    expect(d.outfitSilhouette).toContain('扇贝');
+    expect(d.emblemStructure).toContain('锐角');
+    expect(d.accessoryStructure).toContain('角色左侧');
+  });
+
+  it('锚点已获 Owner 批准且有决策时间戳', () => {
+    expect(GEMINI_ASTRAL_ANCHOR.approvedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(new Date(GEMINI_ASTRAL_ANCHOR.approvedAt).getTime()).toBeLessThanOrEqual(Date.now());
   });
 
   it('身份锁拒绝把猫耳数改成 2（禁止多耳）', () => {

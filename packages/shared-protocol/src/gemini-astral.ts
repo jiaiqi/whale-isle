@@ -98,6 +98,27 @@ export const GeminiAstralCandidateDesignSchema = z.object({
 });
 export type GeminiAstralCandidateDesign = z.infer<typeof GeminiAstralCandidateDesignSchema>;
 
+/**
+ * 正式定妆锚点（Owner 2026-11-28 选定候选 B）。
+ * 此后所有三视图 / 表情 / 姿态 / WebM / Live2D / VRM 产出均以该图为唯一身份锚点。
+ */
+export const GEMINI_ASTRAL_ANCHOR = {
+  variant: 'b' as const,
+  filePath: 'packages/pet-renderer/assets/gemini-astral/gemini-astral-anchor.png',
+  sha256: 'a90ed5b1b166667505a46a193e456f900c927e12a1a3ea990597d8fc8b81eb9b',
+  width: 1024,
+  height: 1536,
+  approvedAt: '2026-11-28T10:08:00.000Z',
+  /** 候选 B 的四维独立设计细节——后续生成必须逐项沿用 */
+  design: {
+    faceShape: '柔和方圆脸，腮线开阔，双眼更大更开，神情自信',
+    hairStrandStructure: '三股盘绕辫丸子头（更高更饱满）+ 细金色星环发绳',
+    outfitSilhouette: '紧凑高腰剪裁，双层扇贝短裙；短硬披肩过肘；小泡袖',
+    emblemStructure: '锐角胸针 + 更厚重双环腰扣，金属线条更硬朗',
+    accessoryStructure: '双星交轨锐角小发夹，固定在角色左侧（正面观察者右侧）',
+  },
+} as const;
+
 /** 定妆候选登记项：与 media.ts 的 AssetProvenance 对齐，保留来源与审查留痕 */
 export const GeminiAstralCostumeCandidateSchema = z.object({
   candidateId: z.string().min(1),

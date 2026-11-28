@@ -16,6 +16,7 @@
 - ❌ 未把任何第三方角色图作为生图输入（三套均为**纯文本生成**）。
 - ❌ 未在 Owner 确认正式定妆前进行三视图 / 12 表情 / 24 姿态 / WebM / Live2D / VRM 等**大批量资源生产**。
 - ❌ 未建立最终 Character Bible 实例（须待 Owner 选定候选后再登记）。
+  - ✅ **已于 2026-11-28 18:08 解除**：Owner 选定候选 B，见 §9。
 - ❌ 未把 Gemini 娘注册进 `CharacterRegistry` 的 `BUILTIN_CHARACTERS`（那需要完整 WebM 资产包与 manifest，本轮无）。
 - ❌ 未宣称任何商标授权或 Google 官方背书。
 
@@ -148,10 +149,10 @@ codex-imagegen generate --prompt-file prompt-{a,b,c}.txt --out candidate-{a,b,c}
 
 | 项 | 状态 | 说明 |
 | --- | --- | --- |
-| Owner 选定最终定妆候选 | ⏳ 待 Owner | 三套候选需 owner 挑选并指出修改点 |
-| 人工编辑后的最终定妆图 | ⏳ 未开始 | 选定后按 CrossPet 方法「只改一个明确变量再生成」，失败局部修订而非整张重做 |
-| 最终 Character Bible 实例登记 | ⏳ 未开始 | 须待 Owner 确认锚点后再登记 `CharacterBibleStore` |
-| 大批量资源生产（三视图/表情/姿态/WebM/Live2D/VRM） | 🚫 按 V3.0 闸门暂停 | Owner 确认定妆前禁止 |
+| Owner 选定最终定妆候选 | ✅ 已完成 2026-11-28 18:08 | Owner 选定**候选 B**，见 §9 |
+| 人工编辑后的最终定妆图 | ✅ 本轮无修改需求 | Owner 直接选定候选 B 作为最终定妆图，未提出局部修改 |
+| 最终 Character Bible 实例登记 | ✅ 已完成 2026-11-28 18:12 | `char_gemini_astral` v1 已写入 `userData/character-bibles/`，见 §9 |
+| 大批量资源生产（三视图/表情/姿态/WebM/Live2D/VRM） | 🚫 闸门待放行 | 锚点已定，闸门由 Owner 放行后方可启动 |
 | Gemini 名称商标与授权审查 | ⏳ 待做 | 公开发布或商业品牌使用前必须完成 |
 | 生成服务条款留档 | ⏳ 待补 | 需记录本轮 `codex-imagegen` 所用服务的当期条款与输出权利归属 |
 | 权利人授权（crosspet / aboutme-pets 素材） | 🚫 未取得 | 未取得前禁止商用；`allowCommercial=false` |
@@ -162,3 +163,58 @@ codex-imagegen generate --prompt-file prompt-{a,b,c}.txt --out candidate-{a,b,c}
 - `[E2E-HOST]`：`pnpm verify:gate`（8 道门禁）真实终端输出。
 - `[SIMULATION]`：契约单测 11/11（纯本地逻辑验证）。
 - `[REAL-DEVICE]`：**本轮无**。三套候选图为**真实生图服务在本机产出的真实图像文件**（非仿真、非占位），但「是否符合 Owner 审美预期」属人工验收，不能由自动化判定。
+
+## 9. 正式定妆锚点定稿（Owner 2026-11-28 18:08）
+
+### 9.1 Owner 决策
+
+Owner 在三套并排对比后选定 **候选 B**（方圆脸 / 三股盘绕辫丸子头 / 紧凑高腰扇贝短裙 / 锐角双星徽记 / 厚重双环腰扣）。
+
+### 9.2 锚点落定
+
+| 项 | 值 |
+| --- | --- |
+| 锚点文件 | `packages/pet-renderer/assets/gemini-astral/gemini-astral-anchor.png`（候选 B 的副本） |
+| SHA-256 | `a90ed5b1b166667505a46a193e456f900c927e12a1a3ea990597d8fc8b81eb9b` |
+| 尺寸 / 格式 | 1024×1536 PNG |
+| 批准时刻 | 2026-11-28T10:08:00.000Z（= 本地 18:08 UTC+8） |
+| provenance | 候选 B 转 `approved`，A/C 保持 `candidate` 作审查留痕；`ownerDecisions` 记录决策 |
+
+该图自此为**唯一角色身份锚点**：后续三视图、12 表情、24 姿态、透明桌宠动画、星露谷像素人物、Live2D 分层及 VRM 形象一律以它为准，只允许改变动作、表情、视角、场景与可选道具，**禁止重新设计角色**。
+
+### 9.3 契约固化
+
+`packages/shared-protocol/src/gemini-astral.ts` 新增常量 `GEMINI_ASTRAL_ANCHOR`：锁定 variant、文件路径、sha256、尺寸、批准时刻与 B 套四维设计细节（脸型 / 发束结构 / 服装剪影 / 徽记结构 / 饰品结构）。
+
+单测由 11 例增至 **14/14 通过**，新增覆盖：锚点 variant 与哈希格式、尺寸、四维细节与 B 套逐项一致、批准时间戳不晚于当前。
+
+> 顺带修正一处缺陷：`approvedAt` 曾把本地时刻（18:08）直接当 UTC 写入，产生 8 小时偏移；已修正为 `2026-11-28T10:08:00.000Z`（= 本地 18:08 UTC+8）。由单测的「时间戳不得晚于当前」断言发现。
+
+### 9.4 Character Bible 实例
+
+新增 `tools/scripts/make-gemini-astral-bible.mjs`（幂等生成脚本），实跑输出：
+
+```
+pnpm exec tsx tools/scripts/make-gemini-astral-bible.mjs
+→ Character Bible 已写入：~/Library/Application Support/WhaleIsle/character-bibles/char_gemini_astral.json
+→ 版本 v1，参考图 2 张，禁改项 10 条
+```
+
+实例内容（经 `CharacterBibleSchema.parse` 校验通过）：
+
+- **参考图 2 张**：`front` + `portrait`，均 `approved: true`，sha256 与实际锚点文件 `shasum` 逐位一致。
+- **traits**：发型（三股盘绕辫丸子头 + 金星环发绳 + 呆毛 + 不对称分束刘海）、眼睛（观察者左紫右金 + 方圆脸 + 更大更开双眼）、配色 6 色、服装（紧凑高腰 + 双层扇贝短裙 + 短硬披肩过肘 + 锐角徽章 + 厚重双环腰扣 + 蓝紫拼色短靴）、比例（2.5 头身）、标志配件 7 项。
+- **表情规则 7 条**：默认表情锁定候选 B 的嘴型与眼尾弧度，其余对应星瞳感知 / 星图知识库 / 星云创造术 / 双星共鸣 / 星界化身 / 星门召唤六种能力语义。
+- **风格约束 4 条**：日系萌系原画完成度、轮廓可缩小辨识、服装轮廓利于 WebM/Sprite/Live2D/VRM 分层、暖白背景 2:3 留白规则。
+- **禁止变更 10 条**：在原九条基础上追加「不得擅自把锚点换成候选 A 或候选 C」。
+
+### 9.5 闸门状态（定稿后仍未解除）
+
+| 项 | 状态 |
+| --- | --- |
+| 三视图 / 12 表情 / 24 姿态 / WebM / Live2D / VRM 大批量生产 | 🚫 待 Owner 放行 |
+| `CharacterRegistry` 注册（`BUILTIN_CHARACTERS`） | ⏳ 需先产出 WebM 资产包与 manifest，本轮无 |
+| Gemini 名称商标与授权审查 | ⏳ 公开发布或商业品牌使用前必须完成 |
+| 生成服务条款留档 | ⏳ 需记录 `codex-imagegen` 当期条款与输出权利归属 |
+| 权利人授权（crosspet / aboutme-pets 素材） | ⏳ 未取得；`allowCommercial=false`，禁止商用 |
+

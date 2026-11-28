@@ -68,6 +68,12 @@ h2{font-family:'DM Serif Display',serif;font-weight:400;font-size:25px;letter-sp
 }
 .cand h3{font-size:15px;font-weight:600;flex:1}
 .cand-tag{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+.cand.chosen{border-color:var(--violet-deep);box-shadow:0 0 0 2px rgba(65,76,153,.14),var(--shadow-lg)}
+.cand.chosen .cand-badge{background:var(--gold);color:#fff}
+.chosen-flag{
+  font-size:10.5px;font-weight:600;letter-spacing:.06em;color:#fff;background:var(--gold);
+  padding:3px 8px;border-radius:999px;white-space:nowrap
+}
 .figure{position:relative;background:#fdfcfa;padding:10px}
 .figure img{width:100%;display:block;border-radius:10px}
 figure figcaption{
@@ -173,6 +179,7 @@ footer{border-top:1px solid var(--line);padding-top:22px;color:var(--muted);font
     <span class="chip">分辨率 <b>1024×1536 PNG ×3</b></span>
     <span class="chip pass">门禁 <b>8 过 / 0 跳过</b></span>
     <span class="chip">相似性审查 <b>distinct_enough</b></span>
+    <span class="chip" style="border-color:#e6d3ae;background:#fdf8ef;color:#8a5f1e">正式锚点 <b>候选 B</b>（Owner 2026-11-28 18:08 选定）</span>
     <span class="chip warn">商用 <b>未授权 · 三开关 false</b></span>
   </div>
 </header>
@@ -256,12 +263,12 @@ footer{border-top:1px solid var(--line);padding-top:22px;color:var(--muted);font
   </div>
   <div class="next">
     <div class="nx">
-      <h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>选定后立即可做</h4>
-      <p>按 CrossPet 方法「只改一个明确变量再生成」做局部修订，产出最终定妆图并登记为唯一身份锚点；随后写入 Character Bible 实例并接入 CharacterRegistry（需补齐 WebM 资产包与 manifest）。</p>
+      <h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>已完成</h4>
+      <p>候选 B 已确立为唯一身份锚点（<b>gemini-astral-anchor.png</b>，sha256 a90ed5b1…eb9b）；契约常量 <b>GEMINI_ASTRAL_ANCHOR</b> 锁定其四维设计；Character Bible <b>char_gemini_astral</b> v1 已建立（参考图 2 张、禁改项 10 条），可经 <b>make-gemini-astral-bible.mjs</b> 幂等复现；契约单测 14/14。</p>
     </div>
     <div class="nx blocked">
       <h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>当前闸门（未开）</h4>
-      <p>Owner 确认正式定妆前，禁止三视图 / 12 表情 / 24 姿态 / WebM / Live2D / VRM 等大批量资源生产。另有两项待办：Gemini 名称商标与授权审查、本轮生成服务的条款留档。</p>
+      <p>三视图 / 12 表情 / 24 姿态 / WebM / Live2D / VRM 等大批量资源生产待 Owner 放行；CharacterRegistry 注册需先补齐 WebM 资产包与 manifest。另有两项待办：Gemini 名称商标与授权审查、本轮生成服务的条款留档。</p>
     </div>
   </div>
 </section>
@@ -322,10 +329,11 @@ const DIFF = [
 const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
 document.getElementById('overview').innerHTML = CANDS.map(c => `
-  <article class="cand" data-k="${c.k}">
+  <article class="cand ${c.k === 'b' ? 'chosen' : ''}" data-k="${c.k}">
     <div class="cand-head">
       <div class="cand-badge">${c.k.toUpperCase()}</div>
       <h3>${c.name}</h3>
+      ${c.k === 'b' ? '<span class="chosen-flag">已选定锚点</span>' : ''}
       <span class="cand-tag">${c.variant}</span>
     </div>
     <figure class="figure"><img src="${IMG[c.k]}" alt="${c.name} 全身定妆候选"></figure>

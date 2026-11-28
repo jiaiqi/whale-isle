@@ -22,7 +22,8 @@
     "Owner 尚未确认正式定妆；在确认前不得晋升为唯一身份锚点，也不得进入大批量资源生产。",
     "Gemini 名称作为 AI 模型拟人角色名保留，公开发布或商业品牌使用前须完成独立商标与授权审查。",
     "整体相似性审查结论见 docs/v2/evidence/V2-P2-10-gemini-costume-candidates.md §4：与仓内已有 crosspet/aboutme Gemini 存在 Owner 强制保留的共性元素重叠，非核心视觉设计已独立化，风险待 Owner 拍板。",
-    "本轮未取得权利人授权；allowCommercial/allowLivestream/allowRedistribution 一律置 false，商用前必须重做授权审查。"
+    "本轮未取得权利人授权；allowCommercial/allowLivestream/allowRedistribution 一律置 false，商用前必须重做授权审查。",
+    "2026-11-28 18:08 (UTC+8) Owner 选定候选 B 为正式定妆锚点，锚点文件 gemini-astral-anchor.png（sha256 a90ed5b1...eb9b）；候选 A/C 保留为 candidate 作审查留痕。"
   ],
   "candidates": [
     {
@@ -40,7 +41,8 @@
         "outfitSilhouette": "宽 A 字裙，前摆燕尾开衩；披肩垂至背中部；圆润泡袖",
         "emblemStructure": "柔和圆形胸针 + 椭圆轨道环",
         "accessoryStructure": "发饰为双星交轨小发夹，固定在角色左侧（正面观察者右侧）"
-      }
+      },
+      "status": "candidate"
     },
     {
       "candidateId": "gemini-astral-costume-b",
@@ -57,6 +59,12 @@
         "outfitSilhouette": "紧凑高腰剪裁，双层扇贝短裙；短硬披肩过肘；小泡袖",
         "emblemStructure": "锐角胸针 + 更厚重双环腰扣",
         "accessoryStructure": "发饰为双星交轨锐角小发夹，固定在角色左侧（正面观察者右侧）"
+      },
+      "status": "approved",
+      "ownerDecision": {
+        "decidedAt": "2026-11-28T10:08:00.000Z",
+        "decision": "approved_as_anchor",
+        "reason": "Owner 选定候选 B（方圆脸 / 三股盘绕辫丸子头 / 紧凑高腰扇贝裙 / 锐角双星徽记）为正式定妆锚点"
       }
     },
     {
@@ -74,7 +82,8 @@
         "outfitSilhouette": "不对称下摆（后长前短）；深 V 领 + 短披肩肩甲；窄袖带金色轨道线",
         "emblemStructure": "纤细金线花丝徽记 + 金色弧线",
         "accessoryStructure": "发饰为双星交轨花丝小发夹，固定在角色左侧（正面观察者右侧）"
-      }
+      },
+      "status": "candidate"
     }
   ],
   "similarityReview": {
@@ -95,5 +104,23 @@
     ]
   },
   "status": "candidate",
-  "createdAt": "2026-11-28T09:50:00.000Z"
+  "createdAt": "2026-11-28T09:50:00.000Z",
+  "anchor": {
+    "approvedAt": "2026-11-28T10:08:00.000Z",
+    "variant": "b",
+    "filePath": "packages/pet-renderer/assets/gemini-astral/gemini-astral-anchor.png",
+    "sha256": "a90ed5b1b166667505a46a193e456f900c927e12a1a3ea990597d8fc8b81eb9b",
+    "width": 1024,
+    "height": 1536,
+    "mimeType": "image/png",
+    "note": "候选 B 的副本，作为唯一角色身份锚点；原候选文件保留作审查留痕。"
+  },
+  "ownerDecisions": [
+    {
+      "date": "2026-11-28",
+      "topic": "正式定妆锚点",
+      "decision": "选定候选 B",
+      "note": "B 套在脸型开合度、编发体积与剪裁结构上最平衡；Owner 确认后本图成为唯一身份锚点，后续禁止重新设计角色。"
+    }
+  ]
 }
