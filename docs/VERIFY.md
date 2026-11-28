@@ -743,3 +743,23 @@
 | V2-P2-11F 三段衔接观感 | `[REAL-DEVICE]` | ⏳ 未做——「表演要点」是导演提示不是已验证镜头，衔接是否自然需人类看片 |
 | V2-P2-11 114 项动作清单 V2.0 原文 | — | ✅ **已由 Agent 起草**（见上）——原 Owner 版原文仍未随附；现稿待 Owner 逐项确认 |
 | V2-P2-11F 视频生成 Provider 指定 | — | 🔴 **未指定**，需已授权 API / 凭据状态 / 首期预算上限；**在指定前不得批量消耗付费额度** |
+## 2026-11-29 批次（V2-P2-11J 动作 Manifest 注册 → 桌宠实际播放 → 资产版本与回滚）
+
+### Mock/沙盒/宿主 E2E 已通过项
+
+| 项 | 等级 | 证据 | 日期 |
+| --- | --- | --- | --- |
+| V2-P2-11J 动作片段注册（清单 + 角色元数据 + 资产文件） | `[SIMULATION]` | 新增 `apps/desktop-host/src/main/pet-action-registration.ts` + 单测 **11 例**：注册后清单**过真实契约** `PetAvatarManifestSchema`、`webmPath` 是绝对 `file://` URL、角色元数据落盘（否则 character-registry 列不出该角色）、身份锁安全侧默认 `mirrorAllowed: false`（角色级 + 片段级）；非法角色 id / 缺 actionState / 源文件缺失 / **非 WebM 魔数** / **权重跨尺度** 全部如实报错且**不留孤儿文件**（失败时角色资产目录都不创建） | 2026-11-29 |
+| V2-P2-11J 资产版本登记与激活 | `[SIMULATION]` | 同步登记 `AssetRegistryV2`（category=`avatar_webm`）并走 `approved → published`（published 强制 `verifyIntegrity` 的 SHA-256 比对 → **真校验不是打标签**）；重复注册 = 新版本且 `activeVersionId=v2` / `previousActiveVersionId=v1`；回滚后**磁盘文件与清单指向同时**回到旧版本；没有历史版本时**如实报错**不假装成功。★ 实测修正：`AssetRegistryV2.registerVersion` **只追加版本、不设 `activeVersionId`**（新条目为 null）→ 必须在注册侧显式激活，否则回滚无目标 | 2026-11-29 |
+| V2-P2-11J 桌宠实际播放（Electron 实机） | `[REAL-DEVICE]` | 新增 `apps/desktop-host/e2e/pet-action-registration.e2e.spec.ts` **3/3 全绿**：真实 Electron + **真实 Chromium**。① 真实 `createCharacterRegistry` 把 `gemini-astral` 列出（builtin=false）、`manifestPath` 为绝对路径、清单可读回；② 真实 `WebmVideoRenderer` + **生产 `videoFactory`**（从 `pet-stage/main.ts` 纯抽出为 `pet-stage/video-factory.ts`，E2E 与生产舞台**同一个模块**）在 `file://` 页面拿到绝对 `file://` 的 WebM → **实测 videoWidth=640 / videoHeight=360**（不是 0 = 真解出来了）、readyState≥2、paused=false，**1.2 秒后 currentTime 真的推进**；③ **反向对照**：路径指向不存在文件 → 播放必须失败抛错（断言非恒真） | 2026-11-29 |
+| V2-P2-11J 类型与边界 | `[SIMULATION]` | 顶层 `pnpm typecheck`（strict）零错误；`pnpm lint:deps`（dependency-cruiser）零违规（1255 modules / 3034 dependencies） | 2026-11-29 |
+
+### 待人类宿主真机验收项
+
+| 项 | 等级 | 状态 |
+| --- | --- | --- |
+| V2-P2-11J 工坊 UI 选角 + 人眼看片 | `[REAL-DEVICE]` | ⏳ 未做——本轮验的是「注册 → 角色可被发现 → 渲染器能解码播放」，**未在中控台 UI 里人工选角**、**无人眼看片**（工坊 UI 面板未接线，注册只有模块/API 无 UI 入口）→ 工单维持 `IMPLEMENTED_UNVERIFIED` |
+| V2-P2-11J 小星真实资产注册与播放 | `[REAL-DEVICE]` | ⏳ 未做——E2E 用 ffmpeg 合成素材代替外部平台产物；小星 114 份 WebM **仍未产出** |
+| V2-P2-11J 角色级批量回滚 / 动作剧本（scripts） | — | ⏳ 未做——本轮回滚只覆盖单片段；`scripts` 留空（剧本编排另有工单） |
+| V2-P2-11J 注册 IPC 接线 | — | ⏳ 未做——`v2-kernel-host.ts` 由并发会话在飞，**刻意不碰**，留后续切片 |
+| V2-P2-11 视频生成 Provider 指定 | — | 🔴 **未指定**，需已授权 API / 凭据状态 / 首期预算上限；**在指定前不得批量消耗付费额度** |

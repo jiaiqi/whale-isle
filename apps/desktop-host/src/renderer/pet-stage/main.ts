@@ -2,7 +2,7 @@
  * pet-stage 渲染层装配（T-M1-02）：WebmVideoRenderer + alpha 穿透探针 + 拖拽甩抛。
  * 注意：webm 资产不入库（DEV_ONLY_NON_COMMERCIAL），未放置资产时舞台为透明空窗——属预期。
  */
-import { createActionCooldownTable, createScriptPlayer, handleScriptEnded, mergePoseEffects, normalizePoseEffect, pickWeightedDistinct, PoseSkinRenderer, resolveMirrorAllowed, SpritesheetRenderer, WebmVideoRenderer, pickAmbient, poseEffectOffsets, poseEffectSvg, spriteFrameIndex, spriteFrameRect, type RendererHost, type ScriptPlayer, type SpriteAudioController, type VideoFactory, type VideoHandle } from '@workbench/pet-renderer';
+import { createActionCooldownTable, createScriptPlayer, handleScriptEnded, mergePoseEffects, normalizePoseEffect, pickWeightedDistinct, PoseSkinRenderer, resolveMirrorAllowed, SpritesheetRenderer, WebmVideoRenderer, pickAmbient, poseEffectOffsets, poseEffectSvg, spriteFrameIndex, spriteFrameRect, type RendererHost, type ScriptPlayer, type SpriteAudioController, type VideoHandle } from '@workbench/pet-renderer';
 import { classifyAutodriveReceipt, GAME_EVENT_ACTION_MAP, RICE_LEVEL_ACTION_MAP } from '@workbench/pet-renderer/emotion-map';
 import { PetActionStateSchema, type PetActionState, type PetAvatarClip, type PetBubbleKind, type PetBubbleMood } from '@workbench/shared-protocol';
 import { ALPHA_THRESHOLD, createAlphaProbe } from './alpha-probe';
@@ -31,6 +31,7 @@ import {
 import { mountRiceBowlWidget } from './widgets/rice-bowl-widget';
 import { buildPlaybackLease, sampleVisemeTimeline, type SpeakRequest } from './tts-router';
 import { pickIdleMix } from './idle-mix';
+import { videoFactory as stageVideoFactory } from './video-factory';
 import { filterAmbientClips, pickBalanceClipId } from './ambient-filter';
 import { gateAmbientAction } from '@workbench/pet-renderer/ambient-gate';
 import { glyphColors, glyphParticles, isReadingOrSearchingPose, type GlyphConfig } from './glyph-effects';
@@ -285,64 +286,8 @@ const host: RendererHost = {
   },
 };
 
-const videoFactory: VideoFactory = (src): VideoHandle => {
-  const el = document.createElement('video');
-  el.muted = true;
-  el.playsInline = true;
-  el.style.position = 'absolute';
-  let settle: ((ok: boolean, reason?: Error) => void) | null = null;
-  const finish = (ok: boolean, reason?: Error): void => {
-    const fn = settle;
-    settle = null;
-    fn?.(ok, reason);
-  };
-  el.addEventListener('error', () => finish(false, new Error('video load error')));
-  el.src = src;
-  return {
-    src,
-    el,
-    play(loop, playbackRate) {
-      return new Promise((resolve, reject) => {
-        let timer: ReturnType<typeof setTimeout> | null = null;
-        const onReady = (): void => finish(true);
-        const cleanup = (): void => {
-          el.removeEventListener('loadeddata', onReady);
-          if (timer !== null) {
-            clearTimeout(timer);
-            timer = null;
-          }
-          if (settle === handleSettle) settle = null;
-        };
-        const handleSettle = (ok: boolean, reason?: Error): void => {
-          cleanup();
-          if (!ok) {
-            reject(reason ?? new Error('video aborted'));
-            return;
-          }
-          el.loop = loop;
-          el.playbackRate = playbackRate;
-          el.play().then(() => resolve()).catch(reject);
-        };
-        settle = handleSettle;
-        timer = setTimeout(() => finish(false, new Error(`video load timeout: ${src}`)), 6_000);
-        if (el.readyState >= 2) handleSettle(true);
-        else el.addEventListener('loadeddata', onReady);
-      });
-    },
-    onEnded(handler: () => void) {
-      // V2-P2-11D：严格用 DOM 原生 ended 事件，不定时器猜时长（dsh-pet 第 10 项）
-      el.addEventListener('ended', handler, { once: true });
-    },
-    pause() {
-      finish(false, new Error('video paused before ready'));
-      el.pause();
-    },
-    detach() {
-      finish(false, new Error('video detached'));
-      el.remove();
-    },
-  };
-};
+// V2-P2-11J：视频工厂抽到独立模块（E2E 要用**生产代码**验证「注册进清单的片段真的会被播出来」）
+const videoFactory = stageVideoFactory;
 
 let renderer: WebmVideoRenderer | SpritesheetRenderer | PoseSkinRenderer = new WebmVideoRenderer({ host, videoFactory });
 
