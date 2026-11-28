@@ -24,8 +24,17 @@ export const FAILED_ACTION_ALERT_THRESHOLD = 2;
  * 同一坐标被其它箱子/建筑围死时，换站位根本无从下手，必须按事实说成「取不到」。
  */
 export const UNREACHABLE_CONFIRM_COUNT = 4;
-/** 账本最多保留多少条签名（避免无限增长） */
-export const FAILED_ACTION_LEDGER_LIMIT = 60;
+/**
+ * 账本最多保留多少条签名（避免无限增长）。
+ *
+ * 真机 2026-11-28 秋20：上限 60 恰好卡在临界点 —— 两季跑下来攒了 60+ 条不同签名，
+ * 满额后开始淘汰，**最该保留的那条**（`take_items|(69,16)`，累计 41 次、
+ * 「四周被围死取不到」这个全程最有价值的教训）反倒因为「插入得早」被砍掉，
+ * 速查里再也看不到它。越常踩的坑越容易被淘汰，完全是反的。
+ * 提到 160 条：两季实测签名量约 60~90 条（每天新增 1~3 条），
+ * 160 条足够装下好几个季度的教训，又不至于让文件无限长。
+ */
+export const FAILED_ACTION_LEDGER_LIMIT = 160;
 
 export interface FailedActionRecord {
   /** 签名（工具 + 关键参数摘要） */
@@ -121,8 +130,16 @@ export function recordFailedAction(ledger: FailedActionLedger, record: FailedAct
           }),
       }
       : r));
+  // 上限淘汰：**不能纯按插入顺序砍最旧的**。
+  // 真机 2026-11-28 秋20：账本满 60 条后，`take_items|(69,16)`（累计 41 次、
+  // 全程最有价值的一条教训：四周被围死取不到）被当成「最旧的一条」挤掉了，
+  // 速查里再也看不到它 —— 越常踩的坑越容易被淘汰，这是反的。
+  // 改为：超限时优先保留累计失败次数多的（count 降序），同次数保留较新的（lastTs 降序）。
   const trimmed = records.length > FAILED_ACTION_LEDGER_LIMIT
-    ? records.slice(records.length - FAILED_ACTION_LEDGER_LIMIT)
+    ? [...records]
+      .sort((a, b) => (b.count - a.count) || (b.lastTs.localeCompare(a.lastTs)))
+      .slice(0, FAILED_ACTION_LEDGER_LIMIT)
+      .sort((a, b) => a.lastTs.localeCompare(b.lastTs))
     : records;
   return { records: trimmed };
 }
@@ -334,8 +351,16 @@ export function parseFailedActionLedgerFile(raw: unknown): FailedActionLedger {
       firstDayKey: typeof r.firstDayKey === 'string' ? r.firstDayKey : '未知',
     });
   }
+  // 上限淘汰：**不能纯按插入顺序砍最旧的**。
+  // 真机 2026-11-28 秋20：账本满 60 条后，`take_items|(69,16)`（累计 41 次、
+  // 全程最有价值的一条教训：四周被围死取不到）被当成「最旧的一条」挤掉了，
+  // 速查里再也看不到它 —— 越常踩的坑越容易被淘汰，这是反的。
+  // 改为：超限时优先保留累计失败次数多的（count 降序），同次数保留较新的（lastTs 降序）。
   const trimmed = records.length > FAILED_ACTION_LEDGER_LIMIT
-    ? records.slice(records.length - FAILED_ACTION_LEDGER_LIMIT)
+    ? [...records]
+      .sort((a, b) => (b.count - a.count) || (b.lastTs.localeCompare(a.lastTs)))
+      .slice(0, FAILED_ACTION_LEDGER_LIMIT)
+      .sort((a, b) => a.lastTs.localeCompare(b.lastTs))
     : records;
   return { records: trimmed };
 }

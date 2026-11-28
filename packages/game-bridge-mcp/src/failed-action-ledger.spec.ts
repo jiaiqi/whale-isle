@@ -137,8 +137,32 @@ describe('跨日失败动作账本（V2-P4-01 秋5 真机）', () => {
     expect(buildUnreachableBrief({ records })).toBe('');
   });
 
-  it('「要交任务的物品不能卖」按门槛合并（秋20：ship_items 被拆成 建筑/冒险家的/冬季采集 三条各 1 次）', () => {
-    const records: FailedActionRecord[] = [
+  it('账本超上限时优先保留累计失败次数多的条目（秋20：take_items(69,16) 累计 41 次被当最旧挤掉）', () => {
+    // 造 60 条「次数少、但插入更早」的记录 + 1 条「次数极高、插入更晚」的记录
+    let ledger = createFailedActionLedger();
+    for (let i = 0; i < FAILED_ACTION_LEDGER_LIMIT; i += 1) {
+      ledger = recordFailedAction(ledger, {
+        signature: `take_items|old${i}`, tool: 'take_items', subject: `(old${i})`, count: 1,
+        lastClock: '第1年秋1日 06:00', lastDayKey: '1-秋1', todayCount: 1,
+        lastSummary: `失败：(old${i}) 四周没有可以站的地方`, lastTs: `2026-11-01T00:00:${String(i).padStart(2, '0')}.000Z`,
+        firstDayKey: '1-秋1',
+      });
+    }
+    ledger = recordFailedAction(ledger, {
+      signature: 'take_items|(69,16)', tool: 'take_items', subject: '(69,16)', count: 41,
+      lastClock: '第1年秋20日 17:40', lastDayKey: '1-秋20', todayCount: 1,
+      lastSummary: '失败：(69,16) 四周没有可以站的地方', lastTs: '2026-11-28T09:40:00.000Z',
+      firstDayKey: '1-秋11',
+    });
+    expect(ledger.records.length).toBe(FAILED_ACTION_LEDGER_LIMIT);
+    // 41 次那条必须还在；次数 1 的旧条目被淘汰
+    expect(ledger.records.some((r) => r.signature === 'take_items|(69,16)')).toBe(true);
+    expect(ledger.records.some((r) => r.signature === 'take_items|old0')).toBe(false);
+    // 淘汰是按次数而非插入顺序：old1..old59 里只剩次数最高的那批
+    expect(ledger.records.filter((r) => r.subject.startsWith('(old')).length).toBe(FAILED_ACTION_LEDGER_LIMIT - 1);
+  });
+
+  it('「要交任务的物品不能卖」按门槛合并（秋20：ship_items 被拆成 建筑/冒险家的/冬季采集 三条各 1 次）', () => {    const records: FailedActionRecord[] = [
       { signature: 'ship_items|建筑', tool: 'ship_items', subject: '建筑', count: 1, lastClock: '第1年秋20日 12:00', lastDayKey: '1-秋20', todayCount: 1, lastSummary: '失败：石头 是社区中心“建筑”要交的，卖了就交不了，先留着', lastTs: '', firstDayKey: '1-秋20' },
       { signature: 'ship_items|冒险家的', tool: 'ship_items', subject: '冒险家的', count: 1, lastClock: '第1年秋20日 12:00', lastDayKey: '1-秋20', todayCount: 1, lastSummary: '失败：史莱姆泥 是社区中心“冒险家的”要交的，卖了就交不了，先留着', lastTs: '', firstDayKey: '1-秋20' },
       { signature: 'ship_items|冬季采集', tool: 'ship_items', subject: '冬季采集', count: 1, lastClock: '第1年秋19日 13:20', lastDayKey: '1-秋19', todayCount: 1, lastSummary: '失败：水晶果 是社区中心“冬季采集”要交的，卖了就交不了，先留着', lastTs: '', firstDayKey: '1-秋19' },
