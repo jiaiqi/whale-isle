@@ -77,7 +77,7 @@
 | C5 | 使用游戏 Skill | 规划器 prompt 里出现 Skill 索引；`read_skill` 能读正文且不发往游戏 | ⏳ **未过（前置未做）**：真实 profile 的 10 个 Skill 在册未启用（安装预览正等着 activate），索引为空是**如实结果**而非缺陷。装 PACK 01 后重启一轮即可验；本轮不装，避免扰动正在跑的 soak |
 | C6 | 调用真实游戏知识与操作工具 | 真实 BWF 工具调用成功 | ✅ `initialize`+`tools/list`（61 KB / serverInfo 1.0.0）+ `get_state` 真应答；真实回执行含 `travel_to`/`take_items`/`list_chests`/`explore_mine` |
 | C7 | 完成实际游戏任务 | 至少一个完整动作（如浇水/采集）真实落地 | ✅ `travel_to → Mine` COMPLETED（50 分钟）、`take_items → 竹鱼竿x1` COMPLETED、`explore_mine` 真在飞（矿洞 41 层） |
-| C8 | 生成真实回执（带 effect） | 事件流回执含效果语义；「成功但零进展」不再清空失败记忆 | 🟡 **代码缺口已修，待新构建观察**：`effect` 原先只在内部消费，`AutodriveEvent.receipt` 没有该字段 → 事件流不可核验。已补事件透出 + 回执时间线徽标 + 单测；当前运行 dist 早于修复，需重打 dist 重启一轮 |
+| C8 | 生成真实回执（带 effect） | 事件流回执含效果语义；「成功但零进展」不再清空失败记忆 | 🟡 **代码缺口已修，待新构建观察**：`effect` 原先只在内部消费，`AutodriveEvent.receipt` 没有该字段 → 事件流不可核验。已补事件透出 + 回执时间线徽标 + 单测；**[E2E-HOST] 已端到端断言**：`single-pet-chain.e2e.spec.ts` 在仿真 BWF 上驱动 P0 指令 `close_menu`→`no-effect`、`clear_area`→`already-satisfied`，事件流原值正确且时间线出现「无实际进展」徽标（1/1，12s）。当前运行 dist 早于修复，真机观察仍需重打 dist 重启一轮 |
 | C9 | 记忆与心得更新 | 心得本/账本有当日条目 | ✅ `stardew-notes/鲸屿两季农场.json`：`lastReflectedDay=冬4`、insights 带 verdict/why/evidence、`failedActionLedger` 有记录；共玩页心得本 44 条 |
 | C10 | UI 展示 + 可暂停和接管 | 气泡/目标条正常；暂停与接管即停即回 | 🟡 **展示 ✅ / 暂停接管未动**：当前动作、执行记录与回执、实时指标、心得本均正常渲染（截图留档）；「急停/暂停/交还给 AI」按钮在位，但测试会打断正在跑的 soak，留待人工或 soak 后专项 |
 

@@ -103,7 +103,7 @@ pnpm verify:gate                                 → 8 过 / 0 跳过 / 0 待接
    （`already-satisfied` / `no-effect` / `verified-change`）断言「classifyReceipt 判出的 effect 原样出现在
    receipt 事件上」。断言的是**透出链路**，不是再测一遍分类正则（那有 16 例）。
 
-**验证**：`autodrive.spec` **82/82**（新增 1 例）；`pnpm typecheck` 零错误；`pnpm verify:gate` **8 过 / 0 跳过 / 0 待接线**（2026-11-28 23:15 实测）。
+**验证**：`autodrive.spec` **82/82**（新增 1 例）；**`[E2E-HOST]` `single-pet-chain.e2e.spec.ts` 1/1（12.0s）**——在仿真 BWF 上经 P0 指令固定两次动作：`close_menu`→「已关闭界面」判 `no-effect`、`clear_area`→「没有可清理的东西」判 `already-satisfied`，断言事件流原值正确、且回执时间线真的渲染出「无实际进展」徽标（`[data-receipt-effect="no-effect"]`），证明 `effect` 走完「适配器→Runner 事件→宿主广播→IPC→渲染层」全链；`pnpm typecheck` 零错误；`pnpm verify:gate` **8 过 / 0 跳过 / 0 待接线**（2026-11-28 23:15 实测）。
 
 **诚实边界**：当前真实运行实例是**旧 dist**（渲染包搜不到「生态与能力中心」，说明构建早于 ECO-08 合并），
 所以真机 effect 观察需重打 dist 并重启一轮自驾（会打断正在跑的双季 soak，未擅自执行）。

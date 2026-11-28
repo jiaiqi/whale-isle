@@ -30,12 +30,15 @@ interface ReceiptLike {
   tool?: string;
   status?: string;
   summary?: string;
+  /** ECO-01：status 说调用成不成功，effect 说世界有没有变化 */
+  effect?: string;
 }
 
 interface ChainBridge {
   plannerSwitch(mode: 'rule' | 'llm'): Promise<{ ok: boolean; error?: string; mode?: string }>;
   autodriveStatus(): Promise<{ running: boolean }>;
   autodriveStop(): Promise<{ ok: boolean }>;
+  autodriveDirective(tool: string, args: Record<string, unknown>, intent: string): Promise<{ ok: boolean; error?: string }>;
   onAutodriveEvent(handler: (event: ReceiptLike) => void): void;
   v2MemoryQuery(input: { query: string; topN?: number }): Promise<{ ok: boolean; hits: Array<{ text: string }> }>;
 }
@@ -155,6 +158,50 @@ describe('[E2E-HOST] 单桌宠全链路（启动 → 就绪 → 动作 → 回�
         }, query),
         { timeout: 30_000, interval: 500 },
       ).toBeGreaterThan(0);
+
+      // ⑤b ECO-01 效果语义（C8 的可观察面）：P0 直接指令固定两次动作，断言
+      //     「调用成功 ≠ 世界有变化」的原值一路走到事件流与回执时间线徽标。
+      //     仿真对不同动作的文案是确定的：close_menu→「已关闭界面」、clear_area→「没有可清理的东西」。
+      await director.evaluate(() =>
+        (window as unknown as { directorBridge: ChainBridge }).directorBridge
+          .autodriveDirective('close_menu', {}, '效果语义 E2E：空开合'),
+      );
+      await expect.poll(
+        () => director.evaluate(() =>
+          (window as unknown as { __e2eAuto: ReceiptLike[] }).__e2eAuto
+            .some((event) => event.type === 'receipt' && event.tool === 'close_menu'),
+        ),
+        { timeout: 60_000, interval: 500 },
+      ).toBe(true);
+      const closeReceipt = await director.evaluate(() =>
+        (window as unknown as { __e2eAuto: ReceiptLike[] }).__e2eAuto
+          .find((event) => event.type === 'receipt' && event.tool === 'close_menu') ?? null,
+      );
+      expect(closeReceipt?.status).toBe('COMPLETED');
+      expect(closeReceipt?.effect, 'close_menu 空开合必须判 no-effect（界面变了、世界没变）').toBe('no-effect');
+      // UI 徽标：时间线上出现「无实际进展」，且该行带 data-receipt-effect
+      await director.waitForSelector('[data-receipt-effect="no-effect"]', { timeout: 15_000 });
+      const badgeText = await director.locator('[data-receipt-effect="no-effect"]').first().textContent();
+      expect(badgeText, '徽标要用人话说清楚，不显示原始枚举').toContain('无实际进展');
+
+      await director.evaluate(() =>
+        (window as unknown as { directorBridge: ChainBridge }).directorBridge
+          .autodriveDirective('clear_area', {}, '效果语义 E2E：空区域清理'),
+      );
+      await expect.poll(
+        () => director.evaluate(() =>
+          (window as unknown as { __e2eAuto: ReceiptLike[] }).__e2eAuto
+            .some((event) => event.type === 'receipt' && event.tool === 'clear_area'),
+        ),
+        { timeout: 60_000, interval: 500 },
+      ).toBe(true);
+      const clearReceipt = await director.evaluate(() =>
+        (window as unknown as { __e2eAuto: ReceiptLike[] }).__e2eAuto
+          .find((event) => event.type === 'receipt' && event.tool === 'clear_area') ?? null,
+      );
+      expect(clearReceipt?.status).toBe('COMPLETED');
+      expect(clearReceipt?.effect, '空区域清理必须判 already-satisfied（不是失败，也不该重复调用）').toBe('already-satisfied');
+      await director.waitForSelector('[data-receipt-effect="already-satisfied"]', { timeout: 15_000 });
 
       // ⑥ 停：停止自动驾驶后 runner 不再运行
       await director.evaluate(() =>
