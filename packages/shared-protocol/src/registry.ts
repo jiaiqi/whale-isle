@@ -121,6 +121,11 @@ import {
   WebmClipInspectionSchema,
 } from './animation';
 import {
+  MediaManualImportRequestSchema,
+  MediaVideoProbeSchema,
+  MediaVideoProcessReportSchema,
+} from './media';
+import {
   AgentSkillManifestSchema,
   CapabilityPackManifestSchema,
   EcosystemComponentSchema,
@@ -262,6 +267,13 @@ export const CONTRACT_SCHEMAS: Record<string, ZodType> = {
   MediaVideoJobSnapshot: MediaVideoJobSnapshotSchema,
   MediaBudget: MediaBudgetSchema,
   WebmClipInspection: WebmClipInspectionSchema,
+
+  // V2-P2-11H：手动导入视频的生产契约（探测 / 导入请求 / 处理报告）
+  // ★ 此前 media.ts 的契约**从未进过登记表**（仓内既有缺口）；本轮先把新增的三条登记，
+  //   其余 media 契约的补登留待单独切片（避免一次性改动面过大）。
+  MediaVideoProbe: MediaVideoProbeSchema,
+  MediaManualImportRequest: MediaManualImportRequestSchema,
+  MediaVideoProcessReport: MediaVideoProcessReportSchema,
 
   // ECO-04：生态域契约此前从未进登记表（G 差距矩阵已记此项），随组件身份契约一并补登。
   // AgentSkillManifest 供 Python/C# 侧校验 Skill 元数据；EcosystemComponent 是目录层条目。

@@ -127,6 +127,9 @@
     "MediaVideoJobSnapshot",
     "MediaBudget",
     "WebmClipInspection",
+    "MediaVideoProbe",
+    "MediaManualImportRequest",
+    "MediaVideoProcessReport",
     "AgentSkillManifest",
     "McpServerConfig",
     "PluginSandboxHealth",
@@ -504,6 +507,15 @@
     },
     "WebmClipInspection": {
       "$ref": "#/$defs/WebmClipInspection"
+    },
+    "MediaVideoProbe": {
+      "$ref": "#/$defs/MediaVideoProbe"
+    },
+    "MediaManualImportRequest": {
+      "$ref": "#/$defs/MediaManualImportRequest"
+    },
+    "MediaVideoProcessReport": {
+      "$ref": "#/$defs/MediaVideoProcessReport"
     },
     "AgentSkillManifest": {
       "$ref": "#/$defs/AgentSkillManifest"
@@ -5339,6 +5351,16 @@
                   "minItems": 3,
                   "maxItems": 3
                 }
+              },
+              "quietStartMinute": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1440
+              },
+              "quietEndMinute": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1440
               }
             },
             "required": [
@@ -14045,6 +14067,431 @@
       },
       "required": [
         "valid"
+      ],
+      "additionalProperties": false
+    },
+    "MediaVideoProbe": {
+      "type": "object",
+      "properties": {
+        "container": {
+          "type": "string",
+          "minLength": 1
+        },
+        "codec": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pixFmt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "width": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "fps": {
+          "type": "number",
+          "minimum": 0
+        },
+        "durationMs": {
+          "type": "number",
+          "minimum": 0
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hasAlphaTrack": {
+          "type": "boolean"
+        },
+        "sha256": {
+          "type": "string",
+          "minLength": 1
+        },
+        "warnings": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "errors": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "container",
+        "codec",
+        "pixFmt",
+        "width",
+        "height",
+        "fps",
+        "durationMs",
+        "sizeBytes",
+        "hasAlphaTrack",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "MediaManualImportRequest": {
+      "type": "object",
+      "properties": {
+        "characterId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "actionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sourceFilePath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "platform": {
+          "type": "object",
+          "properties": {
+            "platformId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "modelId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "generationParams": {
+              "default": "",
+              "type": "string"
+            },
+            "generatedAt": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "platformId",
+            "label",
+            "modelId",
+            "generatedAt"
+          ],
+          "additionalProperties": false
+        },
+        "rights": {
+          "type": "object",
+          "properties": {
+            "license": {
+              "type": "string",
+              "minLength": 1
+            },
+            "allowCommercial": {
+              "type": "boolean"
+            },
+            "allowLivestream": {
+              "type": "boolean"
+            },
+            "allowRedistribution": {
+              "type": "boolean"
+            },
+            "aiLabelRequired": {
+              "default": false,
+              "type": "boolean"
+            },
+            "termsNote": {
+              "default": "",
+              "type": "string"
+            }
+          },
+          "required": [
+            "license",
+            "allowCommercial",
+            "allowLivestream",
+            "allowRedistribution"
+          ],
+          "additionalProperties": false
+        },
+        "keying": {
+          "default": {
+            "mode": "none"
+          },
+          "type": "object",
+          "properties": {
+            "mode": {
+              "default": "none",
+              "type": "string",
+              "enum": [
+                "none",
+                "chroma",
+                "manual-matte"
+              ]
+            },
+            "keyColor": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{6}$"
+            },
+            "similarity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "blend": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "matteFilePath": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "expected": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "height": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "durationMs": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "fps": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "width",
+            "height",
+            "durationMs",
+            "fps"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "characterId",
+        "actionId",
+        "sourceFilePath",
+        "platform",
+        "rights",
+        "expected"
+      ],
+      "additionalProperties": false
+    },
+    "MediaVideoProcessReport": {
+      "type": "object",
+      "properties": {
+        "input": {
+          "type": "object",
+          "properties": {
+            "container": {
+              "type": "string",
+              "minLength": 1
+            },
+            "codec": {
+              "type": "string",
+              "minLength": 1
+            },
+            "pixFmt": {
+              "type": "string",
+              "minLength": 1
+            },
+            "width": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "height": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "fps": {
+              "type": "number",
+              "minimum": 0
+            },
+            "durationMs": {
+              "type": "number",
+              "minimum": 0
+            },
+            "sizeBytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "hasAlphaTrack": {
+              "type": "boolean"
+            },
+            "sha256": {
+              "type": "string",
+              "minLength": 1
+            },
+            "warnings": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "errors": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "container",
+            "codec",
+            "pixFmt",
+            "width",
+            "height",
+            "fps",
+            "durationMs",
+            "sizeBytes",
+            "hasAlphaTrack",
+            "sha256"
+          ],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "valid": {
+              "type": "boolean"
+            },
+            "codec": {
+              "type": "string"
+            },
+            "width": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0
+            },
+            "height": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0
+            },
+            "hasAlpha": {
+              "default": false,
+              "type": "boolean"
+            },
+            "durationMs": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0
+            },
+            "fps": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0
+            },
+            "firstFrameSha256": {
+              "type": "string"
+            },
+            "lastFrameSha256": {
+              "type": "string"
+            },
+            "loopSeamless": {
+              "default": false,
+              "type": "boolean"
+            },
+            "blackFrameRatio": {
+              "default": 0,
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "alphaOpaqueRatio": {
+              "default": 1,
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "alphaTransparentRatio": {
+              "default": 0,
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "footlineDeviationPx": {
+              "type": "number"
+            },
+            "warnings": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "errors": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "valid"
+          ],
+          "additionalProperties": false
+        },
+        "keying": {
+          "type": "string",
+          "enum": [
+            "none",
+            "chroma",
+            "manual-matte"
+          ]
+        },
+        "alphaSource": {
+          "type": "string",
+          "enum": [
+            "chromium-frame",
+            "intermediate-frame",
+            "none"
+          ]
+        },
+        "outputPath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outputSha256": {
+          "type": "string",
+          "minLength": 1
+        },
+        "warnings": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "input",
+        "output",
+        "keying",
+        "alphaSource",
+        "outputPath",
+        "outputSha256"
       ],
       "additionalProperties": false
     },

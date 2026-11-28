@@ -334,6 +334,16 @@
                   "minItems": 3,
                   "maxItems": 3
                 }
+              },
+              "quietStartMinute": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1440
+              },
+              "quietEndMinute": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1440
               }
             },
             "required": [

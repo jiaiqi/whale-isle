@@ -2,6 +2,7 @@
  * Whale Isle V2 — MediaGenerationGateway、Character Bible、10 态资产管线与溯源契约（V2-P2-03 / Blueprint 06）
  */
 import { z } from 'zod';
+import { WebmClipInspectionSchema } from './animation';
 
 /** Blueprint 06 §8：统一十态资产管线 */
 export const AssetPipelineStatusSchema = z.enum([
@@ -23,6 +24,13 @@ export const MediaProviderKindSchema = z.enum([
   'online-image-api',
   'online-3d-api',
   'local-3d-service',
+  // V2-P2-11H：三种视频生产模式
+  // · manual-import：用户在外部平台（豆包 / Flow / 即梦 / PixVerse…）生成后**手动导入**
+  // · online-video-api：官方授权的视频生成 API
+  // · local-video-local：本机推理工作流（MLX / ComfyUI 等）
+  'manual-import',
+  'online-video-api',
+  'local-video-local',
 ]);
 export type MediaProviderKind = z.infer<typeof MediaProviderKindSchema>;
 
@@ -42,6 +50,13 @@ export const MediaProviderCapabilitySchema = z.object({
    * 才可置 true——不得因「Provider 理论上支持」而宣称本仓已具备视频能力。
    */
   supportsVideoGen: z.boolean().default(false),
+  /**
+   * 是否支持**手动导入视频**（V2-P2-11H）。
+   *
+   * ★ 诚实口径：手动 Provider **自己不生成**视频（用户在外部平台生成后导入），
+   *   故它的 `supportsVideoGen` 恒为 false，本位只表示「本仓能接收并处理用户带回来的视频产物」。
+   */
+  supportsManualVideoImport: z.boolean().default(false),
   available: z.boolean(),
   requiresOnlineBilling: z.boolean(),
   capabilityNote: z.string().default(''),
@@ -95,6 +110,130 @@ export const AssetProvenanceSchema = z.object({
 });
 export type AssetProvenance = z.infer<typeof AssetProvenanceSchema>;
 
+/**
+ * 视频探测结果（V2-P2-11H）——**ffprobe 实测**，不是生成器声明。
+ *
+ * ★ 为什么要单独一份探测契约：手动导入的源文件来自用户外部平台（豆包 / Flow / 即梦 /
+ *   PixVerse…），格式与编码**完全不可控**（可能是 mp4 / mov / webm，分辨率与帧率各异，
+ *   可能带 alpha 也可能不带）。入库前必须**实测**它是什么，而不是相信用户或平台的描述。
+ */
+export const MediaVideoProbeSchema = z.object({
+  /** 容器名（ffprobe format_name，如 matroska,webm / mov,mp4,m4a） */
+  container: z.string().min(1),
+  /** 视频编码（vp9 / h264 / hevc…） */
+  codec: z.string().min(1),
+  /**
+   * 像素格式（yuv420p / yuva420p…）
+   *
+   * ★ 注意：ffprobe 对 **VP9-Alpha WebM 报的仍是 `yuv420p`**（matroska 不暴露 alpha 轨），
+   *   所以本字段**不能**用来判断产物是否带 alpha——alpha 真值一律以抽帧实测为准。
+   */
+  pixFmt: z.string().min(1),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  /** 平均帧率（r_frame_rate 的分数值，如 24/1 → 24） */
+  fps: z.number().nonnegative(),
+  durationMs: z.number().nonnegative(),
+  sizeBytes: z.number().int().nonnegative(),
+  /**
+   * 是否带 alpha 轨（WebM 的 `ALPHA_MODE=1` 轨标记）。
+   *
+   * ★ 重要坑位：ffmpeg 的 matroska 解复用器**不暴露** VP9 的 alpha 轨，
+   *   所以「有轨标记」≠「像素真的透明」。像素级 alpha 真值必须由 Chromium
+   *   （应用真实解码器）抽帧实测——见 `MediaVideoProcessReportSchema.alphaSource`。
+   */
+  hasAlphaTrack: z.boolean(),
+  sha256: z.string().min(1),
+  warnings: z.array(z.string()).default([]),
+  errors: z.array(z.string()).default([]),
+});
+export type MediaVideoProbe = z.infer<typeof MediaVideoProbeSchema>;
+
+/** 抠像方式（V2-P2-11H）。 */
+export const MediaVideoKeyingModeSchema = z.enum([
+  /** 源已带 alpha 或本身就是目标格式 → 不做抠像 */
+  'none',
+  /** 色键抠像（绿幕/蓝幕），参数由用户按实际拍摄给出 */
+  'chroma',
+  /** 导入人工抠像结果（matte 视频或图片，与源合成） */
+  'manual-matte',
+]);
+export type MediaVideoKeyingMode = z.infer<typeof MediaVideoKeyingModeSchema>;
+
+/**
+ * 手动导入请求（V2-P2-11H）——用户在外部平台生成完，把产物带回来登记。
+ *
+ * ★ 必记三件事（否则资产无法追责）：
+ *   ① **平台/模型/参数**（原样记录，不美化、不猜测）；
+ *   ② **权利声明**（免费生成权 ≠ 商用权，分开记）；
+ *   ③ **期望规格**（来自动作清单：640×360 / 24fps / 10.042s）。
+ */
+export const MediaManualImportRequestSchema = z.object({
+  characterId: z.string().min(1),
+  /** 动作标识（对应 action-list-v2 的 actionId，如「睡觉-开始」） */
+  actionId: z.string().min(1),
+  /** 源文件绝对路径 */
+  sourceFilePath: z.string().min(1),
+  platform: z.object({
+    /** 平台标识（doubao / flow / jimeng / pixverse / local…） */
+    platformId: z.string().min(1),
+    label: z.string().min(1),
+    /** 平台上的模型名（原样记录，不写历史额度） */
+    modelId: z.string().min(1),
+    /** 生成参数原样记录（分辨率/时长/种子/提示词摘要…） */
+    generationParams: z.string().default(''),
+    generatedAt: z.string().min(1),
+  }),
+  rights: z.object({
+    license: z.string().min(1),
+    /** 免费生成权限 ≠ 商业使用权限，分开记 */
+    allowCommercial: z.boolean(),
+    allowLivestream: z.boolean(),
+    allowRedistribution: z.boolean(),
+    /** 平台是否要求 AI 生成内容标识 */
+    aiLabelRequired: z.boolean().default(false),
+    /** 适用服务条款 / 授权说明摘要 */
+    termsNote: z.string().default(''),
+  }),
+  keying: z.object({
+    mode: MediaVideoKeyingModeSchema.default('none'),
+    /** 色键颜色（0xRRGGBB），mode=chroma 时必填 */
+    keyColor: z.string().regex(/^0x[0-9A-Fa-f]{6}$/).optional(),
+    /** 色键容差 0~1 */
+    similarity: z.number().min(0).max(1).optional(),
+    /** 色键边缘过渡 0~1 */
+    blend: z.number().min(0).max(1).optional(),
+    /** 人工抠像结果文件（mode=manual-matte 时必填） */
+    matteFilePath: z.string().optional(),
+  }).default({ mode: 'none' }),
+  expected: z.object({
+    width: z.number().int().positive(),
+    height: z.number().int().positive(),
+    durationMs: z.number().int().positive(),
+    fps: z.number().int().positive(),
+  }),
+});
+export type MediaManualImportRequest = z.infer<typeof MediaManualImportRequestSchema>;
+
+/**
+ * 视频处理报告（V2-P2-11H）——一次手动导入的**实测**结果。
+ *
+ * ★ `alphaSource` 如实标注 alpha 真值来自哪里：
+ *   · `chromium-frame`：应用真实解码器（Chromium）抽帧实测——最可信；
+ *   · `intermediate-frame`：抠像后的中间帧实测（ffmpeg 读得到 alpha 时的路径）。
+ */
+export const MediaVideoProcessReportSchema = z.object({
+  input: MediaVideoProbeSchema,
+  /** 产出物的质检报告（复用 WebmClipInspection 契约——验收基线一致） */
+  output: WebmClipInspectionSchema,
+  keying: MediaVideoKeyingModeSchema,
+  alphaSource: z.enum(['chromium-frame', 'intermediate-frame', 'none']),
+  outputPath: z.string().min(1),
+  outputSha256: z.string().min(1),
+  warnings: z.array(z.string()).default([]),
+});
+export type MediaVideoProcessReport = z.infer<typeof MediaVideoProcessReportSchema>;
+
 export const MediaCandidateItemSchema = z.object({
   candidateId: z.string().min(1),
   jobId: z.string().min(1),
@@ -107,6 +246,8 @@ export const MediaCandidateItemSchema = z.object({
   sha256: z.string().min(1),
   status: AssetPipelineStatusSchema,
   provenance: AssetProvenanceSchema,
+  /** 视频候选的实测处理报告（图像候选无此字段） */
+  videoProcess: MediaVideoProcessReportSchema.optional(),
   qaWarnings: z.array(z.string()).default([]),
   createdAt: z.string().min(1),
   reviewedAt: z.string().optional(),
@@ -146,7 +287,8 @@ export type MediaJobSnapshot = z.infer<typeof MediaJobSnapshotSchema>;
 export const MediaJobSubmitRequestSchema = z.object({
   characterId: z.string().min(1),
   providerId: z.string().min(1),
-  protocol: z.enum(['openai', 'gemini', 'codex-cli']),
+  // V2-P2-11H：manual = 不发起任何生成调用，只建一个「等用户投喂产物」的任务
+  protocol: z.enum(['openai', 'gemini', 'codex-cli', 'manual']),
   baseUrl: z.string().url().optional(),
   modelId: z.string().min(1),
   poses: z.array(z.string().min(1)).min(1).max(24),

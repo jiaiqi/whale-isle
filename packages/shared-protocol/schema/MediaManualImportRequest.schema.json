@@ -1,0 +1,162 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MediaManualImportRequest",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/MediaManualImportRequest",
+  "$defs": {
+    "MediaManualImportRequest": {
+      "type": "object",
+      "properties": {
+        "characterId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "actionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sourceFilePath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "platform": {
+          "type": "object",
+          "properties": {
+            "platformId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "modelId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "generationParams": {
+              "default": "",
+              "type": "string"
+            },
+            "generatedAt": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "platformId",
+            "label",
+            "modelId",
+            "generatedAt"
+          ],
+          "additionalProperties": false
+        },
+        "rights": {
+          "type": "object",
+          "properties": {
+            "license": {
+              "type": "string",
+              "minLength": 1
+            },
+            "allowCommercial": {
+              "type": "boolean"
+            },
+            "allowLivestream": {
+              "type": "boolean"
+            },
+            "allowRedistribution": {
+              "type": "boolean"
+            },
+            "aiLabelRequired": {
+              "default": false,
+              "type": "boolean"
+            },
+            "termsNote": {
+              "default": "",
+              "type": "string"
+            }
+          },
+          "required": [
+            "license",
+            "allowCommercial",
+            "allowLivestream",
+            "allowRedistribution"
+          ],
+          "additionalProperties": false
+        },
+        "keying": {
+          "default": {
+            "mode": "none"
+          },
+          "type": "object",
+          "properties": {
+            "mode": {
+              "default": "none",
+              "type": "string",
+              "enum": [
+                "none",
+                "chroma",
+                "manual-matte"
+              ]
+            },
+            "keyColor": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{6}$"
+            },
+            "similarity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "blend": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "matteFilePath": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "expected": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "height": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "durationMs": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "fps": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "width",
+            "height",
+            "durationMs",
+            "fps"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "characterId",
+        "actionId",
+        "sourceFilePath",
+        "platform",
+        "rights",
+        "expected"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

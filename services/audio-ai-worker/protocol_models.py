@@ -1875,6 +1875,8 @@ class AmbientPoolItem(BaseModel):
     weight: Annotated[float | None, Field(ge=0.0, le=100.0)] = 10
     facing: Facing | None = None
     moving: list[MovingItem2] | None = None
+    quietStartMinute: Annotated[int | None, Field(ge=0, le=1440)] = None
+    quietEndMinute: Annotated[int | None, Field(ge=0, le=1440)] = None
 
 
 class Op(StrEnum):
@@ -5182,6 +5184,154 @@ class WebmClipInspection(BaseModel):
     errors: list[str] | None = []
 
 
+class MediaVideoProbe(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    container: Annotated[str, Field(min_length=1)]
+    codec: Annotated[str, Field(min_length=1)]
+    pixFmt: Annotated[str, Field(min_length=1)]
+    width: Annotated[int, Field(gt=0)]
+    height: Annotated[int, Field(gt=0)]
+    fps: Annotated[float, Field(ge=0.0)]
+    durationMs: Annotated[float, Field(ge=0.0)]
+    sizeBytes: Annotated[int, Field(ge=0)]
+    hasAlphaTrack: bool
+    sha256: Annotated[str, Field(min_length=1)]
+    warnings: list[str] | None = []
+    errors: list[str] | None = []
+
+
+class Platform1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    platformId: Annotated[str, Field(min_length=1)]
+    label: Annotated[str, Field(min_length=1)]
+    modelId: Annotated[str, Field(min_length=1)]
+    generationParams: str | None = ''
+    generatedAt: Annotated[str, Field(min_length=1)]
+
+
+class Rights1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    license: Annotated[str, Field(min_length=1)]
+    allowCommercial: bool
+    allowLivestream: bool
+    allowRedistribution: bool
+    aiLabelRequired: bool | None = False
+    termsNote: str | None = ''
+
+
+class Mode4(StrEnum):
+    none = 'none'
+    chroma = 'chroma'
+    manual_matte = 'manual-matte'
+
+
+class Keying(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    mode: Mode4 | None = 'none'
+    keyColor: Annotated[str | None, Field(pattern='^0x[0-9A-Fa-f]{6}$')] = None
+    similarity: Annotated[float | None, Field(ge=0.0, le=1.0)] = None
+    blend: Annotated[float | None, Field(ge=0.0, le=1.0)] = None
+    matteFilePath: str | None = None
+
+
+class Expected(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    width: Annotated[int, Field(gt=0)]
+    height: Annotated[int, Field(gt=0)]
+    durationMs: Annotated[int, Field(gt=0)]
+    fps: Annotated[int, Field(gt=0)]
+
+
+class MediaManualImportRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    characterId: Annotated[str, Field(min_length=1)]
+    actionId: Annotated[str, Field(min_length=1)]
+    sourceFilePath: Annotated[str, Field(min_length=1)]
+    platform: Platform1
+    rights: Rights1
+    keying: Annotated[Keying | None, Field(validate_default=True)] = cast(
+        'Keying | None', {'mode': 'none'}
+    )
+    expected: Expected
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    container: Annotated[str, Field(min_length=1)]
+    codec: Annotated[str, Field(min_length=1)]
+    pixFmt: Annotated[str, Field(min_length=1)]
+    width: Annotated[int, Field(gt=0)]
+    height: Annotated[int, Field(gt=0)]
+    fps: Annotated[float, Field(ge=0.0)]
+    durationMs: Annotated[float, Field(ge=0.0)]
+    sizeBytes: Annotated[int, Field(ge=0)]
+    hasAlphaTrack: bool
+    sha256: Annotated[str, Field(min_length=1)]
+    warnings: list[str] | None = []
+    errors: list[str] | None = []
+
+
+class Output(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    valid: bool
+    codec: str | None = None
+    width: Annotated[int | None, Field(ge=0)] = 0
+    height: Annotated[int | None, Field(ge=0)] = 0
+    hasAlpha: bool | None = False
+    durationMs: Annotated[int | None, Field(ge=0)] = 0
+    fps: Annotated[int | None, Field(ge=0)] = 0
+    firstFrameSha256: str | None = None
+    lastFrameSha256: str | None = None
+    loopSeamless: bool | None = False
+    blackFrameRatio: Annotated[float | None, Field(ge=0.0, le=1.0)] = 0
+    alphaOpaqueRatio: Annotated[float | None, Field(ge=0.0, le=1.0)] = 1
+    alphaTransparentRatio: Annotated[float | None, Field(ge=0.0, le=1.0)] = 0
+    footlineDeviationPx: float | None = None
+    warnings: list[str] | None = []
+    errors: list[str] | None = []
+
+
+class Keying1(StrEnum):
+    none = 'none'
+    chroma = 'chroma'
+    manual_matte = 'manual-matte'
+
+
+class AlphaSource(StrEnum):
+    chromium_frame = 'chromium-frame'
+    intermediate_frame = 'intermediate-frame'
+    none = 'none'
+
+
+class MediaVideoProcessReport(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    input: Input
+    output: Output
+    keying: Keying1
+    alphaSource: AlphaSource
+    outputPath: Annotated[str, Field(min_length=1)]
+    outputSha256: Annotated[str, Field(min_length=1)]
+    warnings: list[str] | None = []
+
+
 class Scope(StrEnum):
     global_ = 'global'
     character = 'character'
@@ -6002,6 +6152,13 @@ class AIWorkbenchContracts(BaseModel):
     MediaBudget_1: Annotated[MediaBudget, Field(alias='MediaBudget')]
     WebmClipInspection_1: Annotated[
         WebmClipInspection, Field(alias='WebmClipInspection')
+    ]
+    MediaVideoProbe_1: Annotated[MediaVideoProbe, Field(alias='MediaVideoProbe')]
+    MediaManualImportRequest_1: Annotated[
+        MediaManualImportRequest, Field(alias='MediaManualImportRequest')
+    ]
+    MediaVideoProcessReport_1: Annotated[
+        MediaVideoProcessReport, Field(alias='MediaVideoProcessReport')
     ]
     AgentSkillManifest_1: Annotated[
         AgentSkillManifest, Field(alias='AgentSkillManifest')

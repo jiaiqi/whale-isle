@@ -162,3 +162,5 @@ jobs:
           apps/desktop-host/e2e/pet-stage-ended.e2e.spec.ts
           # V2-P2-11E REAL-DEVICE：睡眠三段真实链路（入睡→播完→续播→醒来→回 idle），含两道反向对照
           apps/desktop-host/e2e/pet-stage-sleep-chain.e2e.spec.ts
+          # V2-P2-11H REAL-DEVICE：手动导入视频管线（真实 ffmpeg 抠像/转码 + Chromium 像素级 alpha 实测），含反向对照
+          apps/desktop-host/e2e/manual-video-import.e2e.spec.ts

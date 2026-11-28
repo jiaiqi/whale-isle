@@ -15,6 +15,7 @@ import {
   MediaCandidateItemSchema,
   MediaJobSnapshotSchema,
   MediaJobSubmitRequestSchema,
+  MediaManualImportRequestSchema,
   MediaProviderCapabilitySchema,
   type CharacterBible,
   type ImageGenProviderDescriptor,
@@ -32,6 +33,8 @@ import { draftExtension, runWithConcurrency } from './image-gen-drafts';
 import { generateImage, type GenerateImageArgs, type GeneratedImage } from './image-gen-client';
 import { readPngDimensions } from './pixel-sprite-pipeline';
 import { hasVaultKey, readVaultKey } from './provider-vault';
+import { buildManualImportProvenance, ManualMediaHost } from './manual-media-host';
+import type { VideoFrameMeasurer } from './video-pipeline';
 
 const CANDIDATES_DIR = 'media-candidates';
 
@@ -126,6 +129,13 @@ export interface MediaGenerationGatewayOptions {
   hasVaultKeyImpl?: (vaultPath: string, providerId: string) => boolean;
   readVaultKeyImpl?: (vaultPath: string, providerId: string) => string | null;
   generateImageImpl?: (args: GenerateImageArgs) => Promise<GeneratedImage>;
+  /**
+   * 手动导入视频用的抽帧器（V2-P2-11H）。
+   *
+   * 传入 Chromium 抽帧器可获得「产出物像素级 alpha」的**真实解码器**证据；
+   * 缺省时降级为 ffmpeg L1 抽帧（产出物 alpha 无法实测，报告会如实标注）。
+   */
+  manualMeasurer?: VideoFrameMeasurer | null;
 }
 
 const NON_IMAGE_CODING_AGENTS: Array<{ providerId: string; label: string; protocol: string; note: string }> = [
@@ -138,10 +148,12 @@ export class MediaGenerationGateway {
   private readonly candidatesRoot: string;
   private readonly jobs = new Map<string, MediaJobSnapshot>();
   private readonly cancelledJobs = new Set<string>();
+  private readonly manualHost: ManualMediaHost;
 
   constructor(private readonly options: MediaGenerationGatewayOptions) {
     this.candidatesRoot = resolve(join(options.userDataDir, CANDIDATES_DIR));
     mkdirSync(this.candidatesRoot, { recursive: true });
+    this.manualHost = new ManualMediaHost({ measurer: options.manualMeasurer ?? null });
     this.loadPersistedJobs();
   }
 
@@ -212,6 +224,27 @@ export class MediaGenerationGateway {
       })),
     ];
 
+    // V2-P2-11H：手动导入 Provider —— 不发起任何生成调用，用户在外部平台生成后把产物带回本仓。
+    // ★ 诚实口径：supportsVideoGen 恒 false（本 Provider 自己不生成视频），
+    //   supportsManualVideoImport 表达的是「本仓能接收并处理用户带回来的视频产物」。
+    out.push(MediaProviderCapabilitySchema.parse({
+      providerId: 'manual-import',
+      label: '手动导入（外部平台生成后带回）',
+      kind: 'manual-import',
+      protocol: 'manual',
+      supportsImageGen: false,
+      supportsImageEdit: false,
+      supportsMultiRef: false,
+      supports3dGen: false,
+      supportsVideoGen: false,
+      supportsManualVideoImport: true,
+      available: true,
+      requiresOnlineBilling: false,
+      capabilityNote: '用户在豆包 / Google Flow / 即梦 / PixVerse 等外部平台生成后，把视频带回本仓；'
+        + '本仓负责探测、抠像、归一化、转码与实测质检，不产生任何平台调用与费用',
+      verifiedStatus: 'adapter-only',
+    }));
+
     for (const desc of onlineDescriptors) {
       if (desc.protocol === 'codex-cli') continue;
       const keyOk = this.options.vaultPath !== undefined && hasKey(this.options.vaultPath, desc.id);
@@ -258,6 +291,11 @@ export class MediaGenerationGateway {
   /** 提交多姿态图片生成任务：产物严格落入独立候选区，绝不覆盖已发布资产 */
   async submitImageJob(rawInput: unknown): Promise<MediaJobSnapshot> {
     const req = MediaJobSubmitRequestSchema.parse(rawInput);
+    if (req.protocol === 'manual') {
+      throw new Error('submitImageJob 不接受 protocol=manual：手动导入请走 submitManualImport');
+    }
+    // 收窄后的协议值（放进局部常量，避免闭包内属性窄化失效）
+    const protocol = req.protocol;
     const now = new Date().toISOString();
     const jobId = `job-${Date.now().toString(36)}-${randomUUID().slice(0, 6)}`;
     const jobDir = join(this.candidatesRoot, jobId);
@@ -285,7 +323,7 @@ export class MediaGenerationGateway {
 
     let apiKey = '';
     let codexDetection: CodexCliDetection | undefined;
-    if (req.protocol === 'codex-cli') {
+    if (protocol === 'codex-cli') {
       codexDetection = detectCodex({ homeDir: this.options.homeDir ?? '' });
       if (!codexDetection.available || !codexDetection.loggedIn) {
         job.status = 'failed';
@@ -310,7 +348,7 @@ export class MediaGenerationGateway {
 
     const refPaths = selectApprovedReferences(req.bible, req.referenceImagePaths);
     const primaryRef = refPaths[0];
-    const baseUrl = req.baseUrl ?? (req.protocol === 'gemini' ? 'https://generativelanguage.googleapis.com/v1beta' : 'https://api.openai.com/v1');
+    const baseUrl = req.baseUrl ?? (protocol === 'gemini' ? 'https://generativelanguage.googleapis.com/v1beta' : 'https://api.openai.com/v1');
 
     await runWithConcurrency(req.poses, this.options.concurrency ?? 2, async (pose) => {
       if (this.cancelledJobs.has(jobId)) return;
@@ -319,7 +357,7 @@ export class MediaGenerationGateway {
         : `${req.prompt.trim()}\n姿态/槽位：${pose}`.trim();
       try {
         const img = await genImpl({
-          protocol: req.protocol,
+          protocol,
           baseUrl,
           apiKey,
           modelId: req.modelId,
@@ -380,6 +418,71 @@ export class MediaGenerationGateway {
       job.status = 'review_required';
     } else {
       job.status = 'failed';
+    }
+    job.updatedAt = new Date().toISOString();
+    this.saveJob(job);
+    return this.getJob(jobId)!;
+  }
+
+  /**
+   * 手动导入视频（V2-P2-11H）：**不发起任何生成调用**，只处理用户从外部平台带回的产物。
+   *
+   * 产物直接落成候选资产（携带 videoProcess 实测报告），从而复用现有人工审核 → 发布链路，
+   * 不另造第二套资产管理与审核流程。
+   */
+  async submitManualImport(rawInput: unknown): Promise<MediaJobSnapshot> {
+    const req = MediaManualImportRequestSchema.parse(rawInput);
+    const now = new Date().toISOString();
+    const jobId = `job-${Date.now().toString(36)}-${randomUUID().slice(0, 6)}`;
+    const jobDir = join(this.candidatesRoot, jobId);
+    mkdirSync(jobDir, { recursive: true });
+
+    const job: MediaJobSnapshot = {
+      jobId,
+      characterId: req.characterId,
+      providerId: 'manual-import',
+      modelId: req.platform.modelId,
+      status: 'generating',
+      total: 1,
+      completed: 0,
+      failed: 0,
+      candidates: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.jobs.set(jobId, job);
+    this.saveJob(job);
+
+    try {
+      const { report, outputPath, outputSha256 } = await this.manualHost.importVideo({
+        request: req,
+        outputDir: jobDir,
+      });
+      const candidate: MediaCandidateItem = MediaCandidateItemSchema.parse({
+        candidateId: `cand-${randomUUID().slice(0, 8)}`,
+        jobId,
+        characterId: req.characterId,
+        poseOrSlot: req.actionId,
+        filePath: outputPath,
+        mimeType: 'video/webm',
+        width: report.output.width,
+        height: report.output.height,
+        sha256: outputSha256,
+        status: report.output.valid ? 'review_required' : 'validation_failed',
+        provenance: buildManualImportProvenance(req, outputSha256),
+        videoProcess: report,
+        qaWarnings: [...report.output.warnings, ...report.warnings],
+        createdAt: new Date().toISOString(),
+      });
+      job.candidates.push(candidate);
+      job.completed = report.output.valid ? 1 : 0;
+      job.failed = report.output.valid ? 0 : 1;
+      job.status = report.output.valid ? 'review_required' : 'failed';
+      if (!report.output.valid) job.error = report.output.errors.join('；');
+    } catch (err) {
+      job.status = 'failed';
+      job.failed = 1;
+      job.error = err instanceof Error ? err.message : String(err);
     }
     job.updatedAt = new Date().toISOString();
     this.saveJob(job);
