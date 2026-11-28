@@ -58,8 +58,8 @@
 | 能力包 | 状态 | 关键证据 |
 | --- | --- | --- |
 | **PACK 01 Whale Stardew（ECO-17）** | **`DONE`** | 并发真机实例：48 回执/40 带 effect（verified-change 8 / no-effect 2 / not-applicable 6 / unknown 24）、`close_menu→no-effect`、`clear_area→already-satisfied`、真实 UI「世界已满足」徽标、失败账本 136 条跨秋11→冬2；受控真机跑：C8/D1/D2、C10 接管 8→8 冻结/交还 `gameSync=applied`/停止再启动、在飞 `forage` cancel；C5 分层（索引 822 字 + 集成 prompt 断言 + 真机 llm 决策）；D4 因果单测 |
-| PACK 02 Whale Knowledge（ECO-18） | `IMPLEMENTED_UNVERIFIED` | 必需依赖 3 项 ready（e2e-host）；知识 Skill（ECO-14）已交付；**ECO-21 视频分镜 / ECO-22 ASR 为可选缺口，均 `BLOCKED`**（视觉槽未实测；whisper.cpp 已装但无模型权重） |
-| PACK 03 Whale Companion（ECO-19） | `IMPLEMENTED_UNVERIFIED`（组合真机 9/9） | 2026-11-29 组合真机跑 9/9：包 ready/12 项 requires 全 present、5 资产包许可非空、40 角色、桌宠窗 400×284、动作库 114 条、真实发声 ok、记忆写读命中、角色核心可读；整包等级仍 simulation（素材包最小值）；氛围放行门（ECO-15）14/14；动作清单 `DRAFT_AWAITING_OWNER_RATIFICATION` 如实带出 |
+| PACK 02 Whale Knowledge（ECO-18） | `DONE`（组合 5/5） | 2026-11-29 组合跑：包 ready/3 requires 全 present（e2e-host）、知识单元 **157 条**、Envoy 状态如实 unavailable（回退本地攻略）、记忆写读命中、心得本 48 条带 verdict；知识 Skill（ECO-14）已交付；**ECO-21/22 为可选缺口 `BLOCKED`**（取舍已记录：无视觉模型/ASR 权重/自有素材前不造假实现） |
+| PACK 03 Whale Companion（ECO-19） | `DONE`（组合真机 9/9） | 2026-11-29 组合真机跑 9/9：包 ready/12 项 requires 全 present、5 资产包许可非空、40 角色、桌宠窗 400×284、动作库 114 条、真实发声 ok、记忆写读命中、角色核心可读；整包等级仍 simulation（素材包最小值）；氛围放行门（ECO-15）14/14；动作清单 `DRAFT_AWAITING_OWNER_RATIFICATION` 如实带出 |
 | 生态与能力中心（ECO-04/08/10/11/12） | `DONE` | 只读目录 UI + 安装/卸载/更新/回滚 + journal；`verify:gate` 8/8（1540 文件 0 违规） |
 
 **口径**：PACK 02/03 的整包 `IMPLEMENTED_UNVERIFIED` 是「组件齐备但组合真机端到端未跑」的如实状态；PACK 01 已按 CHECKLIST 三层证据收口。
