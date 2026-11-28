@@ -358,6 +358,26 @@ export function extractEnvironmentHints(
     urgent.push('本矿层无楼梯且无可达石头：立刻 travel_to({"location":"Mine"}) 重下电梯或离开');
   }
 
+  // 真机累计 64 次 / 19 天，且**集中在同一坐标**上反复重试：
+  //   秋13 单日 17 次（06:00 起 07:00 连续 13 次）、秋11 单日 12 次、夏28 单日 7 次、夏27 4 次。
+  // 回执「(69,16) 四周没有可以站的地方」是**该坐标的物理约束**，换相邻格/换动作都不会变；
+  // same-blocker 要撞 2 次才提示，但同一轮里连续撞 13 次说明提示来得太晚。
+  // 这里在最近 8 条里数同坐标次数，≥2 就当场说清。
+  const noStandHits = new Map<string, number>();
+  for (const receipt of recentReceipts.slice(-8)) {
+    const m = /\((\d{1,3})\s*,\s*(\d{1,3})\)\s*四周没有可以站的地方/.exec(receipt);
+    if (m !== null) {
+      const at = `(${m[1]},${m[2]})`;
+      noStandHits.set(at, (noStandHits.get(at) ?? 0) + 1);
+    }
+  }
+  for (const [at, times] of noStandHits) {
+    if (times >= 2) {
+      urgent.unshift(`「${at}」这块已经试过 ${times} 次都「四周没有可以站的地方」：这是这个坐标本身的物理约束，换相邻格、换动作、换时间都不会变。这个点当它拿不到——改用别的箱子或别的获取方式`);
+      break;
+    }
+  }
+
   // 真机累计 32 次 / 15 天（夏22 单日 7 次：06:00 两次、06:50、15:20、16:20、17:10、18:30）：
   // `dialogue` 回执「现在没有对话框」。这是**当下**的确定性事实（没人跟你说话），
   // 再调 dialogue 还是同一句；要跟人搭话该用 interact。按 §20 判据做即时提示。

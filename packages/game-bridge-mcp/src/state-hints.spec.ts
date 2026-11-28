@@ -92,6 +92,26 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('本周做不到');
   });
 
+  it('同一坐标「四周没有可以站的地方」撞 2 次以上要点明是物理约束（秋13 单日 17 次）', () => {
+    const hints = extractEnvironmentHints('时间：第1年秋13日 07:00（Fri）', 7 * 60, [
+      'FAILED take_items: 失败：(69,16) 四周没有可以站的地方',
+      'FAILED take_items: 失败：(69,16) 四周没有可以站的地方',
+      'FAILED take_items: 失败：(69,16) 四周没有可以站的地方',
+    ]);
+    expect(hints).toContain('(69,16)');
+    expect(hints).toContain('试过 3 次');
+    expect(hints).toContain('物理约束');
+    // 只撞 1 次不提示（避免单次探测被写成规则）
+    expect(extractEnvironmentHints('时间：第1年秋13日 07:00', 7 * 60, [
+      'FAILED take_items: 失败：(69,16) 四周没有可以站的地方',
+    ])).not.toContain('物理约束');
+    // 两个不同坐标各 1 次也不提示
+    expect(extractEnvironmentHints('时间：第1年秋13日 07:00', 7 * 60, [
+      'FAILED take_items: 失败：(69,16) 四周没有可以站的地方',
+      'FAILED take_items: 失败：(70,16) 四周没有可以站的地方',
+    ])).not.toContain('物理约束');
+  });
+
   it('「现在没有对话框」要即时提示改走 interact（累计 32 次 / 夏22 单日 7 次）', () => {
     const hints = extractEnvironmentHints('时间：第1年夏22日 16:20（Mon）', 16 * 60 + 20, [
       'FAILED dialogue: 失败：现在没有对话框',
