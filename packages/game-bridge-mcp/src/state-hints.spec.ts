@@ -25,6 +25,18 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('背包只剩 2 个空位');
   });
 
+  it('一笔花掉绝大部分现金时点明现金见底（真机 2026-11-28 冬12 16:17 买书 3000g）', () => {
+    const stateRaw = '时间：第1年冬12日 16:20（Fri）\n## 位置\n地点：ArchaeologyHouse\n金钱：7g';
+    const receipts = ['COMPLETED buy: 成功：买了 1 个 价格目录，花费 3000g，剩余 7g'];
+    const hints = extractEnvironmentHints(stateRaw, 16 * 60 + 20, receipts);
+    expect(hints).toContain('花了 3000g');
+    expect(hints).toContain('现金基本见底');
+    expect(hints).toContain('ship_items');
+    // 小额消费不该触发（避免噪音）
+    const small = extractEnvironmentHints(stateRaw, 16 * 60 + 20, ['COMPLETED buy: 成功：买了 3 个 沙拉，花费 660g，剩余 3690g']);
+    expect(small).not.toContain('现金基本见底');
+  });
+
   it('低血 + 无回血食物 + 钱不够 → 把「商店这条路也走不通」摆出来（真机 2026-11-28 冬12 14:20）', () => {
     const stateRaw = '时间：第1年冬12日 14:20（Fri）\n## 位置\n地点：UndergroundMine56\n金钱：7g';
     const receipts = [

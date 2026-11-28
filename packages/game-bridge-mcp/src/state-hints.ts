@@ -633,6 +633,20 @@ export function extractEnvironmentHints(
     }
   }
 
+  // 真机 2026-11-28 冬12 16:17：图书商店里只有 3000g–25000g 的书，模型选了最便宜的
+  // 「价格目录」，**一笔花掉 3007g 里的 3000g，只剩 7g**。这件商品本身不没用
+  // （回执：「成功：读了《价格目录》，获得永久效果：你可以看到物品的价值了」），
+  // 问题在**一次买断全部现金**：当天从此买不起吃的、买不起种子，14:20 低血只能撤退。
+  // 这条不依赖「钱已经很少」的前置（那时已经晚了），而是看回执里刚发生的大额消费。
+  const bigBuy = /花费\s*(\d+)g[，,]\s*剩余\s*(\d+)g/.exec(recentReceipts.slice(-4).join('\n'));
+  if (bigBuy?.[1] !== undefined && bigBuy[2] !== undefined) {
+    const spent = Number(bigBuy[1]);
+    const left = Number(bigBuy[2]);
+    if (Number.isFinite(spent) && Number.isFinite(left) && spent >= 1000 && left < 200 && left * 5 < spent) {
+      urgent.unshift(`刚才一笔花了 ${spent}g，现在只剩 ${left}g：现金基本见底了。买吃的、买种子、升级工具都要钱，今天要再有收入只能靠出货（ship_items）/捐博物馆/交任务奖励；在钱回来之前别再开新的消费`);
+    }
+  }
+
   if (/可以捐给博物馆/.test(stateRaw)) {
     normal.push('有可捐矿物/古物（08:00-18:00 可 donate_museum）');
   }
