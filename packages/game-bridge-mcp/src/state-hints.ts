@@ -440,6 +440,28 @@ export function extractEnvironmentHints(
     }
   }
 
+  // 真机 2026-11-28 冬15 08:00–08:50：模型传 give_gift({"npc":"乔迪","item":"花椰菜"})，
+  // 回执却是「送给 乔迪 一个 **花椰菜种子**（他不喜欢），好感 -20」——它要送的是**交任务用的
+  // 花椰菜**，实际送出的是**花椰菜种子**。
+  //
+  // 根因在 BWF 侧 `Util.FindItemIndex`（Util.cs:188-199）：先精确匹配 DisplayName，
+  // 不中再走**子串匹配** `DisplayName.Contains(spec)`。「花椰菜种子」包含「花椰菜」→ 命中。
+  // 于是送错东西、掉好感、任务物品也没交出去，而模型以为自己在送花椰菜。
+  //
+  // 不能改 Mod（外部依赖），但可以在提示层把这条机制说清楚，并让它自己去核对
+  // 回执里的**实际送出物名**与**背包里的精确名**（状态里有完整背包，含品质后缀）。
+  const giftSent = /送给\s*([^\s，。]{1,12})\s*一个\s*([^\s（(，。]{1,24})/.exec(last3Receipts);
+  if (giftSent?.[2] !== undefined && bag !== null) {
+    const sentName = giftSent[2];
+    const giftReq = /give_gift[^\n]{0,120}"item"\s*:\s*"([^"]{1,24})"/.exec(recentReceipts.join('\n'));
+    const wanted = giftReq?.[1] ?? '';
+    // 只在「请求名与送出名不同、且送出名包含请求名」时提示，避免把正常同义词也报出来
+    if (wanted !== '' && sentName !== wanted && sentName.includes(wanted)) {
+      const exactInBag = new RegExp(`^\\s*(?:\\d+:\\s*)?${wanted.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s|$|（)`, 'm').test(bag);
+      urgent.unshift(`注意：你请求送「${wanted}」，实际送出的是「${sentName}」——工具会用**子串匹配**，而「${sentName}」包含「${wanted}」就被选中了。${exactInBag ? `背包里确实有精确的「${wanted}」，要送它得把 item 写成完整名字` : `背包里没有精确的「${wanted}」`}。送错东西会掉好感，交任务也可能没交上`);
+    }
+  }
+
   // 真机 2026-11-28 冬7 11:40：explore_mine 长动作执行中，模型连发 3 次 fight，
   // 回执分别是「上一个动作（explore_mine…）还在执行」+ 被 repeat-guard 拦住的后两次。
   // 拦住是对的，但白白浪费两轮决策。状态里其实已经写着「正在执行」——直接把可选项摊开。

@@ -67,6 +67,26 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('没有能回血的食物');
   });
 
+  it('请求「花椰菜」实际送出「花椰菜种子」→ 点明子串匹配（真机 2026-11-28 冬15 08:00）', () => {
+    const stateRaw = [
+      '时间：第1年冬15日 08:50（Mon）',
+      '## 位置',
+      '地点：SamHouse',
+      '## 背包（6/24）',
+      '  0: 花椰菜 x6 【留着：交任务】',
+      '  1: 花椰菜种子 x9',
+    ].join('\n');
+    const receipts = [
+      'FAILED give_gift: 失败：乔迪不喜欢花椰菜种子，送了好感会掉 20 点，没有送',
+      'COMPLETED give_gift: 成功：送给 乔迪 一个 花椰菜种子（他不喜欢），好感 -20',
+      'DECISION give_gift: {"npc":"乔迪","item":"花椰菜"}',
+    ];
+    const hints = extractEnvironmentHints(stateRaw, 8 * 60 + 50, receipts);
+    expect(hints).toContain('子串匹配');
+    expect(hints).toContain('花椰菜种子');
+    expect(hints).toContain('背包里确实有精确的');
+  });
+
   it('送礼回执给出偏好时把它摊开（真机 2026-11-28 冬12 07:00 乔迪）', () => {    const stateRaw = '时间：第1年冬12日 07:00（Thu）\n## 位置\n地点：FarmHouse';
     const receipts = [
       'FAILED give_gift: 失败：乔迪不喜欢花椰菜种子，送了好感会掉 20 点，没有送。背包里可以换：喜欢：紫水晶。真要这么做就再调用一次并传 force=true',
