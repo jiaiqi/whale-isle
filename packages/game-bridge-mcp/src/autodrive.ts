@@ -616,11 +616,12 @@ export class AutodriveRunner {
           tool: decision.tool,
           errorMessage: result.kind === 'error' ? result.message : undefined,
         });
-        // 回执反馈给规划器（规则兜底据此升级救援阶梯，避免满包死循环）
-        this.planner.observeReceipt?.(decision.tool, receipt.status, receipt.summary);
+        // 回执反馈给规划器（规则兜底据此升级救援阶梯，避免满包死循环）；effect 见 ECO-01
+        this.planner.observeReceipt?.(decision.tool, receipt.status, receipt.summary, receipt.effect);
         // T-M6-57 objectiveDone 闭环：模型声明完成但动作失败 → 撤回声明继续推进；
         // 动作真实成功 → 目标结束并广播「目标已完成」给聊天流/桌宠气泡。
-        if (receipt.status === 'COMPLETED') {
+        // ECO-01：`COMPLETED + no-effect`（界面开合、空区域清理）不算真完成，撤回声明继续推进。
+        if (receipt.status === 'COMPLETED' && receipt.effect !== 'no-effect') {
           const completed = this.planner.consumeObjectiveDone?.() ?? null;
           if (completed !== null) {
             this.onEvent({ type: 'objective', objective: null, reason: 'done' });
