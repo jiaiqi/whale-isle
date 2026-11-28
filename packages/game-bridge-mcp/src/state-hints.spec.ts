@@ -532,6 +532,34 @@ describe('extractEnvironmentHints', () => {
   it('空状态/无回执返回空串（不编造）', () => {
     expect(extractEnvironmentHints('', Number.NaN, [])).toBe('');
   });
+
+  it('同一物品 ≥2 次「背包里没有」→ 点明计划里挂着只会空跑（春2–春4 连挂三天花椰菜）', () => {
+    const state = '时间：第2年春4日 06:00\n金钱：972g  体力：270/270  生命：120/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 木材\n2: 石头\n背包空位：6 个（共 24 格）';
+    // 真机原样两条：give_gift「没有可以送人的」+ interact「没有」
+    const hints = extractEnvironmentHints(state, 6 * 60, [
+      'FAILED give_gift: 失败：背包里没有可以送人的“花椰菜”。背包里能用的有：石英、石头、铜矿石',
+      'FAILED interact: 失败：背包里没有“花椰菜”。背包里能用的有：木材、石头、铜十字镐',
+    ]);
+    expect(hints).toContain('「花椰菜」已经 2 次确认不在背包里');
+    expect(hints).toContain('planUpdate.remove');
+    // 只撞 1 次时不提示（避免噪音）
+    const once = extractEnvironmentHints(state, 6 * 60, [
+      'FAILED interact: 失败：背包里没有“花椰菜”。背包里能用的有：木材',
+    ]);
+    expect(once).not.toContain('确认不在背包里');
+    // 不同物品各 1 次不归并
+    const diff = extractEnvironmentHints(state, 6 * 60, [
+      'FAILED interact: 失败：背包里没有“花椰菜”',
+      'FAILED interact: 失败：背包里没有“防风草”',
+    ]);
+    expect(diff).not.toContain('确认不在背包里');
+    // 工具名不算物品（由工具那条专门管），不能在这里重复说
+    const tool = extractEnvironmentHints(state, 6 * 60, [
+      'FAILED use_tool: 失败：背包里没有工具“斧头”',
+      'FAILED use_tool: 失败：背包里没有工具“斧头”',
+    ]);
+    expect(tool).not.toContain('确认不在背包里');
+  });
 });
 
 describe('T-M6-69 规则日程解析器', () => {

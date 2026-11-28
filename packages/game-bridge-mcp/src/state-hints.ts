@@ -899,6 +899,31 @@ export function extractEnvironmentHints(
     // 放 urgent 段：提示按加入顺序拼接、240 字预算从后截断（真机秋10 满箱同理）
     urgent.unshift(`回执点名「${missingFromBag[1]}」不在背包里（ship_items/store_items/eat 只认背包）：箱子里的东西要先 take_items 取出来才能出货/存/吃；箱子里也没有就换个目标`);
   }
+
+  // ── 同一物品反复「背包里没有」= 计划与事实脱节 ────────────────────────────
+  // 真机 2026-11-29 第2年春2–春4 连续三天都挂「带花椰菜交给乔迪」，而背包里从来没有花椰菜：
+  //   春2 19:50 give_gift →「背包里没有可以送人的“花椰菜”」
+  //   春3 16:00 interact →「背包里没有“花椰菜”」
+  //   春4 06:00 计划里又写着「带花椰菜去山姆家交给乔迪」
+  // 上一版只把这类回执接在 `ship_items|store_items|eat|use_item` 上（怕噪音），
+  // 而**交任务（interact/give_gift）恰好不在那个白名单里** → 提示根本没出。
+  // 这里按「同一物品名 ≥2 次」累积，并明确点出「计划里挂着这一项只是空跑」。
+  const bagMissHits = new Map<string, number>();
+  // 工具名另有一条专门的提示（只认中文名 / 被 tidy_backpack 收走），这里不参合
+  const NOT_ITEM = ['斧头', '十字镐', '镐子', '锄头', '喷壶', '鱼竿', '镰刀', '剑'];
+  for (const receipt of recentReceipts.slice(-10)) {
+    const m = /背包里没有(?:可以送人的|能直接使用的)?[“"「]([^”"」]{1,20})[”"」]/.exec(receipt);
+    if (m === null) continue;
+    const item = m[1] ?? '';
+    if (item === '' || NOT_ITEM.includes(item) || /^[\x20-\x7e]+$/.test(item)) continue;
+    bagMissHits.set(item, (bagMissHits.get(item) ?? 0) + 1);
+  }
+  for (const [item, times] of bagMissHits) {
+    if (times >= 2) {
+      mustFacts.push(`「${item}」已经 ${times} 次确认不在背包里（换动作、换 NPC 都一样）：计划里还挂着这一项只会空跑，先 planUpdate.remove 掉它或标成「本周做不到」并写 why，等真的拿到了再加回来`);
+      break;
+    }
+  }
   if (/(?:箱子里没有符合的东西|哪个箱子里都没有)/.test(last3Receipts)) {
     normal.push('多箱查找先 list_chests({}) 看全览坐标；1.6工具名 喷壶/十字镐/竹鱼竿');
   }
