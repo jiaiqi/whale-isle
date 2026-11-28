@@ -333,6 +333,15 @@ export function extractEnvironmentHints(
 
   const last3Receipts = recentReceipts.slice(-3).join('\n');
 
+  // 真机 2026-11-29 冬25：festival leave 的回执是
+  // 「成功：离开了节日，现在在 Farm，时间 22:10 ⏱ 用时 13 小时（09:10 → 22:10）」——
+  // 节日里时间不走，但**离开的那一刻会直接跳到节日的结束时间**。
+  // 全季 4 次离开里有 3 次一次跳过 12–13 小时（09:10/09:20 → 22:00）。
+  // 也就是说「早退」不是省时间，而是把当天剩下的时间**全部作废**。
+  if (/没有要主机开始的主活动/.test(last3Receipts)) {
+    urgent.unshift('这个节日的回执说「没有要主机开始的主活动」，而离开节日会把时间直接跳到节日结束（实测一次跳 12–13 小时，等于当天剩下的时间全部作废）。要留就留着聊完再走；真要走就别再安排「回去接着干」');
+  }
+
   if (/(?:仅限货真价实的冒险者|进不去\s*AdventureGuild|AdventureGuild[^\n]*进不去)/.test(`${last3Receipts}\n${stateRaw}`)) {
     urgent.push('公会门未开（需杀10史莱姆次日开）：勿再进 AdventureGuild，有信件先 close_menu({})');
   }

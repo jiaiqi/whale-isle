@@ -92,6 +92,19 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('本周做不到');
   });
 
+  it('节日「没有主活动」时要说清离开会跳过整天（冬25 09:10→22:10）', () => {
+    const hints = extractEnvironmentHints('时间：第1年冬25日 09:10（Mon）', 9 * 60 + 10, [
+      'COMPLETED festival: 成功：冬日星盛宴没有要主机开始的主活动，送了礼物才有交换剧情。可以 festival greet 或者 festival leave',
+    ]);
+    expect(hints).toContain('没有要主机开始的主活动');
+    expect(hints).toContain('跳到节日结束');
+    expect(hints).toContain('12–13 小时');
+    // 没有这条回执时不出现
+    expect(extractEnvironmentHints('时间：第1年冬25日 09:10', 9 * 60 + 10, [
+      'COMPLETED festival: 成功：送给了 艾利欧特 的神秘礼物：鸟蛤',
+    ])).not.toContain('跳到节日结束');
+  });
+
   it('冬25 信件写明「神秘朋友」时要摊出名字（晨间计划送错对象）', () => {
     const mail = 'COMPLETED read_mail: 成功：读了 1 封信：\n1. 信件：亲爱的小鲸（蓝鲸女仆）： …我们有一项好玩的传统 "秘密礼物交换"，每个人都会随机分配到一位朋友。… 今年，你的“神秘朋友”是: 艾利欧特  别告诉任何人哦！宴会在 25 号的 9 点到 2 点，在镇上的广场举行。';
     const hints = extractEnvironmentHints('时间：第1年冬25日 08:20（Mon）', 8 * 60 + 20, [mail]);
