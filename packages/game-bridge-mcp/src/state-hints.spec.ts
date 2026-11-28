@@ -21,7 +21,7 @@ describe('extractEnvironmentHints', () => {
     const hints = extractEnvironmentHints(STATE, 8 * 60 + 30, []);
     expect(hints).toContain('背包没有鱼竿');
     expect(hints).toContain('list_chests');
-    expect(hints).toContain('09:00 才开门');
+    expect(hints).toContain('09:00 前');
     expect(hints).toContain('背包只剩 2 个空位');
   });
 
@@ -77,12 +77,14 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('掉好感');
   });
 
-  it('早上的开门提示要覆盖木匠店与铁匠，并放 urgent 段不被截断（真机 2026-11-28 冬10/冬11）', () => {    const hints = extractEnvironmentHints(STATE, 6 * 60 + 50, []);
-    // 冬10 06:50 撞木匠商店、冬11 06:50 撞铁匠：两家都是 09:00 开门，提示里必须点名。
-    expect(hints).toContain('木匠店');
-    expect(hints).toContain('铁匠');
-    // 这条以前在 normal 段，会被 240 字预算从后截断；现在必须排在 urgent 段。
-    expect(hints.indexOf('才开门')).toBeLessThan(hints.indexOf('背包只剩 2 个空位'));
+  it('早上的开门提示不枚举具体店名（枚举追不上新店：冬14 又冒出哈维诊所）', () => {
+    const hints = extractEnvironmentHints(STATE, 6 * 60 + 50, []);
+    // 不能依赖枚举：只要说出「09:00 前多数店铺没开」这条可推广的事实。
+    expect(hints).toContain('09:00 前');
+    expect(hints).toContain('还没开门');
+    expect(hints).toContain('营业 HH:MM-HH:MM');
+    // 必须排在 urgent 段（在 normal 段的内容之前），否则会被 240 字预算截断
+    expect(hints.indexOf('还没开门')).toBeLessThan(hints.indexOf('背包只剩 2 个空位'));
   });
 
   it('夜间提醒真实打烊时间：皮埃尔 21:00 关，鱼店/牧场更早（真机秋11 回执实测）', () => {
