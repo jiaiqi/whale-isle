@@ -1070,6 +1070,8 @@ export interface DirectorBridge {
   v2EcosystemInstallPlan(packId: string): Promise<EcosystemInstallPlanView>;
   v2EcosystemInstallPack(packId: string): Promise<EcosystemInstallResultView>;
   v2EcosystemPendingOps(): Promise<{ ok: boolean; operations: string[] }>;
+  v2EcosystemUninstallPack(input: { packId: string; userData?: 'keep' | 'purge' }): Promise<EcosystemInstallResultView>;
+  v2EcosystemRecoverOp(input: { operationId: string; choice: 'rollback' }): Promise<EcosystemInstallResultView & { manualSteps: Array<{ componentId: string; detail: string }> }>;
   v2AssetGet(assetId: string): Promise<AssetRegistryEntry | null>;
   v2AssetRegister(input: {
     assetId: string;
@@ -1549,6 +1551,8 @@ export interface EcosystemInstallResultView {
   executed: string[];
   rolledBack: string[];
   needsManualRecovery: boolean;
+  /** ECO-12 卸载：不可执行步骤的跳过原因（Mod 需重启 / 内置能力 / 素材随包） */
+  skipped?: Array<{ componentId: string; reason: string }>;
   error?: string;
 }
 

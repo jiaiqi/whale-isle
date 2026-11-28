@@ -2189,6 +2189,14 @@ export async function createV2KernelHost(options: {
       opened.store.close();
     }
   });
+  // ECO-12：卸载执行（R6/R8——Skill 停用可执行，Mod 提示重启，素材文件永不删除）
+  ipcMain.handle('v2:ecosystem-uninstall-pack', (_e, input: { packId: string; userData?: 'keep' | 'purge' }) =>
+    ecosystemHost.uninstallPack(String(input?.packId ?? ''), input?.userData === 'purge' ? 'purge' : 'keep'),
+  );
+  // ECO-12：崩溃恢复——按 journal 逆操作回滚一个未完成操作（R7）
+  ipcMain.handle('v2:ecosystem-recover-op', (_e, input: { operationId: string; choice: 'rollback' }) =>
+    ecosystemHost.recoverOperation(String(input?.operationId ?? ''), 'rollback'),
+  );
   ipcMain.handle('v2:asset-list', (_e, filter?: { characterId?: string; category?: Parameters<AssetRegistryV2['listAssets']>[0] extends infer T ? T extends { category?: infer C } ? C : never : never }) =>
     assetRegistry.listAssets(filter),
   );

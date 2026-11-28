@@ -17,9 +17,12 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { gameAdapters } from '@workbench/game-bridge-mcp';
 import {
+  BUILT_IN_PACKS,
   EcosystemCatalog,
   nativeSource,
   planPackInstall,
+  planPackUninstall,
+  planRecovery,
   projectAdapter,
   projectAssetPack,
   projectGameMod,
@@ -257,7 +260,7 @@ export class EcosystemHost {
         });
         try {
           if (step.kind === 'activate-skill') {
-            const id = step.componentId.split(':')[2] ?? step.componentId;
+            const id = step.componentId.split(':').at(-1) ?? step.componentId;
             const result = this.options.skillHost.enable(id);
             if (!result.ok) throw new Error(result.error ?? '启用失败');
             journal.push({ rowId, componentId: step.componentId, undo: () => {
@@ -309,6 +312,169 @@ export class EcosystemHost {
     } finally {
       store.close();
     }
+  }
+
+  // ───────────── ECO-12：卸载执行与崩溃恢复（宿主接线） ─────────────
+
+  /**
+   * 引用计数：某组件被**其他 pack** requires 的次数（refCounts 语义 = 除当前包外的引用数）。
+   * 内置包就三个，直接遍历；社区包出现后此函数改为按 capability_pack_refs 表统计。
+   */
+  private refCountsExcluding(packId: string): Map<string, number> {
+    const counts = new Map<string, number>();
+    for (const manifest of BUILT_IN_PACKS) {
+      if (manifest.id === packId) continue;
+      for (const req of manifest.requires) {
+        counts.set(req.componentId, (counts.get(req.componentId) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }
+
+  /**
+   * 执行 pack 卸载（R6/R8）：按规划执行可执行步骤（Skill 停用），journal 每步落库。
+   * 不可执行步骤（Mod 需重启 / 内置能力 / 素材随安装包）如实记 skipped 并带原因——
+   * **素材文件永不删除**：随包素材跟安装包分发，卸载只移除目录登记语义。
+   */
+  async uninstallPack(packId: string, userData: 'keep' | 'purge' = 'keep'): Promise<{
+    ok: boolean;
+    operationId: string;
+    executed: string[];
+    skipped: Array<{ componentId: string; reason: string }>;
+    error?: string;
+  }> {
+    const operationId = `uninstall-${packId}-${Date.now().toString(36)}`;
+    const openStore = this.options.openStore;
+    if (openStore === undefined) {
+      return { ok: false, operationId, executed: [], skipped: [], error: 'journal 未配置（openStore 缺失）——拒绝执行' };
+    }
+    const snap = await this.catalog.snapshot();
+    const packs = resolveBuiltInPacks(snap.components);
+    const entry = packs.find((p) => p.manifest.id === packId);
+    if (entry === undefined) throw new Error(`能力包不存在：${packId}`);
+    const plan = planPackUninstall(entry.manifest, snap.components, this.refCountsExcluding(packId), { userData });
+
+    const executed: string[] = [];
+    const skipped: Array<{ componentId: string; reason: string }> = [];
+    const store = openStore();
+    try {
+      for (const step of plan.steps) {
+        const rowId = store.appendInstallJournalEntry({
+          operationId, componentId: step.componentId, kind: 'uninstall', step: step.executable ? 'deactivate-skill' : 'skip',
+          status: 'pending',
+          ...(step.inverse === undefined ? {} : { inverseJson: JSON.stringify(step.inverse) }),
+        });
+        if (!step.executable) {
+          store.finishInstallJournalEntry(rowId, 'skipped', step.detail);
+          skipped.push({ componentId: step.componentId, reason: step.detail });
+          continue;
+        }
+        try {
+          // 目前唯一可执行动作是 Skill 停用（deactivate-skill）
+          const id = step.componentId.split(':')[2] ?? step.componentId;
+          const result = this.options.skillHost.disable(id);
+          if (!result.ok) throw new Error(result.error ?? '停用失败');
+          store.finishInstallJournalEntry(rowId, 'done');
+          executed.push(step.componentId);
+        } catch (stepError) {
+          const message = stepError instanceof Error ? stepError.message : String(stepError);
+          store.finishInstallJournalEntry(rowId, 'failed', message);
+          skipped.push({ componentId: step.componentId, reason: message });
+        }
+      }
+      // 目录持久状态：卸载后置 not-installed
+      store.upsertComponentState({
+        componentId: `capability-pack:whale:${packId}`,
+        installState: 'not-installed', updatedAt: Date.now(),
+        note: `卸载于 ${new Date().toISOString()}（用户数据${userData === 'keep' ? '保留' : '清理'}）`,
+      });
+      return { ok: true, operationId, executed, skipped };
+    } finally {
+      store.close();
+    }
+  }
+
+  /**
+   * 崩溃恢复执行（R7）：对一个未完成操作按 planRecovery 的 rollbackSteps 执行逆操作。
+   * `resume` 分支不在此实现——续跑需要重建安装上下文，启动提示后由用户重新发起安装；
+   * needs-manual-recovery 如实返回人工清单。
+   */
+  async recoverOperation(operationId: string, choice: 'rollback'): Promise<{
+    ok: boolean;
+    rolledBack: string[];
+    needsManualRecovery: boolean;
+    manualSteps: Array<{ componentId: string; detail: string }>;
+    error?: string;
+  }> {
+    const openStore = this.options.openStore;
+    if (openStore === undefined) {
+      return { ok: false, rolledBack: [], needsManualRecovery: false, manualSteps: [], error: 'journal 未配置——无法恢复' };
+    }
+    const store = openStore();
+    try {
+      const rows = store.listInstallJournal(operationId);
+      if (rows.length === 0) {
+        return { ok: false, rolledBack: [], needsManualRecovery: false, manualSteps: [], error: `操作不存在：${operationId}` };
+      }
+      const plan = planRecovery(operationId, rows);
+      if (plan.choice === 'resume') {
+        return {
+          ok: false, rolledBack: [], needsManualRecovery: false, manualSteps: plan.manualSteps,
+          error: `${plan.summary}——续跑需重建安装上下文，请重新发起安装`,
+        };
+      }
+      const rolledBack: string[] = [];
+      let needsManualRecovery = plan.manualSteps.length > 0;
+      let lastError: string | undefined;
+      for (const step of plan.rollbackSteps) {
+        const rowId = store.appendInstallJournalEntry({
+          operationId, componentId: step.componentId, kind: 'rollback', step: 'inverse', status: 'pending',
+          inverseJson: JSON.stringify({ describe: step.inverse.describe }),
+        });
+        try {
+          const result = this.runInverse(step.inverse.describe);
+          if (!result.ok) throw new Error(result.error ?? '逆操作失败');
+          store.finishInstallJournalEntry(rowId, 'done');
+          rolledBack.push(step.componentId);
+        } catch (stepError) {
+          const message = stepError instanceof Error ? stepError.message : String(stepError);
+          store.finishInstallJournalEntry(rowId, 'failed', message);
+          needsManualRecovery = true;
+          lastError = `${step.componentId}：${message}`;
+        }
+      }
+      for (const manual of plan.manualSteps) {
+        store.appendInstallJournalEntry({
+          operationId, componentId: manual.componentId, kind: 'rollback', step: 'manual', status: 'failed', error: manual.detail,
+        });
+      }
+      return {
+        ok: !needsManualRecovery,
+        rolledBack,
+        needsManualRecovery,
+        manualSteps: plan.manualSteps,
+        ...(needsManualRecovery && lastError !== undefined ? { error: lastError } : needsManualRecovery ? { error: '部分步骤需人工核对（见 manualSteps）' } : {}),
+      };
+    } finally {
+      store.close();
+    }
+  }
+
+  /**
+   * 执行逆操作描述（journal inverse_json）。目前只支持 Skill 的 enable/disable——
+   * 描述由 planPackInstall/planPackUninstall 生成，格式受本方法约束；
+   * 不认识的描述如实报错而不是猜。
+   */
+  private runInverse(describe: string): { ok: boolean; error?: string } {
+    const match = /^(enable|disable) (.+)$/.exec(describe);
+    if (match === null) {
+      return { ok: false, error: `无法识别的逆操作描述：「${describe}」（需人工核对）` };
+    }
+    const verb = match[1]!;
+    const componentId = match[2]!;
+    const id = componentId.split(':').at(-1) ?? componentId;
+    const result = verb === 'enable' ? this.options.skillHost.enable(id) : this.options.skillHost.disable(id);
+    return result.ok ? { ok: true } : { ok: false, error: result.error };
   }
 
   /** Mod 域 v1：代码内随包清单，不探测 SMAPI 加载态（health 如实 unknown） */

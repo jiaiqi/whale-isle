@@ -85,6 +85,25 @@ function PackCard({ pack, onInstalled }: { pack: EcosystemSnapshotView['packs'][
     }
   };
 
+  /** ECO-12：卸载执行——Skill 停用可执行；Mod/内置/素材如实记 skipped 原因 */
+  const runUninstall = async (): Promise<void> => {
+    setInstalling(true);
+    setInstallNote(null);
+    try {
+      const result = await window.directorBridge.v2EcosystemUninstallPack({ packId: pack.packId });
+      if (result.ok) {
+        setInstallNote(`已卸载：停用 ${result.executed.length} 项 / 跳过 ${(result.skipped ?? []).length} 项（用户数据保留；素材文件不动）`);
+      } else {
+        setInstallNote(`卸载未完成：${result.error ?? '未知原因'}`);
+      }
+      onInstalled();
+    } catch (err) {
+      setInstallNote(`卸载请求失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setInstalling(false);
+    }
+  };
+
   return (
     <section className="eco-pack">
       <header className="eco-pack-head">
@@ -95,6 +114,16 @@ function PackCard({ pack, onInstalled }: { pack: EcosystemSnapshotView['packs'][
         {!ready && (
           <button type="button" className="eco-install-btn" disabled={installing} onClick={() => { void runInstall(); }}>
             {installing ? '安装中…' : '安装 / 补齐依赖'}
+          </button>
+        )}
+        {ready && (
+          <button
+            type="button"
+            className="eco-install-btn eco-uninstall-btn"
+            disabled={installing}
+            onClick={() => { void runUninstall(); }}
+          >
+            {installing ? '卸载中…' : '卸载（停用Skill，素材不动）'}
           </button>
         )}
       </header>
@@ -127,12 +156,19 @@ function PackCard({ pack, onInstalled }: { pack: EcosystemSnapshotView['packs'][
 export function EcosystemPanel(): React.JSX.Element {
   const [snapshot, setSnapshot] = useState<EcosystemSnapshotView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pendingOps, setPendingOps] = useState<string[]>([]);
+  const [recovering, setRecovering] = useState<string | null>(null);
+  const [recoveryNote, setRecoveryNote] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     window.directorBridge.v2EcosystemSnapshot()
       .then((snap) => { if (!cancelled) setSnapshot(snap); })
       .catch((err: unknown) => { if (!cancelled) setError(err instanceof Error ? err.message : String(err)); });
+    // ECO-12：启动即查未完成操作（崩溃恢复入口）
+    window.directorBridge.v2EcosystemPendingOps()
+      .then((res) => { if (!cancelled && res.ok) setPendingOps(res.operations); })
+      .catch(() => { if (!cancelled) setPendingOps([]); });
     return () => { cancelled = true; };
   }, []);
 
@@ -149,6 +185,27 @@ export function EcosystemPanel(): React.JSX.Element {
     return <div className="eco-root"><p className="eco-loading"><CircleDashed size={16} aria-hidden /> 正在读取目录…</p></div>;
   }
 
+  /** ECO-12：按 journal 逆操作回滚一个未完成操作（R7） */
+  const runRecovery = async (operationId: string): Promise<void> => {
+    setRecovering(operationId);
+    setRecoveryNote(null);
+    try {
+      const result = await window.directorBridge.v2EcosystemRecoverOp({ operationId, choice: 'rollback' });
+      if (result.ok) {
+        setRecoveryNote(`已回滚 ${result.rolledBack.length} 项（${operationId}）`);
+        setPendingOps([]);
+      } else if (result.needsManualRecovery) {
+        setRecoveryNote(`回滚不完整（needs-manual-recovery）：${result.manualSteps.map((m) => `${m.componentId}（${m.detail}）`).join('；')}`);
+      } else {
+        setRecoveryNote(`恢复失败：${result.error ?? '未知原因'}`);
+      }
+    } catch (err) {
+      setRecoveryNote(`恢复请求失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setRecovering(null);
+    }
+  };
+
   const types = Object.entries(snapshot.counts).sort((a, b) => b[1] - a[1]);
 
   return (
@@ -161,6 +218,19 @@ export function EcosystemPanel(): React.JSX.Element {
         </p>
       </header>
 
+      {pendingOps.length > 0 && (
+        <div className="eco-recovery" role="alert">
+          <AlertTriangle size={14} aria-hidden />
+          <span>发现 {pendingOps.length} 个未完成的安装操作（进程中断）</span>
+          {pendingOps.map((op) => (
+            <button key={op} type="button" className="eco-install-btn" disabled={recovering === op}
+              onClick={() => { void runRecovery(op); }}>
+              {recovering === op ? '回滚中…' : `回滚 ${op}`}
+            </button>
+          ))}
+        </div>
+      )}
+      {recoveryNote !== null && <p className="eco-install-note">{recoveryNote}</p>}
       {snapshot.failures.length > 0 && (
         <div className="eco-failures" role="alert">
           <AlertTriangle size={14} aria-hidden />

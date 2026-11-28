@@ -453,6 +453,8 @@ contextBridge.exposeInMainWorld('directorBridge', {
   v2EcosystemInstallPlan: (packId: string): Promise<unknown> => ipcRenderer.invoke('v2:ecosystem-install-plan', packId),
   v2EcosystemInstallPack: (packId: string): Promise<unknown> => ipcRenderer.invoke('v2:ecosystem-install-pack', packId),
   v2EcosystemPendingOps: (): Promise<unknown> => ipcRenderer.invoke('v2:ecosystem-pending-ops'),
+  v2EcosystemUninstallPack: (input: unknown): Promise<unknown> => ipcRenderer.invoke('v2:ecosystem-uninstall-pack', input),
+  v2EcosystemRecoverOp: (input: unknown): Promise<unknown> => ipcRenderer.invoke('v2:ecosystem-recover-op', input),
   v2StageSceneCreate: (input?: unknown): Promise<unknown> => ipcRenderer.invoke('v2:stage-scene-create', input),
   v2SoundSfxCreate: (input?: unknown): Promise<unknown> => ipcRenderer.invoke('v2:sound-sfx-create', input),
   v2CoopSnapshot: (): Promise<unknown> => ipcRenderer.invoke('v2:coop-snapshot'),
