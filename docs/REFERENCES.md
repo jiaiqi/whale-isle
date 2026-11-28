@@ -24,10 +24,10 @@
 | [`newbeejmc/Dsh_douyin`](https://github.com/newbeejmc/Dsh_douyin) | ⛔ **None（无 LICENSE）**；内嵌 GPL-3.0 vendor（cortico-world-douyin-live）——双重红线 | **严禁复制任何源码**；仅思想：TTS 分段预取 + speakToken 防叠音、四级 TTS 降级、AI 503 三层兜底 + 假接口自测、点歌真播放（无源不假装）、选题投票、时段调度、计费记账 | [REFERENCE-dsh-douyin.md](./REFERENCE-dsh-douyin.md) |
 | [`fore-vip/dsh-live`](https://github.com/fore-vip/dsh-live) | ⛔ **None（无 LICENSE）**；README 自述"模拟引擎"码率/观看/时长为**模拟值**（已证实）；推流内容为测试彩条（未闭环） | **严禁复制任何源码**；仅思想：平台 RTMP 端点模板表、ffmpeg 自动安装、MediaMTX 本地端到端验证法 | [REFERENCE-dsh-live.md](./REFERENCE-dsh-live.md) |
 | [`YeStarOne/deepseek-superagent-feiyu-os`](https://github.com/YeStarOne/deepseek-superagent-feiyu-os) | ✅ 代码 **MIT**；文档 **CC-BY-4.0** | observe→auto 切闸纪律、唤醒分级（P0/P1/P2 原型）、信箱五消息、契约升级（夹具+双侧探针）、记忆图谱+断档自愈、看护兜底；剔除常驻 20 分钟唤醒与私有 SQLite 耦合（冻结决策） | [REFERENCE-feiyu-os.md](./REFERENCE-feiyu-os.md) |
-| `dyhub` | ⏳ 待补充（用户未提供仓库） | 冻结决策：**抖音弹幕事件流主线方案**（不采用浏览器方案） | 待补充 |
-| `CC Switch` | ⏳ 待补充（用户未提供仓库） | 供应商预设、Region/Plan 胶囊切换 | 待补充 |
-| `Magpie` | ⏳ 待补充（用户未提供仓库） | 6 角色绑定、干饭套餐、粘性路由、隐私脱敏 | 待补充 |
-| `awesome-codex-pet` | ⏳ 待补充（用户未提供仓库） | 桌宠实现横向参考 | 待补充 |
+| [`dyhub`](https://github.com/)（本地克隆 `dyhub` @ `dc887cc`） | ✅ **MIT**（LICENSE 原文核实） | 冻结决策：**抖音弹幕事件流主线方案**（不采用浏览器方案；D4：仅借鉴事件协议、采集内核自写——接入其内核与 P3-04J §6 R3/R4 冲突） | 待补充 |
+| [`CC Switch`](https://github.com/)（本地克隆 `cc-switch` @ `ff0a51a`） | ✅ **MIT**（LICENSE 原文核实） | 供应商预设、Region/Plan 胶囊切换 | 待补充 |
+| [`Magpie`](https://github.com/)（本地克隆 `magpie` @ `203dd65`） | ✅ **MIT**（LICENSE 原文核实） | 6 角色绑定、干饭套餐、粘性路由、隐私脱敏 | 待补充 |
+| [`awesome-codex-pet`](https://github.com/)（本地克隆 `awesome-codex-pet` @ `7aa474b`） | ✅ **MIT**（LICENSE 原文核实） | 桌宠实现横向参考 | 待补充 |
 | [`Reisenbug/TerraBlind`](https://github.com/Reisenbug/TerraBlind) | ✅ **MIT**（LICENSE 原文核实） | M7 泰拉瑞亚首选蓝本（思想吸收 + 未复制源码）：模组内 HTTP 17878、ASCII 地形与 find_tiles、三段式回执 + 世界事实终止、SurvivalReflex、物理预测寻路；辅助 MutantPilot（MIT）、tmodloader-mcp（MIT） | [REFERENCE-terrariablind.md](./REFERENCE-terrariablind.md) |
 | [`fruitstarzero/Don-t-Starve-Together-AI-Companion`](https://github.com/fruitstarzero/Don-t-Starve-Together-AI-Companion) | ✅ **MIT**（LICENSE 原文核实） | M7 饥荒 DST 首选蓝本（思想吸收 + 未复制源码）：服务器侧权威 mod + Node HTTP 桥 + 2s QueryServer tick + 0.25s vanilla 动作执行；辅助 qinming99/dst-admin（MIT）、mathielo/dst-dedicated-server（MIT）；Journey-Together 无 LICENSE 仅思想 | [REFERENCE-dst-ai-companion.md](./REFERENCE-dst-ai-companion.md) |
 | [`mlkgrnt/Junimo-MCP`](https://github.com/mlkgrnt/Junimo-MCP) | ✅ **MIT**（LICENSE 原文核实，Copyright (c) 2026 mlkgrnt；与 README 声明一致，无素材二段式） | M3/T-M6-29 星露谷**第二参考实现**（思想吸收 + 未复制源码）：mock 与真机同源测试纪律（157 项免游戏断言、发布产物自测）、效果核验式回执（回读地块终态）、逐格三态计分、sleep 存档 mtime 回读、长动作停滞哨兵/分段兜底、菜单/剧情/NamingMenu 盲区兜底、`live_soak.py` 长时压测；配套 DSH 插件仓 [`mlkgrnt/dsh-junimo`](https://github.com/mlkgrnt/dsh-junimo)（MIT，见复评记） | [REFERENCE-junimo-mcp.md](./REFERENCE-junimo-mcp.md) |
@@ -42,7 +42,7 @@
 - ⛔ 严禁任何形式的密钥回传、明文 API Key、随机虚假指标逻辑（`dsh-live` 的"模拟引擎"是已证实的反面样本）。
 - ⚠️ "大肥鱼"形象及全部衍生动画素材为 **CC BY-NC-SA 4.0**（dsh-pet 与 dsh-livestream 均有目录级声明）：仅限本地开发测试（`DEV_ONLY_NON_COMMERCIAL`），商用前必须整包替换为自制/已授权素材。
 - ⚠️ Apache-2.0 项目（dsh-video-storyboard）移植须保留 NOTICE 与署名。
-- ⚠️ 未提供仓库的参考项（dyhub / CC Switch / Magpie / awesome-codex-pet）在补档前一律按"仅思想参考、禁止复制源码"处置。
+- ⚠️ ~~未提供仓库的参考项（dyhub / CC Switch / Magpie / awesome-codex-pet）~~ 已于 2026-11-28 补档（四仓 LICENSE 原文均 MIT）。`MutantPilot` 出处未定位（克隆清单中无此仓）：`REFERENCE-terrariablind.md` 的引用按「仅思想参考、禁止复制源码」处置（D6）。
 - 📢 **2026-11-21 用户豁免声明（PRODUCT-DESIGN D5）**：应用本地自用、不公开——参考仓库代码/素材可移植（含上述 ⛔ 条目的思想与素材范畴；GPL vendor 组件仍不整体引入），全部移植须在素材台账登记来源；未来若公开/商用须按本节清洗。
 
 ## 4. 第二轮代码级复评（2026-11-21，21 仓库深挖）

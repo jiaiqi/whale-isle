@@ -13,7 +13,7 @@
 
 ## 2. 采用什么（纯思想借鉴，未复制源码）
 
-- **全场景 24 符号纯文本 `Observer`**：按行编码地图符号（区分干湿空地/可收作物/有产物机器 `&`）+ 天气/运气/施工/生日偏好/跨图动线（`Observer.cs`）。
+- **全场景 38 符号纯文本 `Observer`（地图窗口 29×19）**：按行编码地图符号（区分干湿空地/可收作物/有产物机器 `&`）+ 天气/运气/施工/生日偏好/跨图动线（`Observer.cs`）。
 - **真脚底碰撞盒校准 A\* + 跨图 BFS**：按 `top = Sprite.getHeight() - 32` 与 `(x*64+8, y*64+top, 48, 32)` 校验真实脚步框，`skipCollisionEffects: true` 避免推人副作用（`Pathfinder.cs` L24–28、`Exits.cs`）。
 - **双模 пауза与安全兜底**：等模型决策时仅用 `Game1.isTimePaused`（且显式避开多人模式防冲突）；MCP 长时间无调用启用 `Game1.paused` 防矿洞晕倒；`F7` 秒接管 + 假剧情死锁自解（`RecoverStuckEvent`：`eventUp` 但无真实剧情/菜单切图时解锁，`GameActions.cs` L2122–2125）。
 - **睡前归家耗时估算 `EstimateMinutesToBed`**（`GameActions.cs` L2028–2054）：沿跨图路径按移速和切图损耗计算归程游戏分钟数（已在 Batch 8 中引入「22:45+ 屋外回屋提醒」）。

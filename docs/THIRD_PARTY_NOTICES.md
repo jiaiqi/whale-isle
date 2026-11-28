@@ -8,7 +8,7 @@
 
 | 组件 | 版本 | 许可证 | 使用方式 | 用途 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| zod | ^3.25 | MIT | 依赖 | `packages/shared-protocol` 契约校验 | ✅ 已登记 |
+| zod | 4.6.7 | MIT | 依赖 | `packages/shared-protocol` 契约校验（2026-11-28 版本核实：Zod 4） | ✅ 已登记 |
 | typescript | ^5.9 | Apache-2.0 | devDependencies | 全仓类型编译 | ✅ 已登记 |
 | @types/node | ^22 | MIT | devDependencies | Node 类型 | ✅ 已登记 |
 | vitest | ^5 | MIT | devDependencies | Gate 3 单测运行器 | ✅ 已登记 |
@@ -20,8 +20,11 @@
 | react / react-dom | 19.3 | MIT | 依赖 | 渲染层 | ✅ 已登记 |
 | lucide-react | 1.77 | ISC | 依赖 | 全站 SVG 图标（零 emoji） | ✅ 已登记 |
 | tailwindcss / @tailwindcss/cli | 4.3 | MIT | devDependencies | v4 utility 编译 | ✅ 已登记 |
-| electron | 38.8 | MIT | devDependencies | 桌面宿主 | ✅ 已登记 |
+| electron | 45.4.1 | MIT | devDependencies | 桌面宿主（2026-11-28 版本核实） | ✅ 已登记 |
 | esbuild | 0.25 | MIT | devDependencies | main/preload/renderer 打包 | ✅ 已登记 |
+| electron-builder | 26.18 | MIT | devDependencies | 打包（extraResources/DMG） | ✅ 已登记（2026-11-28 补登） |
+| dexie | 4.2 | Apache-2.0 | 依赖（local-store 渲染层 Dexie） | 中控台配置即时状态 | ✅ 已登记（2026-11-28 补登） |
+| fake-indexeddb | 6.2 | Apache-2.0 | devDependencies（local-store 测试） | Dexie 内存替身 | ✅ 已登记（2026-11-28 补登） |
 | playwright-core | 1.65 | Apache-2.0 | devDependencies | Electron E2E | ✅ 已登记 |
 | ws | 8.23 | MIT | 依赖 | WebUI HTTP/WS 回环网关 | ✅ 已登记 |
 | better-sqlite3 | 12.x | MIT | 已退役（V2-P0-03 迁移至 Node 内置 `node:sqlite`） | 原常客账本/Token 流水/点歌缓存，现由零原生依赖内置 SQLite 承接 | ✅ 已退役 |
@@ -39,7 +42,7 @@
 | --- | --- | --- | --- | --- | --- |
 | `PC2005-cloud/dsh-pet` | **代码 MIT** | 渲染物理（Q 弹/甩抛/DPI 边界）；多显示器矩形并集/最近屏/窗口区域夹紧（`src/shared/displays.ts` 移植子集）；睡觉安静模式、余额分档动画、绿幕转 WebM 资产链 | `packages/pet-renderer`、`apps/desktop-host/src/main/display-region.ts`、`services/audio-ai-worker/asset_pipeline` | 移植代码保留 MIT 版权/许可声明；全文归档 `docs/licenses/dsh-pet-2026.txt`；二创公开渠道须附原作者仓库地址（README 约定）。**2026-11-28（V2-P2-11）补充**：本轮对 dsh-pet 仅做**方法结构研究**（22/22 方法定位到文件与行号），**未复制其任何代码行、未使用其任何素材本体、未复用其提示词正文**（提示词虽在 MIT 仓库内但描述对象是 CC BY-NC-SA 角色，须换角色后重写）；小星基准图 5 张全部为本仓原创、纯文本或以本仓自有锚点为参考生成。**2026-11-28（V2-P2-11C / V2-P2-11D）补充**：动作去重三层语义、续播纯决策 `decideEndedCue` 结构、以及「真实 ended 事件」的**三条次序纪律**（只认前台元素／回执先于任何 return／世代号丢弃迟到事件）**按方法结构以 TypeScript 重写**（`packages/pet-renderer/src/action-runtime.ts`、`src/ended.ts`），**未复制 dsh-pet 任何代码行**；**per-action 冷却**与 `handleScriptEnded`（决策→执行映射）**为鲸屿自研**，不得计为移植 | ✅ 已登记（代码） |
 | `hunmer/aboutme-pets` | **素材 CC BY-NC-SA 4.0**（上游 README「来源与许可」节声明；仅 `pets/dsh`、`pets/dsh1` 两包包内带 MIT 文本且明言「不覆盖素材限制、素材禁止商用」，其余 7 包无任何 LICENSE 文件，仓库根无 LICENSE——2026-11-24 逐包复核修正，原记「MIT」有误） | 9 套透明 WebP 精灵图（1,040 动作）+ 480 条 `.m4a` 动作原声；只解析公开 JSON 结构 | **随包直入**：`assets/pet-packs/aboutme-pets/`（`pnpm sync:pet-packs` 拉取）→ electron-builder `extraResources` → `Resources/pet-packs/`；userData 导入链仍保留 | 禁止商用；公开使用须署名 hunmer/aboutme-pets 与 crosspet 原作者（上善无形 / ZipZipPipe）；dsh/dsh1 包内 MIT 文本不改变底层形象权（溟月 / ZipZipPipe 非商用声明）；仓库代码（转换脚本/播放器）无许可→只借思想；`Transparent-Video-Maker/` 子目录 MIT 可移植 | ✅ 已登记（随包素材，DEV_ONLY；2026-11-24 许可口径修正） |
-| `lokicorvus/crosspet` | **CC BY-NC-SA 4.0**（`characters/LICENSE.md` 明确：立绘/设定/生图提示词） | 8 基础 AI 角色 + 7 套换装皮肤 + 15 套 `egg-*` 串门彩蛋 + 53 类台词；8 套手写 `.woff2` 字体 | **随包直入**：`assets/pet-packs/crosspet/`（`characters/` + `app/web/fonts/notebook/`） | **禁止商用**；必须署名 CrossPet 与原作者（LICENSE.md 内名单）；manifest/角色包固定 `DEV_ONLY_NON_COMMERCIAL` | ✅ 已登记（随包素材，DEV_ONLY） |
+| `lokicorvus/crosspet` | **CC BY-NC-SA 4.0**（`characters/LICENSE.md` 明确：立绘/设定/生图提示词） | 9 基础 AI 角色 + 8 套换装皮肤 + 17 套 `egg-*` 串门彩蛋 + 53 类台词（2026-11-28 数字复核修正）；8 套手写 `.woff2` 字体 | **随包直入**：`assets/pet-packs/crosspet/`（`characters/` + `app/web/fonts/notebook/`） | **禁止商用**；必须署名 CrossPet 与原作者（LICENSE.md 内名单）；manifest/角色包固定 `DEV_ONLY_NON_COMMERCIAL` | ✅ 已登记（随包素材，DEV_ONLY） |
 | `hunmer/aboutme-pets` + `lokicorvus/crosspet`（运行时下载旧链） | **CC BY-NC-SA 4.0**（aboutme 素材见上行 2026-11-24 修正；crosspet 立绘同 CC BY-NC-SA） | 9 套透明 WebP 精灵图 + 可选 m4a 动作音轨；仅解析公开 JSON 结构，运行期下载至 `userData/pet-characters` | `packages/pet-renderer/src/aboutme-pets.ts`、`SpritesheetRenderer`、角色包商店 | 随包版优先；userData 版仅作自定义补充 | ✅ 已登记（运行时素材，DEV_ONLY） |
 | `PC2005-cloud/dsh-pet` + `luckui/dsh-livestream`（大肥鱼形象/动画素材） | **CC BY-NC-SA 4.0**（形象原型声明：溟月 @上善无形；女仆鲸鱼娘设计 @ZipZipPipe） | "蓝色大肥鱼" webm 动作资产包 | `assets/pets/blue-whale-maid/` | **`licenseScope: DEV_ONLY_NON_COMMERCIAL`，禁止商用**；必须提供一键替换自制素材包管线 | ⚠️ 仅限本地开发测试 |
 | `Darianliu23/dsh-stardew-blind-whale-farmer` | **MIT**（原"待核实"已解除） | Observer 状态树、A*/跨地图寻路、游戏原生执行、F7 接管、游玩预算、攻略分层；**本地补丁**：showHud 进 /settings 远程设置（`mods/bwf-patches/2026-11-22-showhud-settings.patch`，保留版权头，上游升级时需重放） | `mods/stardew-mcp-mod`、`packages/game-bridge-mcp`、`mods/bwf-patches/`（补丁与构建流程） | 传输改为本仓 WS+JSON-RPC 2.0；保留版权头；C# 改造（MIT 允许直接改造，非仅思想参考） | ✅ 已登记 |

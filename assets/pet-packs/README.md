@@ -15,7 +15,7 @@ assets/pet-packs/
 - 二进制文件**不入 Git**（见根 `.gitignore`）：2GB 级素材只在本机与安装包内存在。
 - 主进程只读协议：`whale-pet://<group>/<relative-path>`，只允许
   `webp/png/m4a/woff2/ttf/json`，严格拒绝 `..`、绝对路径与反斜杠（413/403/404 见 `pet-packs.spec.ts`）。
-- 许可：aboutme-pets 为 MIT（各包内 `LICENSE-assets.txt` / `LICENSE-code.txt`）；
+- 许可：aboutme-pets 素材为 **CC BY-NC-SA 4.0**（上游 README 声明；仅 dsh/dsh1 两包包内带 MIT 文本且明言「不覆盖素材限制、素材禁止商用」——2026-11-28 依 NOTICES §3 修正）；
   crosspet 角色立绘为 CC BY-NC-SA 4.0（`crosspet/characters/LICENSE.md`）；
   上首软糖体字体本体许可未单独声明。全部按 `DEV_ONLY_NON_COMMERCIAL` 使用，
   台账见 `docs/THIRD_PARTY_NOTICES.md` §3。
