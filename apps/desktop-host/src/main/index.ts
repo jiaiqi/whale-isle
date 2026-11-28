@@ -388,6 +388,10 @@ if (gotSingleInstanceLock) app.whenReady().then(async () => {
   const v2KernelHost: V2KernelHost = await createV2KernelHost({
     userDataDir: app.getPath('userData'),
     vaultPath,
+    // ECO-05：随包 Skill 目录。打包后在 Resources/skills，开发期在 resources/skills。
+    bundledSkillsDir: app.isPackaged
+      ? join(process.resourcesPath, 'skills')
+      : join(dirname(fileURLToPath(import.meta.url)), '../../resources/skills'),
   });
   bindCharacterCorePrompt(() => v2KernelHost.characterCore.buildRuntimeContextPrompt());
   app.on('will-quit', () => {
@@ -1260,6 +1264,8 @@ if (gotSingleInstanceLock) app.whenReady().then(async () => {
       }
       return formatKnowledgeUnitsForPlanner(cachedKnowledgeUnits.units, gameState.raw, new Date(nowMs).toISOString());
     },
+    // ECO-05：Skill 索引与正文读取交给规划器；Skill 不授予任何权限，只是说明文档
+    v2KernelHost.skillHost,
   );
   v2KernelHost.attachV1Bridges({ autodrive, voice, memory });
   // 04C/D：新切片只复用现有 Runner 的 transport/锁；不修改其规划、语音或运行行为。

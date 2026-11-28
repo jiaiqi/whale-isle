@@ -19,6 +19,7 @@ import {
   type GameAdapter,
   type GameId,
   type GameStateSnapshot,
+  type SkillAccess,
   type StrategyInsight,
 } from '@workbench/game-bridge-mcp';
 import { createStardewCompanionReactions } from './stardew-companion-reactions';
@@ -191,6 +192,8 @@ export function createAutodriveHost(
   canStart?: () => string | null,
   characterRegistry?: CharacterRegistry,
   knowledgeContextProvider?: (state: GameStateSnapshot) => string,
+  /** ECO-05：已启用 Skill 的索引与正文读取；省略时规划器无 Skill 能力 */
+  skillAccess?: SkillAccess,
 ): AutodriveHost {
   const shortNameOf = characterShortName;
   const characterNow = (): PetCharacter | undefined => characterRegistry?.selected();
@@ -346,6 +349,7 @@ export function createAutodriveHost(
       personaPrompt: () => characterNow()?.personaPrompt ?? '',
       ...(memoryHost !== undefined ? { memoryContextProvider: (query: string) => memoryHost.contextFor(query) } : {}),
       ...(knowledgeContextProvider !== undefined ? { knowledgeContextProvider } : {}),
+      ...(skillAccess === undefined ? {} : { skillAccess }),
       onInsight: (ev) => {
         broadcastCurrent({ type: 'insight', ...ev } as unknown as AutodriveEvent);
         dispatchReactions(companionReactions.onInsight({

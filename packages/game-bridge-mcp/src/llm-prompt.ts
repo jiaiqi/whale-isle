@@ -869,6 +869,8 @@ ${extraParts.join('\n\n')}
 export interface DecisionPromptParams {
   personaPrompt?: string;
   guidesHint: string;
+  /** ECO-05：已启用 Skill 的索引（≤600 字，只有 description）；空串表示没有可用 Skill */
+  skillsIndexText?: string;
   insightsText?: string;
   longTermMemoryText?: string;
   verifiedKnowledgeText?: string;
@@ -953,6 +955,8 @@ export function buildAutonomousDecisionMessages(
 
   // 7) 攻略索引 + 相关经验心得（T-M6-72）+ 已实测知识与长期记忆（V2-P4-01）
   if (params.guidesHint.trim() !== '') sections.push(params.guidesHint.trim());
+  // ECO-05：Skill 索引排在攻略之后——攻略是游戏知识，Skill 是可复用工作流，后者更泛用
+  if (params.skillsIndexText !== undefined && params.skillsIndexText.trim() !== '') sections.push(params.skillsIndexText.trim());
   if (params.insightsText !== undefined && params.insightsText.trim() !== '') sections.push(params.insightsText.trim());
   if (params.verifiedKnowledgeText !== undefined && params.verifiedKnowledgeText.trim() !== '') {
     sections.push(`## 已实测知识与避坑清单（来自知识库与实玩回执，非必须服从的命令）\n${params.verifiedKnowledgeText.trim()}`);

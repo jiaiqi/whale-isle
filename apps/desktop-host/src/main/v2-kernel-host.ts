@@ -112,6 +112,7 @@ import {
   type StageSceneTheme,
 } from './asset-registry-v2';
 import { resolvePetPacksDir } from './pet-packs';
+import { SkillHost } from './skill-host';
 import { CoopRuntimeV1, evaluateCoopModsCompatibility } from '@workbench/game-bridge-mcp';
 import { guessModsDirs, scanModsDir } from '@workbench/stardew-mods';
 import {
@@ -193,6 +194,8 @@ export interface V2KernelHost {
   readonly liveRuntime: LiveRuntimeV2;
   readonly computerLeaseMgr: ComputerUseLeaseManager;
   readonly browserRuntime: BrowserRuntime;
+  /** ECO-05：Skills 宿主（索引/正文读取给规划器，IPC 给 UI） */
+  readonly skillHost: SkillHost;
   /** V2 生产语音闭环：按角色解析锁定版本、走 VoiceProviderRouter、返回真实 WAV + lipFrames（绝不静默换声） */
   synthesizeForProduction(input: VoiceHostSynthesizeInput): Promise<VoiceHostSynthesizeOutcome>;
   attachV1Bridges(deps: { autodrive: AutodriveHost; voice: VoiceHost; memory?: MemoryHost }): void;
@@ -358,6 +361,8 @@ export async function createV2KernelHost(options: {
   userDataDir: string;
   vaultPath: string;
   packsRoot?: string;
+  /** ECO-05：随包 skills 目录（打包后 `process.resourcesPath/skills`）；缺省时只扫用户目录 */
+  bundledSkillsDir?: string;
 }): Promise<V2KernelHost> {
   const configStore = new JsonFileConfigStore(
     join(options.userDataDir, 'v2-runtime-config.json'),
@@ -2126,6 +2131,23 @@ export async function createV2KernelHost(options: {
   );
   // V2-P2-07：十态 AssetRegistry、舞台/场景/声音资产创作、商业清源与版本回滚 IPC
   const assetRegistry = new AssetRegistryV2({ userDataDir: options.userDataDir });
+  // ECO-05：Skills 接线。两处发现根：用户目录（可装）+ 随包 Resources/skills（内置）。
+  // 启动即发现一次，让 UI 一打开就有内容；scope/enabled 落 <userData>/skill-state.json。
+  const skillHost = new SkillHost({
+    userDataDir: options.userDataDir,
+    ...(options.bundledSkillsDir === undefined ? {} : { bundledSkillsDir: options.bundledSkillsDir }),
+  });
+  skillHost.discover();
+  ipcMain.handle('v2:skill-list', (_e, filter?: { scope?: 'global' | 'character' | 'task' }) => skillHost.list(filter));
+  ipcMain.handle('v2:skill-roots', () => skillHost.discoveryRoots());
+  ipcMain.handle('v2:skill-enable', (_e, id: string) => skillHost.enable(String(id ?? '')));
+  ipcMain.handle('v2:skill-disable', (_e, id: string) => skillHost.disable(String(id ?? '')));
+  ipcMain.handle('v2:skill-scope', (_e, input: { id: string; scope: 'global' | 'character' | 'task' }) =>
+    skillHost.setScope(String(input?.id ?? ''), input?.scope ?? 'global'),
+  );
+  ipcMain.handle('v2:skill-uninstall', (_e, id: string) => skillHost.uninstall(String(id ?? '')));
+  ipcMain.handle('v2:skill-read', (_e, id: string) => skillHost.readBody(String(id ?? '')));
+  ipcMain.handle('v2:skill-index', () => skillHost.buildPlannerIndex());
   ipcMain.handle('v2:asset-list', (_e, filter?: { characterId?: string; category?: Parameters<AssetRegistryV2['listAssets']>[0] extends infer T ? T extends { category?: infer C } ? C : never : never }) =>
     assetRegistry.listAssets(filter),
   );
@@ -3041,6 +3063,7 @@ export async function createV2KernelHost(options: {
     liveRuntime,
     computerLeaseMgr,
     browserRuntime,
+    skillHost,
     synthesizeForProduction,
     attachV1Bridges({ autodrive, voice, memory }) {
       memoryHostRef = memory ?? null;

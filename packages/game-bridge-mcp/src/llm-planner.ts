@@ -18,6 +18,7 @@ import {
   extractJsonObject, LLM_TOOL_WHITELIST, normalizeFailureSignature, parseAutonomousDecision, pickGuideContext,
   resolvePlannerContexts, validateMandatoryCommandDecision, type ChatStanceValue,
 } from './llm-prompt';
+import { handleReadGuideTurn, handleReadSkillTurn, MAX_SKILL_READS_PER_TURN, skillIndexParam, type SkillAccess } from './skill-tool';
 
 export { pickEdible, pickShippableItem, pickTrash } from './planner';
 export * from './day-plan';
@@ -26,7 +27,6 @@ export * from './guide-library';
 export * from './strategy-notebook';
 export * from './reflection';
 export * from './llm-prompt';
-
 export const MAX_OBJECTIVE_ROUNDS = 15;
 export const SUGGESTION_EXPIRY_GAME_MINUTES = 120;
 export const MAX_GUIDE_READS_PER_TURN = 2;
@@ -50,8 +50,8 @@ export interface LlmPlannerDeps {
   memoryContextProvider?: (query: string) => string; knowledgeContextProvider?: (state: GameStateSnapshot) => string;
   onPlan?: (event: PlanEmission) => void; onBrainChange?: (mode: BrainMode, reason: string) => void;
   onChatStance?: (event: ChatStanceEmission) => void; onInsight?: (event: InsightEmission) => void; rng?: () => number;
+  skillAccess?: SkillAccess; // ECO-05：Skill 索引与正文读取；省略时无 Skill 能力
 }
-
 interface PendingSuggestion { text: string; stampedDayKey: string | null; stampedMinutes: number | null; stampedClock: string }
 interface ActiveCommand { text: string; acknowledged: boolean; pendingDone: boolean }
 const SUGGESTION_STANCES = new Set(['accept', 'modify', 'decline']);
@@ -354,7 +354,7 @@ export class LlmPlanner implements Planner {
     const clockStallSec = this.lastClockChangedAt > 0 ? Math.max(0, Math.floor((this.now() - this.lastClockChangedAt) / 1000)) : 0;
     const messages = buildAutonomousDecisionMessages({
       ...(personaPrompt === undefined ? {} : { personaPrompt }), guidesHint, insightsText: this.insightsTextForState(state),
-      ...extraCtx,
+      ...extraCtx, ...skillIndexParam(this.deps.skillAccess),
       failedActionLedgerText: failedActionLedgerPromptText(this.notebook, this.planDay),
       state, effectiveFreeSlots: effectiveSlots, environmentHints: extractEnvironmentHints(state.raw, state.clockMinutes, recent),
       recentReceipts: recent, dayPlanText: this.dayPlanStore.formatForPrompt(),
@@ -366,6 +366,7 @@ export class LlmPlanner implements Planner {
 
     let reused = morning.reusedContent;
     let guideReads = 0;
+    let skillReads = 0;
     let parseAttempts = 0;
     while (parseAttempts < 3) {
       let rawContent: string;
@@ -383,21 +384,20 @@ export class LlmPlanner implements Planner {
       }
 
       const parsed = parseAutonomousDecision(rawContent);
-      if (parsed?.tool === 'read_guide') {
-        messages.push({ role: 'assistant', content: rawContent });
-        if (guideReads < MAX_GUIDE_READS_PER_TURN) {
-          guideReads += 1;
-          const topic = String(parsed.args['topic'] ?? '');
-          const section = parsed.args['section'] === undefined ? undefined : String(parsed.args['section']);
-          messages.push({ role: 'user', content: formatReadGuideReply(topic, section ?? '', this.guideLibrary.readSection(topic, section), this.runtimeContext) });
-          continue;
-        }
+      // ECO-05：read_skill 与 read_guide 同构（宿主直读、不发往游戏、不推时间）
+      if (parsed?.tool === 'read_skill' && this.deps.skillAccess !== undefined) {
+        if (handleReadSkillTurn(parsed.args, rawContent, messages, this.deps.skillAccess, skillReads) === 'done') { skillReads += 1; continue; }
         parseAttempts += 1;
-        if (this.brainSwitch.recordParseFailure('同一轮 read_guide 超过 2 次上限')) return this.standinDecision(state);
-        messages.push({ role: 'user', content: `本轮已读满 ${MAX_GUIDE_READS_PER_TURN} 节攻略（不发往游戏），请立即输出白名单内的具体游戏动作 JSON。` });
+        if (this.brainSwitch.recordParseFailure(`同一轮 read_skill 超 ${MAX_SKILL_READS_PER_TURN} 次`)) return this.standinDecision(state);
         continue;
       }
-
+      if (parsed?.tool === 'read_guide') { const lib = this.guideLibrary; const ctx = this.runtimeContext;
+        const guideDeps = { maxReads: MAX_GUIDE_READS_PER_TURN, readSection: (t: string, s: string) => lib.readSection(t, s), formatReply: (t: string, s: string, c: unknown) => formatReadGuideReply(t, s, c as ReturnType<GuideLibrary['readSection']>, ctx) };
+        if (handleReadGuideTurn(parsed.args, rawContent, messages, guideDeps, guideReads) === 'done') { guideReads += 1; continue; }
+        parseAttempts += 1;
+        if (this.brainSwitch.recordParseFailure('同一轮 read_guide 超过 2 次上限')) return this.standinDecision(state);
+        continue;
+      }
       if (this.activeCommand !== null) {
         const cmd = this.activeCommand;
         const check = validateMandatoryCommandDecision(parsed, cmd.acknowledged, this.allowedTools);
