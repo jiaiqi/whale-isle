@@ -233,10 +233,10 @@ describe('readBody', () => {
 describe('随包 Skill 实盘校验（PACK 01 的 9 个星露谷经营 Skill）', () => {
   const bundledDir = join(import.meta.dirname, '../../resources/skills');
 
-  it('随包目录里 10 个 Skill 全部可解析、安全扫描 clean、许可 MIT', () => {
+  it('随包目录里 13 个 Skill 全部可解析、安全扫描 clean、许可 MIT（ECO-14 后）', () => {
     const host = new SkillHost({ userDataDir: root, bundledSkillsDir: bundledDir });
     const list = host.discover();
-    expect(list.length).toBe(10);
+    expect(list.length).toBe(13);
     for (const skill of list) {
       expect(skill.safetyStatus, `${skill.id} 应通过安全扫描`).toBe('clean');
       expect(skill.license, `${skill.id} 应声明 MIT`).toBe('MIT');
@@ -245,10 +245,13 @@ describe('随包 Skill 实盘校验（PACK 01 的 9 个星露谷经营 Skill）'
     }
   });
 
-  it('9 个经营主题齐备（内容缺口会让 PACK 01 引用空壳）', () => {
+  it('10 经营 + 3 知识陪伴主题齐备（内容缺口会让 PACK 引用空壳）', () => {
     const host = new SkillHost({ userDataDir: root, bundledSkillsDir: bundledDir });
     const ids = host.discover().map((s) => s.id).sort();
     expect(ids).toEqual([
+      'companion-manners',
+      'knowledge-import',
+      'knowledge-review',
       'stardew-daily-rhythm',
       'stardew-end-of-day',
       'stardew-energy-budget',
@@ -262,18 +265,18 @@ describe('随包 Skill 实盘校验（PACK 01 的 9 个星露谷经营 Skill）'
     ]);
   });
 
-  it('全部启用后索引能装下（10 个描述不超 600 字预算）', () => {
+  it('全部启用后索引能装下（13 个描述不超 900 字预算）', () => {
     const host = new SkillHost({ userDataDir: root, bundledSkillsDir: bundledDir });
     host.discover();
     for (const skill of host.list()) host.enable(skill.id);
     const index = host.buildPlannerIndex();
     expect(index).not.toBe('');
-    // 10 个都能列出来，不该触发「另有 N 个未列出」
+    // 13 个都能列出来，不该触发「另有 N 个未列出」
     expect(index).not.toContain('未列出');
     expect(index).toContain('stardew-daily-rhythm');
   });
 
-  it('每个 Skill 正文都能读到且非空', () => {
+  it('每个 Skill 正文都能读到且非空（13 个）', () => {
     const host = new SkillHost({ userDataDir: root, bundledSkillsDir: bundledDir });
     host.discover();
     for (const skill of host.list()) {

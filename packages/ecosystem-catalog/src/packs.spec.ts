@@ -47,8 +47,21 @@ function stardewCatalogComponents() {
       },
       verification: { level: 'simulation', at: '2026-11-28', note: 'skill-host.spec 23/23' },
     }));
+  // ECO-14：三个知识/陪伴 Skill 也随包在册（与 10 个经营 Skill 同一发现根）
+  const ecoSkills = ['knowledge-import', 'knowledge-review', 'companion-manners'].map((id) =>
+    projectSkill({
+      namespace: 'whale',
+      manifest: {
+        id, name: id, description: `${id} 技能`, version: '1.0.0', source: 'local',
+        license: 'MIT', scope: 'global', declaredPermissions: [], dependencies: [],
+        safetyStatus: 'clean', enabled: true,
+      },
+      verification: { level: 'simulation', at: '2026-11-28', note: 'skill-host.spec 23/23' },
+    }),
+  );
   return [
     ...nativeComponents(),
+    ...ecoSkills,
     projectAdapter({
       namespace: 'whale',
       adapterId: 'stardew',
@@ -254,19 +267,22 @@ describe('resolveBuiltInPacks 一步式入口', () => {
     // 整包等级 = e2e-host（knowledge-host/memory-graph 是 e2e-host，notebook 是 simulation）
     expect(knowledge.resolution.verification).toBe('e2e-host');
     // 三个尚未立项的 MCP/Skill 如实 optional missing，hint 带去向
+    // ECO-14 后两个知识 Skill 在册；仍未在册的只剩外部引擎与未立项 MCP
     const missingOptional = knowledge.resolution.optional.filter((o) => !o.present);
     expect(missingOptional.map((o) => o.componentId)).toEqual([
       'mcp-server:external:envoy',
       'mcp-server:whale:video-understanding',
       'mcp-server:whale:asr',
-      'skill:whale:knowledge-import',
-      'skill:whale:knowledge-review',
     ]);
     expect(knowledge.resolution.optional.find((o) => o.componentId === 'mcp-server:whale:video-understanding')!.hint)
       .toContain('尚未立项');
   });
 
   it('PACK 03 陪伴包：requires 全在册 → ready 且等级 e2e-host；素材未登记时如实 missing', () => {
+    // ECO-14 后 companion-manners Skill 在册——optional 的 Skill 缺口消失
+    const all = resolveCapabilityPack(WHALE_COMPANION_PACK, [...stardewCatalogComponents()]);
+    expect(all.optional.find((o) => o.componentId === 'skill:whale:companion-manners')!.present).toBe(true);
+    expect(all.optional.find((o) => o.componentId === 'native:whale:ambient-action')!.present).toBe(false);
     // 理想态含 webm 资产包，但 aboutme 等四个包不在 stardewCatalogComponents 里
     const packs = resolveBuiltInPacks(stardewCatalogComponents());
     const companion = packs.find((p) => p.manifest.id === 'whale-companion')!;
