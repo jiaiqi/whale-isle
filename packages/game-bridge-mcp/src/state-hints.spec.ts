@@ -92,6 +92,20 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('本周做不到');
   });
 
+  it('同一轮连撞 ≥2 家「还没开门」要叫停逐个试店（冬26 06:10 连撞三家）', () => {
+    const hints = extractEnvironmentHints('时间：第1年冬26日 06:10（Tue）', 6 * 60 + 10, [
+      'FAILED travel_to: 失败：铁匠（Blacksmith）还没开门（营业 09:00-16:00，现在 06:00）',
+      'FAILED travel_to: 失败：皮埃尔的杂货店（SeedShop）还没开门（营业 09:00-21:00，现在 06:10）',
+      'FAILED travel_to: 失败：鱼店（FishShop）还没开门（营业 09:00-17:00，现在 06:10）',
+    ]);
+    expect(hints).toContain('连着 3 家店');
+    expect(hints).toContain('逐个试店');
+    // 只撞 1 家不重复提示（时间型提示已有）
+    expect(extractEnvironmentHints('时间：第1年冬26日 06:10', 6 * 60 + 10, [
+      'FAILED travel_to: 失败：铁匠（Blacksmith）还没开门（营业 09:00-16:00，现在 06:00）',
+    ])).not.toContain('逐个试店只会白跑');
+  });
+
   it('节日「没有主活动」时要说清离开会跳过整天（冬25 09:10→22:10）', () => {
     const hints = extractEnvironmentHints('时间：第1年冬25日 09:10（Mon）', 9 * 60 + 10, [
       'COMPLETED festival: 成功：冬日星盛宴没有要主机开始的主活动，送了礼物才有交换剧情。可以 festival greet 或者 festival leave',
