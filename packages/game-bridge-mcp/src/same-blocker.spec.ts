@@ -192,6 +192,12 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     expect(detectBlocker('interact', '失败：铁矿石 没有放进 (69,15) 的熔炉：游戏提示：需要 1 块煤炭')?.kind).toBe('加工投料不足');
   });
 
+  it('设备空格提示没有坐标时 key 退回 machine', () => {
+    const hit = detectBlocker('interact', '失败：熔炉是空的：要放材料就用 interact 带上 item');
+    expect(hit?.kind).toBe('设备未带投料参数');
+    expect(hit?.key).toBe('machine');
+  });
+
   it('「哪个箱子里都没有 X（背包里有 N 个）」是已在背包，不能归成「不在箱子里」（秋26 12:00）', () => {
     const line = '失败：哪个箱子里都没有“铜锭”（背包里有 3 个）';
     const hit = detectBlocker('list_chests', line);

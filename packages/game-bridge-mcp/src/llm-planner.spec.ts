@@ -94,9 +94,13 @@ describe('JSON 提取、参数归一化与辅助纯函数', () => {
     expect(extractDecisionJson('{"tool":"say","args":{"text":"quote: \\"hi\\""},"intent":"escaped"}'))
       .toMatchObject({ tool: 'say', args: { text: 'quote: "hi"' } });
     expect(extractJsonObject('[1,2,3]')).toBeNull();
+    expect(extractJsonObject('{"a":')).toBeNull();
+    expect(extractJsonObject('{"a":"未闭合}')).toBeNull();
     expect(extractDecisionJson('没有 JSON')).toBeNull();
     expect(extractDecisionJson('{"args":{}}')).toBeNull();
     expect(extractDecisionJson('{"tool": bad }')).toBeNull();
+    // dialogue 只吃 choice：传 npc 时收敛掉 choice（真机秋11 被回执判「不认识参数 npc」）
+    expect(normalizeToolArgs({ npc: ['皮埃尔'], choice: 0 }, 'dialogue')).toEqual({ npc: '皮埃尔' });
   });
 
   it('normalizeToolArgs 压平数组/JSON 字符串/对象并对齐 BWF 参数键', () => {
