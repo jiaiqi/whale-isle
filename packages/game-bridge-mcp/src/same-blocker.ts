@@ -149,6 +149,14 @@ export function detectBlocker(tool: string, summary: string): BlockerHit | null 
     return { kind: '节日未开始', key: `${festNotYet[1] ?? ''} ${festNotYet[2] ?? ''}`.trim(), tool, line };
   }
 
+  // 路线根本不存在（真机 2026-11-28 冬1 16:30）：travel_to 回执
+  // 「找不到从 Mine 到 Sewer 的路线」。下水道这类地点要先满足进入条件（生锈钥匙），
+  // 不是「换一条路」能解决的；换起点/换说法也一样。
+  const noRoute = /找不到从\s*([A-Za-z]{2,20})\s*到\s*([A-Za-z]{2,20})\s*的路线/.exec(first);
+  if (noRoute !== null) {
+    return { kind: '路线不通', key: `${noRoute[1]}→${noRoute[2]}`, tool, line };
+  }
+
   return null;
 }
 
@@ -217,7 +225,9 @@ export function buildSameBlockerSection(recentReceipts: readonly string[]): stri
                     ? '\n  节日当天这个地点整天在布置、进不去；只要路线要经过它也一样过不去。换成不经过该地点的安排，到回执写的开场时间再去（入场用 festival enter）。'
                     : a.kind === '节日未开始'
                       ? '\n  节日还没到开场时间：早调 festival enter 不会生效，先做别的事，到回执写的时间再去。'
-                      : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
+                      : a.kind === '路线不通'
+                        ? '\n  这个地点现在没有可达路线（多半要先进条件，比如下水道要先拿到生锈钥匙）。换起点、换说法都不通，别反复 travel_to 同一处。'
+                        : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
     return `- ${a.kind}${who} 已在最近 ${a.count} 次失败里反复挡路（用过 ${a.tools.join(' / ')}），最近一次：${a.lastLine}${extra}`;
   });
   return `\n\n## 同一门槛被反复撞（真实回执事实）\n${lines.join('\n')}`;

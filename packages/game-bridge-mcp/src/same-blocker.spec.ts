@@ -202,6 +202,18 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     expect(section).toContain('也一样过不去');
   });
 
+  it('路线不通 → 归成「路线不通」，并点明换起点换说法都不通（冬1 16:30）', () => {
+    const line = '失败：找不到从 Mine 到 Sewer 的路线';
+    const hit = detectBlocker('travel_to', line);
+    expect(hit?.kind).toBe('路线不通');
+    expect(hit?.key).toBe('Mine→Sewer');
+    const section = buildSameBlockerSection([`FAILED travel_to: ${line}`, `FAILED travel_to: ${line}`]);
+    expect(section).toContain('路线不通');
+    expect(section).toContain('生锈钥匙');
+    // 「走不到门口的 X（清掉了也过不去）」仍归房间不可达，不被抢走
+    expect(detectBlocker('interact', '失败：走不到门口的远古斑点（清掉了也过不去）')?.kind).toBe('房间不可达');
+  });
+
   it('节日还没开场就调 festival enter → 归成「节日未开始」（秋27 20:00）', () => {
     const line = '失败：万灵节 22:00 才开始，先去做别的，到点再来';
     const hit = detectBlocker('festival', line);
