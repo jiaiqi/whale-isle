@@ -48,6 +48,14 @@
 
 ## [Unreleased] — 2026-11-28
 
+### Added（`ECO-12` 卸载执行与崩溃恢复的宿主接线，`[SIMULATION]`）
+
+- **`EcosystemHost.uninstallPack`**：Skill 停用可执行（journal kind=uninstall，逆操作 enable）；Mod 需重启 / 内置能力 / 素材随包三步如实记 skipped 原因；**素材文件永不删除**；component_state 置 not-installed。
+- **`EcosystemHost.recoverOperation`**：按 journal 逆操作回滚中断操作（kind=rollback）；resume 分支不续跑（续跑需重建安装上下文，提示重新发起安装）；needs-manual-recovery 如实返回人工清单。`runInverse` 只认 enable/disable skill——不认识的描述如实报错而不是猜。
+- **UI**：pack 卡「卸载」按钮（ready 时）+ 面板顶部未完成操作恢复横幅（pending-ops 非空时一键回滚）。
+- **测试抓到的坑**：卸载步骤没有 kind 字段，误按 install 协议（activate→enable）执行会让全部 Skill 步骤失败；卸载用例必须先登记素材（资产不在快照时根本不会出现在 skipped 里）。
+- **验证**：`ecosystem-install.spec` **15/15**；`verify:gate` **8 过 / 0 跳过**。真实 Electron 卸载/回滚观感待人工。证据见 [ECO-10 系列](docs/v2/evidence/ECO-10-install-planner.md)。
+
 ### Added（`ECO-11`+`ECO-12` 版本锁定、更新差异、卸载与崩溃恢复规划，`[SIMULATION]`）
 
 - **`update-diff.ts`（R2/R5）**：`resolvePinnedSource` 拒绝 main/master/HEAD 漂移分支（commit SHA / release tag / 非漂移分支三形态）；`diffUpdate` 版本/文件/权限三项差；**版本号变化不触发审批，权限扩大（新增或 riskTier 提级）才要重新授权**，权限缩小直接通过。
