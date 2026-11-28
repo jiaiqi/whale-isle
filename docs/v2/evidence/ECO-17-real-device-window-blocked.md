@@ -104,3 +104,23 @@
   `ReferenceError: FAST is not defined`——Node 侧常量被带进 `page.evaluate` 的浏览器上下文（错误未触及游戏，app 由 finally 关闭）。
 - 已修复（`evaluate(async (fast) => …, FAST)`）并用 `SAFE_ONLY=1 FAST=1` 自测 **6/6**；
   v3 等待器改为「只判对方 app 与 BWF 外来连接」（对方 soak 脚本单独存活不阻塞），20s 安静即触发，24h / 3 次尝试。
+
+## 8. 受控真机跑（2026-11-29 01:00–01:06，`[REAL-DEVICE]`）
+
+对方 app 短暂下线时，脚本抢到 ~6 分钟窗口，用**我们的 app（新 dist）+ 真实星露谷/BWF**跑了一轮：
+
+| 项 | 结果 |
+| --- | --- |
+| C4 连接 | ✅ `status=online`「BWF MCP 在线 · get_state 正常应答」，endpoint 18088 |
+| C7 启动 | ✅ `autodriveStart` 与「停→再启动」均 ok |
+| **C8/D1** | ✅ 我们的 app 实测 `clear_area`「成功：区域内没有可以清理的东西」→ **already-satisfied** |
+| **C8/D2** | ✅ `close_menu`「成功：本来就没有界面」→ 修复后判 **already-satisfied**（修复前落 unknown；真机当场暴露的分类缺口，已提交 `50a0416`） |
+| **C10a 接管即停** | ✅ `humanControl=true`，接管后 6 秒内 receipt 计数 **8 → 8**（不再产生动作） |
+| **C10b 交还即回** | ✅ `humanControl=false`、`gameSync={applied:true,reachable:true,supported:true,playerInControl:false}`、摘要「主人接管了 5 秒：时钟 09:30→10:10」，随后 close_menu 回执恢复 |
+| **C10c 停止/再启动** | ✅ `autodriveStop` 后 running=false，再 start ok、running=true |
+| **ECO-02 在飞取消** | ✅ 接管瞬间在飞的 `forage` 回执 **UNCERTAIN「被 cancel_action 中止了，动作可能只做了一半」** + `human-control` 事件（reason=switch/resume）——真实 BWF 在飞动作被取消的第一手证据 |
+| D1b 账本对照 | ❌ 脚本 `plannerStatus().saveName` 为 `default`（未从存档解析出名字）→ 读错 notes 文件；已修脚本（选最近修改且确有账本/心得的存档文件） |
+| D3 产出 | ❌ `take_items` 撞上 `forage` 在飞，BWF 返回「动作互斥：forage 在途」ERROR；已修脚本（忽略 ERROR 重试） |
+| C5c LLM 决策 | FAST 档跳过；未在受控跑里取 |
+
+**这轮之后 C10 必过项已由受控真机跑通过**；剩余为 D1b/D3 的脚本修正后复跑（下一次窗口即可）以及 D2/D4 第二半。
