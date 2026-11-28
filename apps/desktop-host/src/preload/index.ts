@@ -449,6 +449,10 @@ contextBridge.exposeInMainWorld('directorBridge', {
   v2SkillIndex: (): Promise<string> => ipcRenderer.invoke('v2:skill-index'),
   // ECO-08：生态中心只读快照（组件/能力包/失败域）
   v2EcosystemSnapshot: (): Promise<unknown> => ipcRenderer.invoke('v2:ecosystem-snapshot'),
+  // ECO-10：安装编排（预览计划 / 执行 / 崩溃恢复未完成操作查询）
+  v2EcosystemInstallPlan: (packId: string): Promise<unknown> => ipcRenderer.invoke('v2:ecosystem-install-plan', packId),
+  v2EcosystemInstallPack: (packId: string): Promise<unknown> => ipcRenderer.invoke('v2:ecosystem-install-pack', packId),
+  v2EcosystemPendingOps: (): Promise<unknown> => ipcRenderer.invoke('v2:ecosystem-pending-ops'),
   v2StageSceneCreate: (input?: unknown): Promise<unknown> => ipcRenderer.invoke('v2:stage-scene-create', input),
   v2SoundSfxCreate: (input?: unknown): Promise<unknown> => ipcRenderer.invoke('v2:sound-sfx-create', input),
   v2CoopSnapshot: (): Promise<unknown> => ipcRenderer.invoke('v2:coop-snapshot'),

@@ -147,3 +147,6 @@
 .eco-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .eco-table th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line, #dfe4e0); color: var(--ink-2, #5a6b68); font-weight: 500; }
 .eco-table td { padding: 6px 8px; border-bottom: 1px solid var(--line-soft, #edf0ee); }
+.eco-install-btn { padding: 3px 12px; border-radius: 8px; border: 1px solid var(--accent, #2e6e66); background: transparent; color: var(--accent, #2e6e66); font-size: 12px; cursor: pointer; }
+.eco-install-btn:disabled { opacity: 0.5; cursor: wait; }
+.eco-install-note { margin: 0; font-size: 12px; color: var(--ink-2, #5a6b68); }

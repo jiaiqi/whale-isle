@@ -321,3 +321,58 @@ describe('V2-P0-03：事务、旧版迁移、回滚与异常恢复', () => {
     }
   });
 });
+
+describe('ECO-10：安装 journal 与目录持久状态', () => {
+  it('append → finish → list 闭环；逆操作 JSON 原样存取', () => {
+    const store = new SqliteStore(':memory:');
+    const op = 'install-p-1';
+    const id1 = store.appendInstallJournalEntry({
+      operationId: op, componentId: 'skill:whale:s1', kind: 'install', step: 'activate-skill',
+      status: 'pending', inverseJson: '{"describe":"disable skill:whale:s1"}',
+    });
+    const id2 = store.appendInstallJournalEntry({ operationId: op, componentId: 'skill:whale:s2', kind: 'install', step: 'stage-write', status: 'pending' });
+    expect(id1).toBeGreaterThan(0);
+    expect(id2).toBe(id1 + 1);
+
+    store.finishInstallJournalEntry(id1, 'done');
+    store.finishInstallJournalEntry(id2, 'failed', '写盘异常');
+
+    const rows = store.listInstallJournal(op);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ componentId: 'skill:whale:s1', status: 'done', inverseJson: '{"describe":"disable skill:whale:s1"}' });
+    expect(rows[0]!.finishedAt).not.toBeNull();
+    expect(rows[1]).toMatchObject({ status: 'failed', error: '写盘异常' });
+    store.close();
+  });
+
+  it('pendingInstallOperationIds：只报存在 pending 步骤的操作；全部完结后不再报', () => {
+    const store = new SqliteStore(':memory:');
+    expect(store.pendingInstallOperationIds()).toEqual([]);
+    const id = store.appendInstallJournalEntry({ operationId: 'op-a', componentId: 'c', kind: 'install', step: 'plan', status: 'pending' });
+    const id2 = store.appendInstallJournalEntry({ operationId: 'op-b', componentId: 'c', kind: 'install', step: 'plan', status: 'pending' });
+    expect(store.pendingInstallOperationIds().sort()).toEqual(['op-a', 'op-b']);
+    store.finishInstallJournalEntry(id, 'done');
+    expect(store.pendingInstallOperationIds()).toEqual(['op-b']);
+    store.finishInstallJournalEntry(id2, 'done');
+    expect(store.pendingInstallOperationIds()).toEqual([]);
+    store.close();
+  });
+
+  it('component_state：upsert 覆盖、可空字段往返、未知 id 返回 null', () => {
+    const store = new SqliteStore(':memory:');
+    expect(store.getComponentState('native:whale:x')).toBeNull();
+    store.upsertComponentState({ componentId: 'native:whale:x', installState: 'installing' });
+    store.upsertComponentState({
+      componentId: 'native:whale:x', installState: 'installed',
+      catalogState: 'reviewed', pinnedVersion: 'v1', contentHash: 'sha-abc',
+      verificationLevel: 'e2e-host', verificationAt: '2026-11-28', note: '备注',
+    });
+    expect(store.getComponentState('native:whale:x')).toEqual({
+      componentId: 'native:whale:x', installState: 'installed', catalogState: 'reviewed',
+      pinnedVersion: 'v1', contentHash: 'sha-abc', verificationLevel: 'e2e-host',
+      verificationAt: '2026-11-28', note: '备注',
+      updatedAt: expect.any(Number),
+    });
+    store.close();
+  });
+});

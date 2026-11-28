@@ -49,11 +49,42 @@ function VerificationBadge({ level }: { level: string }): React.JSX.Element {
   );
 }
 
-function PackCard({ pack }: { pack: EcosystemSnapshotView['packs'][number] }): React.JSX.Element {
+function PackCard({ pack, onInstalled }: { pack: EcosystemSnapshotView['packs'][number]; onInstalled: () => void }): React.JSX.Element {
   const ready = pack.status === 'ready';
   const missing = pack.required.filter((r) => !r.present);
   const unmet = pack.required.filter((r) => r.present && !r.meetsVerification);
   const optionalMissing = pack.optional.filter((o) => !o.present);
+  const [installing, setInstalling] = useState(false);
+  const [installNote, setInstallNote] = useState<string | null>(null);
+
+  /** ECO-10：先预览计划再执行——blocked 的一步不动，成功/回滚结果如实展示 */
+  const runInstall = async (): Promise<void> => {
+    setInstalling(true);
+    setInstallNote(null);
+    try {
+      const plan = await window.directorBridge.v2EcosystemInstallPlan(pack.packId);
+      if (plan.status === 'blocked') {
+        setInstallNote(`无法安装（${plan.blockers.length} 项不可代办）：${plan.blockers.map((b) => b.detail).join('；')}`);
+        return;
+      }
+      const result = await window.directorBridge.v2EcosystemInstallPack(pack.packId);
+      if (result.ok) {
+        setInstallNote(`安装完成：启用 ${result.executed.length} 项（journal ${result.operationId}）`);
+        onInstalled();
+      } else if (result.needsManualRecovery) {
+        setInstallNote(`安装失败且回滚不完整（needs-manual-recovery）：${result.error ?? ''}——请按 journal ${result.operationId} 人工核对`);
+      } else if (result.rolledBack.length > 0) {
+        setInstallNote(`安装失败，已回滚 ${result.rolledBack.length} 项：${result.error ?? ''}`);
+      } else {
+        setInstallNote(`安装失败：${result.error ?? '未知原因'}`);
+      }
+    } catch (err) {
+      setInstallNote(`安装请求失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setInstalling(false);
+    }
+  };
+
   return (
     <section className="eco-pack">
       <header className="eco-pack-head">
@@ -61,7 +92,13 @@ function PackCard({ pack }: { pack: EcosystemSnapshotView['packs'][number] }): R
         <h3>{pack.displayName}</h3>
         <span className={`eco-pill ${ready ? 'ok' : 'warn'}`}>{ready ? '依赖齐备' : '依赖未齐'}</span>
         <VerificationBadge level={pack.verification} />
+        {!ready && (
+          <button type="button" className="eco-install-btn" disabled={installing} onClick={() => { void runInstall(); }}>
+            {installing ? '安装中…' : '安装 / 补齐依赖'}
+          </button>
+        )}
       </header>
+      {installNote !== null && <p className="eco-install-note">{installNote}</p>}
       <p className="eco-pack-meta">
         必需依赖 {pack.required.length} 项（{missing.length} 缺失 / {unmet.length} 等级不足）·
         可选 {pack.optional.length} 项（{optionalMissing.length} 未装）
@@ -143,7 +180,16 @@ export function EcosystemPanel(): React.JSX.Element {
       </section>
 
       <h3 className="eco-section-title">能力包</h3>
-      {snapshot.packs.map((pack) => <PackCard key={pack.packId} pack={pack} />)}
+      {snapshot.packs.map((pack) => (
+        <PackCard
+          key={pack.packId}
+          pack={pack}
+          onInstalled={() => {
+            // 安装改变 Skill 启用态 → 重新拉快照让卡片回到真实状态
+            window.directorBridge.v2EcosystemSnapshot().then((snap) => setSnapshot(snap)).catch(() => undefined);
+          }}
+        />
+      ))}
 
       <h3 className="eco-section-title">组件清单</h3>
       <table className="eco-table">

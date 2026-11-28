@@ -2173,8 +2173,22 @@ export async function createV2KernelHost(options: {
     skillHost,
     assetRegistry,
     repoRoot: options.repoRoot ?? options.userDataDir,
+    // ECO-10：安装 journal 落 workbench.db（按需打开用完即关，与宿主既有模式一致）
+    openStore: () => openSqliteStoreWithRecovery(join(options.userDataDir, 'workbench.db')).store,
   });
   ipcMain.handle('v2:ecosystem-snapshot', () => ecosystemHost.snapshot());
+  // ECO-10：安装编排——预览计划（不执行）与执行（journal 每步 + 失败逆序回滚）。
+  // blocked 计划在宿主侧直接拒绝；skill 启用/禁用仍走 SkillHost，目录层不直接写域状态。
+  ipcMain.handle('v2:ecosystem-install-plan', (_e, packId: string) => ecosystemHost.planInstall(String(packId ?? '')));
+  ipcMain.handle('v2:ecosystem-install-pack', (_e, packId: string) => ecosystemHost.installPack(String(packId ?? '')));
+  ipcMain.handle('v2:ecosystem-pending-ops', () => {
+    const opened = openSqliteStoreWithRecovery(join(options.userDataDir, 'workbench.db'));
+    try {
+      return { ok: true, operations: opened.store.pendingInstallOperationIds() };
+    } finally {
+      opened.store.close();
+    }
+  });
   ipcMain.handle('v2:asset-list', (_e, filter?: { characterId?: string; category?: Parameters<AssetRegistryV2['listAssets']>[0] extends infer T ? T extends { category?: infer C } ? C : never : never }) =>
     assetRegistry.listAssets(filter),
   );

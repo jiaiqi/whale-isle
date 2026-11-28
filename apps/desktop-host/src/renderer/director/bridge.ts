@@ -1067,6 +1067,9 @@ export interface DirectorBridge {
   v2PixelVerifyStardew(modsDir?: string): Promise<StardewAvatarExportVerification>;
   v2AssetList(filter?: { characterId?: string; category?: AssetRegistryCategory }): Promise<AssetRegistryEntry[]>;
   v2EcosystemSnapshot(): Promise<EcosystemSnapshotView>;
+  v2EcosystemInstallPlan(packId: string): Promise<EcosystemInstallPlanView>;
+  v2EcosystemInstallPack(packId: string): Promise<EcosystemInstallResultView>;
+  v2EcosystemPendingOps(): Promise<{ ok: boolean; operations: string[] }>;
   v2AssetGet(assetId: string): Promise<AssetRegistryEntry | null>;
   v2AssetRegister(input: {
     assetId: string;
@@ -1522,6 +1525,31 @@ export interface EcosystemSnapshotView {
   counts: Record<string, number>;
   failures: Array<{ domain: string; error: string }>;
   at: string;
+}
+
+/** ECO-10：安装编排视图 */
+export interface EcosystemInstallStepView {
+  componentId: string;
+  displayName: string;
+  kind: 'already-satisfied' | 'activate-skill' | 'register-asset' | 'stage-write' | 'manual';
+  detail: string;
+  executable: boolean;
+}
+
+export interface EcosystemInstallPlanView {
+  packId: string;
+  status: 'ready' | 'blocked';
+  steps: EcosystemInstallStepView[];
+  blockers: Array<{ componentId: string; detail: string }>;
+}
+
+export interface EcosystemInstallResultView {
+  ok: boolean;
+  operationId: string;
+  executed: string[];
+  rolledBack: string[];
+  needsManualRecovery: boolean;
+  error?: string;
 }
 
 declare global {

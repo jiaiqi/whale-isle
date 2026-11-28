@@ -68,3 +68,15 @@ export {
   type PackRequirementResolution,
   type PackResolution,
 } from './packs';
+export {
+  planPackInstall,
+  probeHealth,
+  stagedWrite,
+  type HealthProbeState,
+  type InstallActionKind,
+  type InstallPlan,
+  type InstallStep,
+  type PlanActions,
+  type StagedWriteResult,
+  type WriteFsLike,
+} from './install-planner';

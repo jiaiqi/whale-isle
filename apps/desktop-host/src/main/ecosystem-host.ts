@@ -19,14 +19,17 @@ import { gameAdapters } from '@workbench/game-bridge-mcp';
 import {
   EcosystemCatalog,
   nativeSource,
+  planPackInstall,
   projectAdapter,
   projectAssetPack,
   projectGameMod,
   projectSkill,
   resolveBuiltInPacks,
   type EcosystemSource,
+  type InstallPlan,
 } from '@workbench/ecosystem-catalog';
 import type { EcosystemComponent } from '@workbench/shared-protocol';
+import type { SqliteStore } from '@workbench/local-store';
 import type { AssetRegistryV2 } from './asset-registry-v2';
 import type { SkillHost } from './skill-host';
 
@@ -81,6 +84,11 @@ export interface EcosystemHostOptions {
   assetRegistry: AssetRegistryV2;
   /** 仓库根（开发态）或 Resources 根（打包态）——mod 域 v1 用代码清单，不读磁盘，此参数预留 */
   repoRoot: string;
+  /**
+   * ECO-10：安装 journal 落库的 SQLite 工厂（按需打开、用完即关，与宿主既有模式一致）。
+   * 缺省时不落 journal（安装执行入口会拒绝——journal 是回滚与崩溃恢复的唯一依据）。
+   */
+  openStore?: () => SqliteStore;
   now?: () => Date;
 }
 
@@ -170,6 +178,137 @@ export class EcosystemHost {
         })];
       }),
     };
+  }
+
+  // ───────────── ECO-10：安装执行（journal 每步 + 失败逆序回滚） ─────────────
+
+  /**
+   * 规划 pack 安装（预览，不执行）。
+   * 返回步骤序列与 blocker——UI 展示「装这个包会做什么、缺什么」，用户确认后才执行。
+   */
+  async planInstall(packId: string): Promise<InstallPlan> {
+    const snap = await this.catalog.snapshot();
+    const packs = resolveBuiltInPacks(snap.components);
+    const entry = packs.find((p) => p.manifest.id === packId);
+    if (entry === undefined) throw new Error(`能力包不存在：${packId}`);
+    const skillIds = new Set(entry.manifest.entrypoints.skillIds);
+    return planPackInstall(packId, entry.resolution, {
+      isSkill: (componentId) => componentId.startsWith('skill:') || skillIds.has(componentId),
+      isAsset: (componentId) => componentId.startsWith('asset-pack:'),
+      skillEnabled: (componentId) => {
+        const id = componentId.split(':')[2] ?? componentId;
+        return this.options.skillHost.list().some((s) => s.id === id && s.enabled);
+      },
+    });
+  }
+
+  /**
+   * 执行 pack 安装：按计划逐步执行可执行步骤，journal 每步落库（含逆操作）；
+   * 任一步失败 → 按逆序回滚已执行步骤；逆操作本身失败 → 标 needs-manual-recovery（R7）。
+   * `blocked` 的计划直接拒绝——宁可明确失败，不留「装了一半」。
+   */
+  async installPack(packId: string): Promise<{
+    ok: boolean;
+    operationId: string;
+    executed: string[];
+    rolledBack: string[];
+    needsManualRecovery: boolean;
+    error?: string;
+  }> {
+    const plan = await this.planInstall(packId);
+    const operationId = `install-${packId}-${Date.now().toString(36)}`;
+    // journal 前置检查先于 blocked 判定：没有 journal 一律拒绝执行——
+    // 它是回滚与崩溃恢复的唯一依据，与计划是否可执行无关
+    const openStore = this.options.openStore;
+    if (openStore === undefined) {
+      return {
+        ok: false, operationId, executed: [], rolledBack: [], needsManualRecovery: false,
+        error: '安装 journal 未配置（openStore 缺失）——journal 是回滚与崩溃恢复的唯一依据，拒绝执行',
+      };
+    }
+    if (plan.status === 'blocked') {
+      return {
+        ok: false, operationId, executed: [], rolledBack: [], needsManualRecovery: false,
+        error: `计划被阻塞：${plan.blockers.map((b) => `${b.componentId}（${b.detail}）`).join('；')}`,
+      };
+    }
+
+    const executed: string[] = [];
+    const rolledBack: string[] = [];
+    const journal: Array<{ rowId: number; componentId: string; undo: (() => { ok: boolean; error?: string }) | null }> = [];
+    let error: string | undefined;
+    let needsManualRecovery = false;
+
+    const store = openStore();
+    try {
+      for (const step of plan.steps) {
+        if (!step.executable) {
+          const rowId = store.appendInstallJournalEntry({
+            operationId, componentId: step.componentId, kind: 'install', step: step.kind,
+            status: 'skipped', error: step.detail,
+          });
+          store.finishInstallJournalEntry(rowId, 'skipped', step.detail);
+          continue;
+        }
+        const rowId = store.appendInstallJournalEntry({
+          operationId, componentId: step.componentId, kind: 'install', step: step.kind,
+          status: 'pending',
+          ...(step.inverse === undefined ? {} : { inverseJson: JSON.stringify(step.inverse) }),
+        });
+        try {
+          if (step.kind === 'activate-skill') {
+            const id = step.componentId.split(':')[2] ?? step.componentId;
+            const result = this.options.skillHost.enable(id);
+            if (!result.ok) throw new Error(result.error ?? '启用失败');
+            journal.push({ rowId, componentId: step.componentId, undo: () => {
+              const undoResult = this.options.skillHost.disable(id);
+              return { ok: undoResult.ok, ...(undoResult.error === undefined ? {} : { error: undoResult.error }) };
+            } });
+          } else {
+            throw new Error(`未知可执行步骤类型：${step.kind}`);
+          }
+          store.finishInstallJournalEntry(rowId, 'done');
+          executed.push(step.componentId);
+        } catch (stepError) {
+          const message = stepError instanceof Error ? stepError.message : String(stepError);
+          store.finishInstallJournalEntry(rowId, 'failed', message);
+          error = `${step.componentId}：${message}`;
+          break;
+        }
+      }
+
+      // 失败 → 逆序回滚已执行步骤（R7）；逆操作失败标 needs-manual-recovery
+      if (error !== undefined) {
+        for (const entry of [...journal].reverse()) {
+          if (entry.undo === null) continue;
+          const undo = entry.undo();
+          if (undo.ok) {
+            rolledBack.push(entry.componentId);
+            store.finishInstallJournalEntry(entry.rowId, 'rolled-back');
+          } else {
+            needsManualRecovery = true;
+            store.finishInstallJournalEntry(entry.rowId, 'failed', `逆操作失败：${undo.error ?? '未知'}（needs-manual-recovery）`);
+          }
+        }
+      }
+
+      // 成功：目录持久状态落盘（component_state）
+      if (error === undefined) {
+        for (const componentId of executed) {
+          store.upsertComponentState({ componentId, installState: 'installed', updatedAt: Date.now() });
+        }
+      }
+      return {
+        ok: error === undefined,
+        operationId,
+        executed,
+        rolledBack,
+        needsManualRecovery,
+        ...(error === undefined ? {} : { error }),
+      };
+    } finally {
+      store.close();
+    }
   }
 
   /** Mod 域 v1：代码内随包清单，不探测 SMAPI 加载态（health 如实 unknown） */
