@@ -45,6 +45,16 @@
 
 ## [Unreleased] — 2026-11-28
 
+### Added（`ECO-05` Skills 接线 + 10 个星露谷经营 Skill，`[SIMULATION]`）
+
+- **新建 `apps/desktop-host/src/main/skill-host.ts`**：`SkillHost` 接两处发现根（`<userData>/skills/` 用户可装 + 随包 `Resources/skills/` 内置），`enabled/scope` 落盘到 `skill-state.json`（只存这两项，正文与扫描结论每次从磁盘重算）。blocked 的 Skill 无论历史状态如何都不可启用——安全结论优先于用户设置。
+- **新建 `packages/game-bridge-mcp/src/skill-tool.ts`**：`read_skill` 伪工具与 `read_guide` 同构（宿主直读、不发往游戏、不推时间、每轮 ≤2 次），正文截断 4000 字并标注原长度。`SkillAccess` 是最小依赖面，规划器不认识文件系统。
+- **规划器索引注入**：只给已启用且非 blocked 的 `description`，总长 ≤900 字；超限时明确告知「另有 N 个未列出」，不静默截断。
+- **10 个星露谷经营 Skill 随包**：`stardew-{daily-rhythm, energy-budget, inventory-flow, quest-triage, farm-round, festival-prep, gift-rotation, mine-run, fishing-session, end-of-day}`，全部 MIT、安全扫描 clean。定位为「可复用工作流」，与 `guide-forager/` 的「游戏知识」互补。
+- **8 条 IPC 通道**：`v2:skill-{list,roots,enable,disable,scope,uninstall,read,index}`，preload 已暴露（UI 属 ECO-08）。
+- **两处实测发现**：① 索引预算 600 字装不下 10 个 Skill（实测 700–800 字，会静默截掉 2–3 个），改为 900；② 集成测试第一版放进 `game-bridge-mcp` 反向 import `desktop-host`，被 Gate 1 的 `rootDir` 拦下——依赖方向错误，移到宿主侧。
+- **验证**：`skill-host.spec` 23/23、`skill-tool.spec` 13/13、集成 5/5；`skill-tool.ts` 分支 95.45%；`pnpm typecheck` 零错误；`pnpm verify:gate` **8 过 / 0 跳过**。`llm-planner.ts` 仍守 500 行硬门禁（把 read_guide 也抽出去换空间）。**未验证**：Skill 页 UI 未做，真实 Electron 里的启停与重启保留待人工。证据见 [ECO-05-skills-wiring.md](docs/v2/evidence/ECO-05-skills-wiring.md)。
+
 ### Added（`ECO-04` 全量能力发现 + 组件身份契约，`[SIMULATION]`）
 
 - **新建 `packages/ecosystem-catalog/`**（纯函数目录层，无 Electron 依赖）：`deriveComponentId` 确定性派生（`${type}:${ns}:${name}`，幂等且三段式可解析）、五套旧许可枚举 → 统一枚举映射、8 个域投影器（native / plugin / skill / game-mod / provider / adapter / asset-pack / song-asset）、`EcosystemCatalog` 聚合（单域失败隔离，不用空数组冒充「没有组件」）、22 条内置能力清单。
