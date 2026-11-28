@@ -492,5 +492,50 @@ describe('T-M6-69 规则日程解析器', () => {
     // 必须读到第二个段的真物品：有回血食物 → 推荐 eat，而不是「没有明确回血的食物」
     expect(h).toContain('eat({"item":"香辣鳗鱼"})');
     expect(h).not.toContain('没有明确回血的食物');
+
+    // 真机 2026-11-28 秋22 12:24：连续两次 ship_items({"item":"树液","count":16}) 都失败
+    // 「背包里没有『树液』」，而箱子清单里有 16 个 —— 把「箱子里有」当成「背包里有」。
+    const chestVsBag = extractEnvironmentHints(
+      '时间：第1年秋22日 12:30\n金钱：0g  体力：180/270  生命：45/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 喷壶（水 17/40）\n2: 斧头\n背包空位：14 个（共 24 格）',
+      12 * 60 + 30,
+      ['FAILED ship_items: 失败：背包里没有“树液”。背包里能用的有：喷壶、小白菜种子、钢制轻剑、锄头、斧头、小麦种子'],
+    );
+    expect(chestVsBag).toContain('树液');
+    expect(chestVsBag).toContain('要先 take_items 取出来');
+    // 分支：回执点名不在背包，但涉及的**不是**那四个工具 → 不出这条
+    const otherTool = extractEnvironmentHints(
+      '时间：第1年秋22日 12:30\n金钱：1642g  体力：180/270  生命：120/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 斧头\n背包空位：14 个（共 24 格）',
+      12 * 60 + 30,
+      ['FAILED give_gift: 失败：背包里没有“花椰菜”'],
+    );
+    expect(otherTool).not.toContain('要先 take_items 取出来');
+    // 没有这类回执时不出现
+    const noSuchFailure = extractEnvironmentHints(
+      '时间：第1年秋22日 12:30\n金钱：1642g  体力：180/270  生命：120/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 斧头\n背包空位：14 个（共 24 格）',
+      12 * 60 + 30,
+      [],
+    );
+    expect(noSuchFailure).not.toContain('要先 take_items 取出来');
+
+    // 真机 2026-11-28 秋23：连续 4 次 clear_area 都「区域内没有可以清理的东西」
+    // （radius 5 → radius 6+include_trees → radius 5），而「农场暂无耕地」那条还在鼓励它清。
+    const emptyClearFarm = extractEnvironmentHints(
+      '时间：第1年秋23日 15:00\n金钱：650g  体力：200/270  生命：120/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 斧头\n背包空位：14 个（共 24 格）',
+      15 * 60,
+      [
+        'COMPLETED clear_area: 成功：区域内没有可以清理的东西',
+        'COMPLETED clear_area: 成功：区域内没有可以清理的东西',
+        'COMPLETED clear_area: 成功：区域内没有可以清理的东西',
+      ],
+    );
+    expect(emptyClearFarm).toContain('这块地现在确实没有杂物');
+    expect(emptyClearFarm).toContain('别再清');
+    // 只清过一次（阈值 2）时不该出现
+    const oneClear = extractEnvironmentHints(
+      '时间：第1年秋23日 15:00\n金钱：650g  体力：200/270  生命：120/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 斧头\n背包空位：14 个（共 24 格）',
+      15 * 60,
+      ['COMPLETED clear_area: 成功：区域内没有可以清理的东西'],
+    );
+    expect(oneClear).not.toContain('这块地现在确实没有杂物');
   });
 });

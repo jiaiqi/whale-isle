@@ -336,6 +336,16 @@ export function extractEnvironmentHints(
     urgent.push('目标不可达/缺房门好感：立刻换目标，别反复 interact/move_to 原坐标');
   }
 
+  // 真机 2026-11-28 秋23：14:50-15:50 连续 4 次 clear_area（radius 5 → radius 6+include_trees → radius 5），
+  // 每次都返回「区域内没有可以清理的东西」——农场秋末已收完，本来就没杂物可清。
+  // 而上面「农场暂无耕地：有杂物先 clear_area」那条反而在鼓励它继续调。
+  // 这里只陈述「刚清过且确实没有」这个已证事实。
+  const emptyClears = recentReceipts.slice(-8)
+    .filter((r) => /clear_area[\s\S]{0,40}区域内没有可以清理的东西/.test(r)).length;
+  if (emptyClears >= 2) {
+    urgent.push(`最近 ${emptyClears} 次 clear_area 都返回「区域内没有可以清理的东西」：这块地现在确实没有杂物，换尺寸/加 include_trees 也一样，别再清；要做别的事`);
+  }
+
   if (/背包满了，地上的[\s\S]*捡不起来/.test(last3Receipts)) {
     urgent.push('背包0空位无法捡矿：先回 Farm 调 tidy_backpack({"purpose":"mine"}) 或存/出货腾格');
   }
@@ -509,6 +519,16 @@ export function extractEnvironmentHints(
 
   if (/是(?:出货箱|宝箱)[^\n]*(?:交互没有反应|不用\s*interact)|interact[\s\S]*(?:出货箱|是宝箱)/.test(last3Receipts)) {
     normal.push('出货用 ship_items、存取箱用 take_items/store_items，勿对箱子调 interact');
+  }
+  // 真机 2026-11-28 秋22 12:24：连续两次 ship_items({"item":"树液","count":16}) 都失败
+  // 「背包里没有『树液』」，而箱子清单里明明有 16 个 —— 它把「箱子里有」当成「背包里有」。
+  // BWF 的 ship_items / store_items / eat 都只看背包；箱子里的东西得先 take_items。
+  // 只在「刚被拒 + 回执确实点名某物品不在背包」时提示，避免噪音。
+  const recent8 = recentReceipts.slice(-8).join('\n');
+  const missingFromBag = /(?:背包里没有|背包里没有可以吃的|背包里没有能直接使用的)[“"]([^”"]{1,16})[”"]/.exec(recent8);
+  if (missingFromBag?.[1] !== undefined && /(?:ship_items|store_items|eat|use_item)/.test(recent8)) {
+    // 放 urgent 段：提示按加入顺序拼接、240 字预算从后截断（真机秋10 满箱同理）
+    urgent.unshift(`回执点名「${missingFromBag[1]}」不在背包里（ship_items/store_items/eat 只认背包）：箱子里的东西要先 take_items 取出来才能出货/存/吃；箱子里也没有就换个目标`);
   }
   if (/(?:箱子里没有符合的东西|哪个箱子里都没有)/.test(last3Receipts)) {
     normal.push('多箱查找先 list_chests({}) 看全览坐标；1.6工具名 喷壶/十字镐/竹鱼竿');
