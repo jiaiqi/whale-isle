@@ -465,7 +465,7 @@ function describeOp(op: Op): string {
   }
 }
 
-async function runSequence(ops: Op[], squeeze = 1): Promise<Violation[]> {
+async function runSequence(ops: Op[], squeeze = 1, beforeTeardown?: () => void): Promise<Violation[]> {
   const { stage } = installDom();
   vi.useFakeTimers();
   FONT_SCALE.value = 1;
@@ -531,6 +531,7 @@ async function runSequence(ops: Op[], squeeze = 1): Promise<Violation[]> {
     await Promise.resolve();
     check(i, label);
   }
+  beforeTeardown?.();
   widgets.hideAll();
   vi.clearAllTimers();
   vi.useRealTimers();
@@ -662,6 +663,46 @@ describe('空气泡 fuzz（外壳可见 / 正文零墨）[SIMULATION]', () => {
     expect(text?.style.height, '正文区必须拿到一整行高度').not.toBe('0px');
     expect(text?.textContent, '正文不得被清空').not.toBe('');
     expect(v.map(describeViolation).slice(0, 6), `${v.length} 处空气泡`).toEqual([]);
+  });
+
+  it('F. 页首是无墨字符时，气泡要能显示出来而不是被整条吞掉', async () => {
+    // cleanBubbleText 只剥零宽/方向标记；Braille 空白 U+2800、Hangul 填充符
+    // U+FFA0/U+115F、蒙古文元音分隔符 U+180E、纯组合记号都会留在正文里且不出墨。
+    // 揭示位置若固定从第 1 个字起，页首正好是这些字符时首帧零墨，
+    // 函数末尾的最终输出防线会把整条气泡收起（display:none + readingBlocked=true），
+    // 主人的观感是「这条台词根本没出现」。修复后揭示位置直接推进到第一个有墨字符。
+    // 反向验证过：把 revealed 改回「固定 1 个字」，本用例必红（气泡被隐藏）。
+    const cases: Array<{ text: string; stage: StageBox }> = [
+      { text: '\u2800\u2800好', stage: { width: 400, height: 260 } },
+      { text: '\uffa0\u115f哼～', stage: { width: 400, height: 260 } },
+      { text: '\u180e\u180e呀', stage: { width: 400, height: 260 } },
+      { text: '\u1160\u3164戳我', stage: { width: 320, height: 180 } },
+    ];
+    for (const { text, stage } of cases) {
+      let seen: { display: string; blocked: string | undefined; ink: number } | null = null;
+      const violations = await runSequence(
+        [
+          { t: 'stage', box: stage },
+          { t: 'show', kind: 'reaction', text, mood: 'coquettish' },
+        ],
+        1,
+        () => {
+          const root = allRoots.find((r) => r.dataset.bubbleKind === 'reaction');
+          const textEl = root?.children.find((c) => c.className.includes('pet-bubble__body'))
+            ?.children.find((c) => c.className.includes('pet-bubble__text'));
+          seen = {
+            display: String(root?.style.display ?? ''),
+            blocked: root?.dataset.readingBlocked,
+            ink: inkLeft(textEl?.textContent ?? '').length,
+          };
+        },
+      );
+      expect(seen, `${JSON.stringify(text)} 应创建 reaction 气泡`).not.toBeNull();
+      expect(seen!.display, `${JSON.stringify(text)} 气泡不得被隐藏`).not.toBe('none');
+      expect(seen!.blocked, `${JSON.stringify(text)} 不得被判 blocked`).not.toBe('true');
+      expect(seen!.ink, `${JSON.stringify(text)} 正文必须出墨`).toBeGreaterThan(0);
+      expect(violations.map(describeViolation).slice(0, 6), `${violations.length} 处空气泡`).toEqual([]);
+    }
   });
 
   it('D. 随机序列 fuzz（固定种子，可复现）', async () => {

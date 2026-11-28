@@ -408,6 +408,29 @@ export function mountBubbleWidgets(stage: HTMLElement, stageBox: StageBox): Bubb
     }
   };
 
+  /**
+   * 渲染层最后一道网：正文一个字都出不了墨时立刻收起外壳并取证。
+   * 「外壳照画、正文全白」的空气泡只有两种来源——文本没墨，或正文区高度塌陷；
+   * 两者都必须在这里被拦下，绝不让主人看到空壳气泡。
+   */
+  const hideNoInkShell = (
+    node: BubbleNodeRefs,
+    kind: BubbleKind,
+    fullText: string,
+    reason: string,
+    extra?: Record<string, unknown>,
+  ): void => {
+    const warnKey = `${kind}\u0000${fullText.slice(0, 32)}\u0000${reason}`;
+    if (!emptyShellWarned.has(warnKey)) {
+      emptyShellWarned.add(warnKey);
+      console.warn('[bubble] empty-shell', JSON.stringify({ kind, reason, fullText, ...extra }));
+    }
+    clearTypewriter(kind);
+    node.text.textContent = '';
+    node.root.style.display = 'none';
+    node.root.dataset.readingBlocked = 'true';
+  };
+
   const clearTypewriter = (kind: BubbleKind): void => {
     const timer = typingTimers.get(kind);
     if (timer !== undefined) {
@@ -616,8 +639,27 @@ export function mountBubbleWidgets(stage: HTMLElement, stageBox: StageBox): Bubb
       node.text.style.height = `${availableH}px`;
       const layoutKey = `${node.text.clientWidth}/${node.text.clientHeight}/${activeFontId}/${fontRevision}/${scaleNum}/${style.fontSizePx}`;
       if (existingTyping !== undefined && !existingTyping.blocked && existingTyping.fullText === fullText && existingTyping.layoutKey === layoutKey) {
-        const currentPageText = existingTyping.pages[existingTyping.page] ?? fullText;
-        node.text.textContent = Array.from(currentPageText).slice(0, existingTyping.revealed).join('');
+        const pageGlyphs = Array.from(existingTyping.pages[existingTyping.page] ?? fullText);
+        // 逐字揭示停在「无墨前缀」上时会留下「外壳 + 徽标、正文空白」的空气泡：
+        // 页首若是零宽/组合记号/emoji 修饰符，revealed 个字全是无墨字符。
+        // 这条路径原本直接 continue，绕过了函数末尾的最终输出防线，
+        // 所以这里把揭示位置推进到第一个有墨字符；整页无墨才收壳取证。
+        const revealedPreview = pageGlyphs.slice(0, existingTyping.revealed).join('');
+        if (existingTyping.revealed > 0 && !hasVisibleGlyph(revealedPreview)) {
+          const firstInk = pageGlyphs.findIndex((glyph) => hasVisibleGlyph(glyph));
+          if (firstInk >= 0) {
+            existingTyping.revealed = firstInk + 1;
+            node.text.textContent = pageGlyphs.slice(0, existingTyping.revealed).join('');
+            continue;
+          }
+          hideNoInkShell(node, kind, fullText, 'stale-reveal-no-ink', {
+            page: existingTyping.page,
+            pages: existingTyping.pages,
+            revealed: existingTyping.revealed,
+          });
+          continue;
+        }
+        node.text.textContent = revealedPreview;
         continue;
       }
       clearTypewriter(kind);
@@ -689,7 +731,9 @@ export function mountBubbleWidgets(stage: HTMLElement, stageBox: StageBox): Bubb
         node.root.dataset.pageText = pageText;
         node.root.dataset.page = String(presentation.page + 1);
         node.root.dataset.pageCount = String(presentation.pages.length);
-        presentation.revealed = plan.enabled ? 1 : plan.glyphs.length;
+        // 首字无墨时直接从第一个有墨字符开始揭示，第一帧就不会是空白气泡。
+        const firstInkIdx = plan.enabled ? plan.glyphs.findIndex((glyph) => hasVisibleGlyph(glyph)) : -1;
+        presentation.revealed = plan.enabled ? Math.max(1, firstInkIdx + 1) : plan.glyphs.length;
         presentation.done = !plan.enabled;
         const finishPage = (): void => {
           const timer = typingTimers.get(kind);
@@ -721,23 +765,13 @@ export function mountBubbleWidgets(stage: HTMLElement, stageBox: StageBox): Bubb
       // 最终输出防线：正文若一个字都没揭示出来（越界页/空页/无法出墨的码位），
       // 立刻收起外壳并记录现场，绝不让主人看到「只有一个图标的空气泡」。
       if (!hasVisibleGlyph(node.text.textContent ?? '')) {
-        const warnKey = `${kind}\u0000${fullText.slice(0, 32)}`;
-        if (!emptyShellWarned.has(warnKey)) {
-          emptyShellWarned.add(warnKey);
-          console.warn('[bubble] empty-shell', JSON.stringify({
-            kind,
-            fullText,
-            page: presentation.page,
-            pages: presentation.pages,
-            revealed: presentation.revealed,
-          }));
-        }
         presentation.blocked = true;
-        clearTypewriter(kind);
-        node.text.textContent = '';
-        node.root.style.display = 'none';
+        hideNoInkShell(node, kind, fullText, 'reveal-no-ink', {
+          page: presentation.page,
+          pages: presentation.pages,
+          revealed: presentation.revealed,
+        });
         node.root.dataset.pageText = fullText;
-        node.root.dataset.readingBlocked = 'true';
       }
     }
   };
