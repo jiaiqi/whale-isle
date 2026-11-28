@@ -65,6 +65,15 @@ export function detectBlocker(tool: string, summary: string): BlockerHit | null 
     return { kind: '加工投料不足', key: at, tool, line };
   }
 
+  // 换箱子找同一样东西、每个箱子都没有（真机 2026-11-28 秋24 09:50）：
+  // take_items(68,18, 木材) → 「箱子里没有符合的东西」
+  // take_items(69,16, 木材) → 「四周没有可以站的地方」
+  // 回执按箱子报，但模型的目标是**同一样物品**。回执原文不带物品名，
+  // 只能按「这一句事实」+ 工具归并成一条，把「换了箱子也一样」说出来。
+  if (/箱子里没有符合的东西|哪个箱子里都没有/.test(first)) {
+    return { kind: '目标物品不在箱子里', key: 'all-chests', tool, line };
+  }
+
   return null;
 }
 
@@ -115,7 +124,9 @@ export function buildSameBlockerSection(recentReceipts: readonly string[]): stri
     // 模型以为再试一次就行。必须让它先核对背包。
     const extra = a.kind === '加工投料不足'
       ? '\n  回执只说明这个设备需要什么，不代表你背包里已经有；先按背包核对缺哪一样，缺就先去弄到（买/挖/翻箱），别对着设备反复按。'
-      : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
+      : a.kind === '目标物品不在箱子里'
+        ? '\n  已经换了箱子还是没有：这一样东西现在哪个箱子里都没有。要么换获取方式（自己种/挖/买/砍树），要么换个目标，别再逐箱试。'
+        : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
     return `- ${a.kind}${who} 已在最近 ${a.count} 次失败里反复挡路（用过 ${a.tools.join(' / ')}），最近一次：${a.lastLine}${extra}`;
   });
   return `\n\n## 同一门槛被反复撞（真实回执事实）\n${lines.join('\n')}`;

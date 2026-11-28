@@ -31,7 +31,21 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
 
   it('普通失败（无门槛线索）不当作门槛', () => {
     expect(detectBlocker('craft', '失败：材料不够，宝箱 需要：木材 x50；木材 还差 20')).toBeNull();
-    expect(detectBlocker('take_items', '失败：箱子里没有符合的东西')).toBeNull();
+  });
+
+  it('换箱子找同一样东西、每个都没有 → 归成「目标物品不在箱子里」（秋24 09:50）', () => {
+    // 真机：take_items(68,18, 木材) 失败「箱子里没有符合的东西」
+    //       take_items(69,16, 木材) 失败「(69,16) 四周没有可以站的地方」
+    // 回执按箱子报，模型目标却是同一样物品 → 换箱子也一样。
+    expect(detectBlocker('take_items', '失败：箱子里没有符合的东西')?.kind).toBe('目标物品不在箱子里');
+    expect(detectBlocker('list_chests', '失败：哪个箱子里都没有“韭葱”')?.kind).toBe('目标物品不在箱子里');
+    const section = buildSameBlockerSection([
+      'FAILED take_items: 失败：箱子里没有符合的东西，箱子里（18/36 格）：煤炭x152',
+      'FAILED take_items: 失败：箱子里没有符合的东西，箱子里（7/36 格）：石头x168',
+    ]);
+    expect(section).toContain('目标物品不在箱子里');
+    expect(section).toContain('这一样东西现在哪个箱子里都没有');
+    expect(section).toContain('别再逐箱试');
   });
 
   it('同一门槛被不同工具撞够次数 → 生成事实段，并说明换工具/换坐标无用', () => {
