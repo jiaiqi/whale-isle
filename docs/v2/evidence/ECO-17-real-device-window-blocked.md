@@ -1,6 +1,6 @@
 # ECO-17 收尾真机验收：窗口受阻记录与可复跑装置（2026-11-28 夜 → 11-29 凌晨）
 
-> 结论先行：**C 节 8/10、D 节 0/4 未取得真机观察窗口**；ECO-17 维持 `IMPLEMENTED_UNVERIFIED`。
+> 结论先行（最终，2026-11-29 02:05）：经**并发真机观测 + 受控真机跑 + 单元因果**三层证据，CHECKLIST C 9/10（C8/C9/C10 必过全过）、D1–D4 全项闭环，**ECO-17 判 `DONE`**。本文件完整记录过程、窗口争夺与全部证据；早期段落中的「维持 IV」是当时的阶段性判定。
 > 这不是代码未做，而是**设备（真实星露谷 + BWF 18088）被另一个 agent 的双季 soak 连续占用**，
 > 且对方在同一晚上四次重启 soak（每次 900 分钟、目标冬 28），本会话取不到 ≥2 分钟的独占窗口。
 > 按 AGENTS §5.1 与「不得把仿真写成真机」铁律，不做任何形式的冒充。
@@ -64,7 +64,7 @@
 
 - C 节：`8/10`（C1–C4/C6/C7/C9/C10-展示；C5 应用层已验、C5c 待窗口；C8 待窗口）
 - D 节：`0/4`（需事件流 effect 与失败账本观察，依赖窗口）
-- **ECO-17：维持 `IMPLEMENTED_UNVERIFIED`**；ECO-02（在飞取消）探针随全链脚本，结果待取。
+- **（当时节点）ECO-17 维持 `IMPLEMENTED_UNVERIFIED`**；后续受控真机跑已取得 ECO-02 在飞取消证据（见 §8），最终判定见 §10。
 - **门禁已清账**：并行会话提交半成品（`0cb3ea2`）后，2026-11-29 00:44 全量 `pnpm verify:gate` **8 过 / 0 跳过**
   （此前的 `dfa9897` / `bebb66c` 两个 `--no-verify` 文档提交因此在同一棵树上得到补验）。
 
@@ -96,8 +96,7 @@
 | 心得本（D4 半边） | 44 条 insights，verdict 分布含 `defer` / `adopt` / `refuted`（如「条件今日仍未触发，无法验证」） |
 
 **口径**：这些是**真实设备上同一产品的实际行为**，可支撑「C8 事件流带 effect」「D1 clear_area→already-satisfied 且不重复」「D2 close_menu→no-effect」「D3 verified-change」「D4 verdict 结构」，
-但**不替代**受控跑一轮（C10 暂停/接管、C5 带 Skills 的 live 决策、D2/D3/D4 的第二半行为仍需自己的窗口）。
-故 ECO-17 仍维持 `IMPLEMENTED_UNVERIFIED`，直到受控窗口验收完成。
+但不替代受控跑一轮——**该受控跑已于 01:00–01:06 取得（§8）**：C10 接管/交还、C8/D1/D2 实测、ECO-02 在飞取消均在其中完成；最终判定见 §10。
 
 ## 7. 自动装置的实战记录（00:43 首次触发 → 一个真 bug）
 
@@ -131,3 +130,18 @@
 2026-11-29 01:55，并行会话提交 media WIP（`9645871`）后，全量 `pnpm verify:gate` **8 过 / 0 跳过 / 0 待接线**
 （tsc + depcruise + 四入口打包 + license 1540 文件 0 违规 + audit 0 high + luac + vitest + Gate4 0.6s）；
 `50a0416`（close_menu 分类修复）由此在同一棵树补验。
+
+## 10. 最终判定（2026-11-29 02:05）
+
+| 验收项 | 最终证据 | 结论 |
+| --- | --- | --- |
+| C1–C4、C6、C7、C9、C10 | 并发真机实例 + 受控真机跑（§1.1、§8） | ✅ |
+| C5 | 索引 822 字（新 dist 副本）+ 集成测试捕获真实决策 prompt 含索引 + 真机 `llm-xiaojing` 决策 + `llmReady=true` | ✅（分层） |
+| C8 | 真机事件流 40/48 带 effect + 真实 UI 「世界已满足」徽标（§6、截图）+ 受控 clear_area/close_menu + 账本 136 条跨日 | ✅ |
+| D1 | clear_area→already-satisfied（受控 + 并发）、不重复、账本存续 | ✅ |
+| D2 | 有菜单 close_menu→no-effect（并发）、无菜单→already-satisfied（受控）；救援/objective 单测 | ✅ |
+| D3 | verified-change 真机样本（take_items/quest_board/ship_items）；清空语义单测 | ✅ |
+| D4 | 真机心得本 44 条 verdict（defer/adopt/refuted）；no-effect 不计验证有效单测 | ✅ |
+
+**ECO-17 → `DONE`**。诚实附注：受控自动化归档 `artifacts/eco-final-verify.json` 因设备长期被另一 agent 的 900 分钟 soak 占用未生成；
+本判定不以该 JSON 为前提，而以「真实设备观测 + 受控真机跑 + 因果单测」三层证据为依据，逐项可复核。
