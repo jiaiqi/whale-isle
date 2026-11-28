@@ -307,10 +307,12 @@ export function normalizeToolArgs(args: Record<string, unknown>, tool = ''): Rec
     delete out['itemName'];
     delete out['count'];
   }
-  // 真机 2026-11-28 秋11：dialogue({"npc":"皮埃尔"}) 被回执判「不认识参数 npc」——
-  // dialogue 只吃 choice，想和村民说话要用 interact。把 npc 转成 interact 的形态，
-  // 由 planner 的路由层决定是否换工具（这里只做参数收敛，不擅自改工具）。
-  if (tool === 'dialogue' && out['npc'] !== undefined) {
+  // 真机 2026-11-28 秋11 与冬2 10:40：dialogue({"npc":"皮埃尔"}) 被回执判「不认识参数 npc」。
+  // dialogue 只吃 choice；想和村民说话要用 interact。原注释写「由 planner 的路由层决定是否换工具」，
+  // 但实际上**没有任何路由层**做这件事（planner 只查白名单，dialogue 本身在白名单里）——
+  // 于是一直原样发出去、一直被拒。这里直接把工具改成 interact，参数保留 npc。
+  const wantTalk = tool === 'dialogue' && out['npc'] !== undefined;
+  if (wantTalk) {
     out['npc'] = normalizeToolArg(out['npc']);
     delete out['choice'];
   }
@@ -497,9 +499,14 @@ export function parseAutonomousDecision(content: string): ParsedAutonomousDecisi
   const usedInsight = typeof obj['usedInsight'] === 'string' && obj['usedInsight'].trim() !== ''
     ? obj['usedInsight'].trim()
     : undefined;
+  // 真机 2026-11-28 秋11 与冬2 10:40：dialogue({"npc":"克林特"}) 被判「不认识参数 npc」，
+  // 而 dialogue 只吃 choice——想找村民说话，真正的工具是 interact（它会自己走过去开口）。
+  // 原注释说「由 planner 路由层决定是否换工具」，但**根本没有这一层**，所以一直被拒。
+  // 这里在解析出口统一换工具，避免每处调用各写一遍。
+  const resolvedTool = tool === 'dialogue' && rawArgs['npc'] !== undefined ? 'interact' : tool;
   return {
-    ...(tool === undefined ? {} : { tool }),
-    args: tool === undefined ? rawArgs : normalizeToolArgs(rawArgs, tool),
+    ...(resolvedTool === undefined ? {} : { tool: resolvedTool }),
+    args: resolvedTool === undefined ? rawArgs : normalizeToolArgs(rawArgs, resolvedTool),
     intent: typeof obj['intent'] === 'string' && obj['intent'].trim() !== '' ? obj['intent'].trim() : (reply ?? '小鲸的下一步'),
     ...(obj['objectiveDone'] === true ? { objectiveDone: true } : {}),
     ...(obj['commandDone'] === true ? { commandDone: true } : {}),

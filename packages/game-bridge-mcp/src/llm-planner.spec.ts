@@ -101,7 +101,15 @@ describe('JSON 提取、参数归一化与辅助纯函数', () => {
     expect(extractDecisionJson('{"tool": bad }')).toBeNull();
     // dialogue 只吃 choice：传 npc 时收敛掉 choice（真机秋11 被回执判「不认识参数 npc」）
     expect(normalizeToolArgs({ npc: ['皮埃尔'], choice: 0 }, 'dialogue')).toEqual({ npc: '皮埃尔' });
-  });
+    // 真机冬2 10:40 回归：光收敛参数不够，dialogue 仍然是错工具，回执照样拒。
+    // parseAutonomousDecision 出口把 dialogue+npc 直接换成 interact（interact 会自己走过去开口）。
+    const talk = parseAutonomousDecision('{"tool":"dialogue","args":{"npc":"克林特"},"intent":"跟铁匠说话"}');
+    expect(talk?.tool).toBe('interact');
+    expect(talk?.args).toEqual({ npc: '克林特' });
+    // 不带 npc 的 dialogue（推进当前对话/选项）必须保持原样
+    const advance = parseAutonomousDecision('{"tool":"dialogue","args":{"choice":1},"intent":"选第二个"}');
+    expect(advance?.tool).toBe('dialogue');
+    expect(advance?.args).toEqual({ choice: 1 });  });
 
   it('normalizeToolArgs 压平数组/JSON 字符串/对象并对齐 BWF 参数键', () => {
     expect(normalizeToolArgs({ items: ['湿透的报纸'] }, 'ship_items')).toEqual({ item: '湿透的报纸' });
