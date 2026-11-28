@@ -92,6 +92,18 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('本周做不到');
   });
 
+  it('「现在没有对话框」要即时提示改走 interact（累计 32 次 / 夏22 单日 7 次）', () => {
+    const hints = extractEnvironmentHints('时间：第1年夏22日 16:20（Mon）', 16 * 60 + 20, [
+      'FAILED dialogue: 失败：现在没有对话框',
+    ]);
+    expect(hints).toContain('现在没有对话框');
+    expect(hints).toContain('interact');
+    // 没有这条回执时不得出现
+    expect(extractEnvironmentHints('时间：第1年夏22日 16:20', 16 * 60 + 20, [
+      'COMPLETED interact: 和 乔迪 说了话',
+    ])).not.toContain('当下没有人正在跟你说这话');
+  });
+
   it('「哪个箱子里都没有 X（背包里有 N 个）」要点明就在背包里（累计 11 次）', () => {
     const hints = extractEnvironmentHints('时间：第1年冬23日 15:00（Sat）', 15 * 60, [
       'FAILED list_chests: 失败：哪个箱子里都没有“花椰菜”（背包里有 3 个）',

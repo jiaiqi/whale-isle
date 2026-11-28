@@ -358,6 +358,13 @@ export function extractEnvironmentHints(
     urgent.push('本矿层无楼梯且无可达石头：立刻 travel_to({"location":"Mine"}) 重下电梯或离开');
   }
 
+  // 真机累计 32 次 / 15 天（夏22 单日 7 次：06:00 两次、06:50、15:20、16:20、17:10、18:30）：
+  // `dialogue` 回执「现在没有对话框」。这是**当下**的确定性事实（没人跟你说话），
+  // 再调 dialogue 还是同一句；要跟人搭话该用 interact。按 §20 判据做即时提示。
+  if (/现在没有对话框/.test(last3Receipts)) {
+    urgent.unshift('回执说「现在没有对话框」：当下没有人正在跟你说这话，dialogue 再调也是同一句。要主动找 NPC 说话用 interact（靠近后调），别再调 dialogue');
+  }
+
   if (/(?:走不到\([^)]+\)\s*旁边|穿过[^\n]*房门[^\n]*好感)/.test(last3Receipts)) {
     urgent.push('目标不可达/缺房门好感：立刻换目标，别反复 interact/move_to 原坐标');
   }
