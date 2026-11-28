@@ -57,6 +57,16 @@ export function detectBlocker(tool: string, summary: string): BlockerHit | null 
     return { kind: '物品不在背包', key: item, tool, line };
   }
 
+  // 设备没带投料参数（真机 2026-11-28 秋26 15:30–16:00）：
+  // interact(69,15) 连续两次回执「熔炉是空的：要放材料就用 interact 带上 item」，
+  // repeat-guard 拦下第三次。这不是「缺材料」而是**参数没带物品**——
+  // 归成「加工投料不足」会把模型引去挖矿凑料（白跑一天），所以这条要排在它前面。
+  if (/要放材料就用\s*interact\s*带上\s*item/.test(first)) {
+    const coord = /\((\d{1,3})\s*,\s*(\d{1,3})\)/.exec(first);
+    const at = coord === null ? '' : `(${coord[1]},${coord[2]})`;
+    return { kind: '设备未带投料参数', key: at === '' ? 'machine' : at, tool, line };
+  }
+
   // 加工设备缺少投料所需材料（真机 2026-11-28 秋15 19:00）：
   // interact(69,15) 熔炉三连失败分别是「熔炉是空的」「背包里没有铁矿石」「需要 1 块煤炭」，
   // 三条回执讲的是同一个缺口：投料凑不齐。归成一条，别让模型一条一条去撞。
@@ -170,7 +180,9 @@ export function buildSameBlockerSection(recentReceipts: readonly string[]): stri
     // 模型以为再试一次就行。必须让它先核对背包。
     const extra = a.kind === '加工投料不足'
       ? '\n  回执只说明这个设备需要什么，不代表你背包里已经有；先按背包核对缺哪一样，缺就先去弄到（买/挖/翻箱），别对着设备反复按。'
-      : a.kind === '目标物品不在箱子里'
+      : a.kind === '设备未带投料参数'
+        ? '\n  设备是空的不是缺材料：interact 必须带 item（比如 {"x":69,"y":15,"item":"铜矿石"}），不带 item 再按多少次都是同一句话。'
+        : a.kind === '目标物品不在箱子里'
         ? '\n  已经换了箱子还是没有：这一样东西现在哪个箱子里都没有。要么换获取方式（自己种/挖/买/砍树），要么换个目标，别再逐箱试。'
         : a.kind === '箱子不可达'
           ? '\n  这个箱子周围没有能站的位置，换相邻格、换动作都不会变；暂时当它拿不到，改用别的箱子或别的获取方式。'

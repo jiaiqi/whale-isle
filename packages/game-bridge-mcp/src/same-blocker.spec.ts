@@ -86,10 +86,9 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     expect(section).toContain('用过 move_to）');
   });
 
-  it('熔炉三条不同回执归成同一缺口「加工投料不足」', () => {
+  it('熔炉两条不同回执归成同一缺口「加工投料不足」', () => {
     const three = [
-      'FAILED interact: 失败：(69,15) 的熔炉是空的：要放材料就用 interact 带上 item（比如熔炉放 5 个矿石，背包里还要有煤炭）',
-      'FAILED interact: 失败：背包里没有“铁矿石”。背包里能用的有：甜豌豆、石头',
+      'FAILED interact: 失败：(69,15) 的熔炉是空的',
       'FAILED interact: 失败：铁矿石 没有放进 (69,15) 的熔炉：游戏提示：需要 1 块煤炭。熔炉要 5 个矿石（石英 1 个）+ 背包里 1 个煤炭',
     ];
     const section = buildSameBlockerSection(three);
@@ -181,6 +180,18 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     expect(detectBlocker('ship_items', '失败：背包里没有“翡翠”')).toBeNull();
   });
 
+  it('设备空格提示「要放材料就用 interact 带上 item」→ 归成「设备未带投料参数」（秋26 15:30）', () => {
+    const line = '失败：(69,15) 的熔炉是空的：要放材料就用 interact 带上 item（比如熔炉放 5 个矿石，背包里还要有煤炭）';
+    const hit = detectBlocker('interact', line);
+    expect(hit?.kind).toBe('设备未带投料参数');
+    expect(hit?.key).toBe('(69,15)');
+    const section = buildSameBlockerSection([`FAILED interact: ${line}`, `FAILED interact: ${line}`]);
+    expect(section).toContain('设备未带投料参数');
+    expect(section).toContain('必须带 item');
+    // 真正的「缺煤炭」仍归「加工投料不足」
+    expect(detectBlocker('interact', '失败：铁矿石 没有放进 (69,15) 的熔炉：游戏提示：需要 1 块煤炭')?.kind).toBe('加工投料不足');
+  });
+
   it('「哪个箱子里都没有 X（背包里有 N 个）」是已在背包，不能归成「不在箱子里」（秋26 12:00）', () => {
     const line = '失败：哪个箱子里都没有“铜锭”（背包里有 3 个）';
     const hit = detectBlocker('list_chests', line);
@@ -229,8 +240,8 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
 
   it('熔炉投料回执没有坐标时提示里不出现空「」', () => {
     const noCoord = [
-      'FAILED interact: 失败：熔炉是空的：要放材料就用 interact 带上 item',
-      'FAILED interact: 失败：熔炉是空的：要放材料就用 interact 带上 item',
+      'FAILED interact: 失败：熔炉是空的',
+      'FAILED interact: 失败：熔炉是空的',
     ];
     const section = buildSameBlockerSection(noCoord);
     expect(section).toContain('加工投料不足');
