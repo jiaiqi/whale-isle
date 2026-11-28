@@ -92,6 +92,35 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('本周做不到');
   });
 
+  it('同一价位「钱不够」撞 2 次以上要叫停重复进店（冬24 书商 4 趟）', () => {
+    const hints = extractEnvironmentHints('时间：第1年冬24日 14:20（Sun）', 14 * 60 + 20, [
+      'FAILED buy: 失败：钱不够（单价 3000g，你只有 472g）',
+      'FAILED buy: 失败：钱不够（单价 3000g，你只有 472g）',
+    ]);
+    expect(hints).toContain('3000g');
+    expect(hints).toContain('已经 2 次');
+    expect(hints).toContain('别再进这家店');
+    // 只撞 1 次不提示
+    expect(extractEnvironmentHints('时间：第1年冬24日 14:20', 14 * 60 + 20, [
+      'FAILED buy: 失败：钱不够（单价 3000g，你只有 472g）',
+    ])).not.toContain('别再进这家店');
+    // 不同价位各 1 次不提示（不是同一件事）
+    expect(extractEnvironmentHints('时间：第1年冬24日 14:20', 14 * 60 + 20, [
+      'FAILED buy: 失败：钱不够（单价 3000g，你只有 472g）',
+      'FAILED buy: 失败：钱不够（单价 800g，你只有 472g）',
+    ])).not.toContain('别再进这家店');
+    // 现金已经攒够这件了 → 事实变了，不该再劝退
+    expect(extractEnvironmentHints('时间：第1年冬25日 14:20\n金钱：5200g', 14 * 60 + 20, [
+      'FAILED buy: 失败：钱不够（单价 3000g，你只有 472g）',
+      'FAILED buy: 失败：钱不够（单价 3000g，你只有 472g）',
+    ])).not.toContain('别再进这家店');
+    // 现金仍不够 → 继续提示
+    expect(extractEnvironmentHints('时间：第1年冬25日 14:20\n金钱：472g', 14 * 60 + 20, [
+      'FAILED buy: 失败：钱不够（单价 3000g，你只有 472g）',
+      'FAILED buy: 失败：钱不够（单价 3000g，你只有 472g）',
+    ])).toContain('别再进这家店');
+  });
+
   it('同一坐标「四周没有可以站的地方」撞 2 次以上要点明是物理约束（秋13 单日 17 次）', () => {
     const hints = extractEnvironmentHints('时间：第1年秋13日 07:00（Fri）', 7 * 60, [
       'FAILED take_items: 失败：(69,16) 四周没有可以站的地方',

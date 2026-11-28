@@ -358,6 +358,30 @@ export function extractEnvironmentHints(
     urgent.push('本矿层无楼梯且无可达石头：立刻 travel_to({"location":"Mine"}) 重下电梯或离开');
   }
 
+  // 真机 2026-11-29 冬24：同一天在书商那里进出了 **4 次**（08:50 / 12:00 / 13:40 / …），
+  // 每次都 interact→dialogue→buy→「钱不够（单价 3000g，你只有 472g）」→close_menu，
+  // Town↔Farm 反复跑（soak 记到 uiOpenClose=9、travelPingPong=2）。
+  // 「钱不够」对**同一件商品**是确定性的：钱不变就永远买不起，反复进店只烧游戏时间。
+  // same-blocker 有 钱不够 分支（key=单价），但它只在 section 里出现；这里做成即时提示。
+  const poorHits = new Map<string, number>();
+  for (const receipt of recentReceipts.slice(-10)) {
+    const m = /钱不够[（(]单价\s*(\d+)\s*g[，,]\s*你只有\s*(\d+)\s*g[）)]/.exec(receipt);
+    if (m !== null) {
+      const key = `${m[1]}g`;
+      poorHits.set(key, (poorHits.get(key) ?? 0) + 1);
+    }
+  }
+  const cashNow = /金钱：(\d+)g/.exec(stateRaw)?.[1];
+  for (const [price, times] of poorHits) {
+    const priceNum = Number(price.replace('g', ''));
+    // 现金已经够这件了说明事实变了（刚出货/交任务），这时不该再劝退
+    const stillShort = cashNow === undefined || Number(cashNow) < priceNum;
+    if (times >= 2 && stillShort) {
+      urgent.unshift(`你今天已经 ${times} 次撞「钱不够（单价 ${price}，你只有这么多）」：钱不变就永远买不起这件，别再进这家店（每次开合与往返烧掉 20–40 分钟游戏时间）。先去做能挣钱的事，攒够 ${price} 再来`);
+      break;
+    }
+  }
+
   // 真机累计 64 次 / 19 天，且**集中在同一坐标**上反复重试：
   //   秋13 单日 17 次（06:00 起 07:00 连续 13 次）、秋11 单日 12 次、夏28 单日 7 次、夏27 4 次。
   // 回执「(69,16) 四周没有可以站的地方」是**该坐标的物理约束**，换相邻格/换动作都不会变；
