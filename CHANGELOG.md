@@ -45,6 +45,14 @@
 
 ## [Unreleased] — 2026-11-28
 
+### Added（`ECO-06` 随包素材进登记 + 许可映射，`[SIMULATION]` + `[REAL-DEVICE]` 实盘数字校验）
+
+- **`AssetRegistryV2` 新增两条引用式登记**：`registerReferenced`（单文件）与 `registerPackReference`（整目录），都**不复制文件**，只记路径 + 哈希。随包素材共 ~2GB，复制进 `snapshots/` 会让每台机器多占 2GB 且与安装包内容重复。
+- **新建 `bundled-assets.ts`**：登记五个随包包（aboutme 1.9G / crosspet 89M / fonts 3.9M / blue-whale-maid webm 55M / voice），包级哈希用「路径 + 内容 SHA-256 有序归并」——路径进哈希使改名也算变化，排序保证跨机器一致。四个 NC 包 `allowCommercial: false`，原创 voice 包 `true`。
+- **`exportCleanBundle` 加包级分支**：原先无条件 `verifyIntegrity`（读文件）+ `copyFileSync`（复制文件），包级条目的 `snapshotPath` 是目录，两者都会抛错。现在只判许可、只写清单、不复制。
+- **Gate 2 扫描器从整树跳过改为按扩展名收窄**：`assets/pet-packs` 里二进制不按源码特征扫（只会误报），但 `SYNC-MANIFEST.json` 与包内 JSON/MD 元数据仍扫。**扫描数 379 → 1507，0 违规**。
+- **验证**：`bundled-assets.spec` 21/21、`notices-consistency.spec` 7/7（**含实盘断言**：aboutme 2624 文件、crosspet 946 文件、1.9GB 量级全部与 NOTICES 对得上）；`pnpm typecheck` 零错误；`pnpm verify:gate` **8 过 / 0 跳过**。**未验证**：资产页 UI 未做（属 ECO-08）；`SYNC-MANIFEST` 仍只有 `branch` 无 `commit`。证据见 [ECO-06-bundled-assets.md](docs/v2/evidence/ECO-06-bundled-assets.md)。
+
 ### Added（`ECO-05` Skills 接线 + 10 个星露谷经营 Skill，`[SIMULATION]`）
 
 - **新建 `apps/desktop-host/src/main/skill-host.ts`**：`SkillHost` 接两处发现根（`<userData>/skills/` 用户可装 + 随包 `Resources/skills/` 内置），`enabled/scope` 落盘到 `skill-state.json`（只存这两项，正文与扫描结论每次从磁盘重算）。blocked 的 Skill 无论历史状态如何都不可启用——安全结论优先于用户设置。
