@@ -89,12 +89,13 @@
 | 事件流 `effect` 透出 | 上一实例 48 条 receipt 中 **40 条带 effect**：`verified-change` 8 / `no-effect` 2 / `not-applicable` 6 / `unknown` 24 |
 | `verified-change` 样本 | `take_items`「取出 煤炭x10」（箱子余量同步减少）、`quest_board`「接受了委托（2 天内完成）」 |
 | `no-effect` 样本（D2） | 新实例实测 `close_menu` → `no-effect`（COMPLETED 但世界未变） |
+| `already-satisfied` 样本（D1） | 新实例实测 `clear_area`「成功：区域内没有可以清理的东西」→ `already-satisfied`，且**之后没有重复调用** |
 | 规划器（C5c 半边） | 决策事件 `planner="llm-xiaojing"`——真实 LLM 规划器在驱动（该 profile 未装 Skills，索引为空；带索引的 live 验证仍需自己的窗口） |
 | 失败记忆（D1/D2 半边） | `stardew-notes/鲸屿两季农场.json` **136 条** failedActionLedger，`lastClock` 跨秋 11 → 冬 2（数日存续，期间多次 no-effect 动作未清空）；无 `clear_area` 失败记录 |
 | 心得本（D4 半边） | 44 条 insights，verdict 分布含 `defer` / `adopt` / `refuted`（如「条件今日仍未触发，无法验证」） |
 
-**口径**：这些是**真实设备上同一产品的实际行为**，可支撑「C8 事件流带 effect」「D2 close_menu→no-effect」「D3 verified-change」「D4 verdict 结构」，
-但**不替代**受控跑一轮（D1 的 already-satisfied 样本、C10 暂停/接管、C5 带 Skills 的 live 决策仍需自己的窗口）。
+**口径**：这些是**真实设备上同一产品的实际行为**，可支撑「C8 事件流带 effect」「D1 clear_area→already-satisfied 且不重复」「D2 close_menu→no-effect」「D3 verified-change」「D4 verdict 结构」，
+但**不替代**受控跑一轮（C10 暂停/接管、C5 带 Skills 的 live 决策、D2/D3/D4 的第二半行为仍需自己的窗口）。
 故 ECO-17 仍维持 `IMPLEMENTED_UNVERIFIED`，直到受控窗口验收完成。
 
 ## 7. 自动装置的实战记录（00:43 首次触发 → 一个真 bug）

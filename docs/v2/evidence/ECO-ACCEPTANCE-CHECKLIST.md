@@ -86,7 +86,7 @@
 
 | # | 场景 | 预期 | 2026-11-28 状态 |
 | --- | --- | --- | --- |
-| D1 | 空区域 `clear_area` | 回执 `COMPLETED + already-satisfied`；失败记忆**不清空**；日志不出现重复调用升级 | 🟡 **间接已验**：失败账本 136 条跨数日存续（no-effect 动作期间未清空）、无 `clear_area` 失败记录；**`already-satisfied` 样本**待受控窗口 |
+| D1 | 空区域 `clear_area` | 回执 `COMPLETED + already-satisfied`；失败记忆**不清空**；日志不出现重复调用升级 | ✅ **`[REAL-DEVICE-OBSERVED]`**：真实实例实测 `clear_area`「成功：区域内没有可以清理的东西」→ `already-satisfied`，**未重复调用**；失败账本 136 条跨秋11→冬2 存续、无 clear_area 失败记录 |
 | D2 | 反复 `close_menu` | `no-effect`；救援阶梯不重置；`objectiveDone` 不被空开合触发 | 🟡 **已观测 `close_menu→no-effect`**（并发真机实例）；救援阶梯/objectiveDone 的内部行为已由单测钉死，受控日志待窗口 |
 | D3 | 真实产出（浇了 N 株） | `verified-change`；失败记忆正常清空 | 🟡 **已观测** `verified-change`（`take_items→煤炭x10`、`quest_board` 接受委托）；「成功时清空失败记忆」待受控 |
 | D4 | 心得验证 | no-effect 的动作不计为「经验验证有效」 | 🟡 **结构已验**：心得本 44 条、verdict 含 `defer/adopt/refuted`（「条件今日仍未触发，无法验证」）；「no-effect 不升级验证」待受控日志 |
