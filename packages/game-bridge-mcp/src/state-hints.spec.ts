@@ -92,6 +92,18 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('本周做不到');
   });
 
+  it('冬25 信件写明「神秘朋友」时要摊出名字（晨间计划送错对象）', () => {
+    const mail = 'COMPLETED read_mail: 成功：读了 1 封信：\n1. 信件：亲爱的小鲸（蓝鲸女仆）： …我们有一项好玩的传统 "秘密礼物交换"，每个人都会随机分配到一位朋友。… 今年，你的“神秘朋友”是: 艾利欧特  别告诉任何人哦！宴会在 25 号的 9 点到 2 点，在镇上的广场举行。';
+    const hints = extractEnvironmentHints('时间：第1年冬25日 08:20（Mon）', 8 * 60 + 20, [mail]);
+    expect(hints).toContain('神秘朋友');
+    expect(hints).toContain('艾利欧特');
+    expect(hints).toContain('不是随便送人');
+    // 没有这封信时不出现
+    expect(extractEnvironmentHints('时间：第1年冬25日 08:20', 8 * 60 + 20, [
+      'COMPLETED read_mail: 成功：读了 1 封信：1. 信件：今天天气不错。',
+    ])).not.toContain('不是随便送人');
+  });
+
   it('同一价位「钱不够」撞 2 次以上要叫停重复进店（冬24 书商 4 趟）', () => {
     const hints = extractEnvironmentHints('时间：第1年冬24日 14:20（Sun）', 14 * 60 + 20, [
       'FAILED buy: 失败：钱不够（单价 3000g，你只有 472g）',

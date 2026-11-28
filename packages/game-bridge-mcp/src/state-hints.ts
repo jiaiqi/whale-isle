@@ -806,6 +806,18 @@ export function extractEnvironmentHints(
     }
   }
 
+  // 真机 2026-11-29 冬25：冬日星盛宴当天，信件原文已写明
+  // 「我们有一项好玩的传统 "秘密礼物交换"…今年，你的"神秘朋友"是: 艾利欧特 别告诉任何人哦！」
+  // 而晨间计划写的是「节日现场把花椰菜 give_gift 给乔迪」——完全没接住这条事实。
+  // 这里只把回执原文里的名字摊出来（不指定该送什么、也不判断可行性），守 AI-First 红线。
+  const secretFriend = /神秘朋友[”"』」]?\s*是\s*[:：]?\s*([^\s，。！!、]{1,12})/.exec(recentReceipts.slice(-12).join('\n'));
+  if (secretFriend !== null) {
+    const friend = secretFriend[1] ?? '';
+    if (friend !== '') {
+      urgent.unshift(`信件已写明：今年冬日星盛宴的「神秘朋友」是「${friend}」。这个节日的传统是给**这位**朋友准备礼物（礼物交换），不是随便送人——计划里的送礼对象要和这封信对上`);
+    }
+  }
+
   if (/可以捐给博物馆/.test(stateRaw)) {
     normal.push('有可捐矿物/古物（08:00-18:00 可 donate_museum）');
   }
