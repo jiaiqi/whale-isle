@@ -65,9 +65,8 @@
 - C 节：`8/10`（C1–C4/C6/C7/C9/C10-展示；C5 应用层已验、C5c 待窗口；C8 待窗口）
 - D 节：`0/4`（需事件流 effect 与失败账本观察，依赖窗口）
 - **ECO-17：维持 `IMPLEMENTED_UNVERIFIED`**；ECO-02（在飞取消）探针随全链脚本，结果待取。
-- 待补门禁：`dfa9897`（PACK 02 缺口立项 + packs hint）为 `--no-verify` 提交，定向 `packs.spec 17/17`、
-  catalog 全量 `135/135`、`lint:deps` 零违规已实测；**全量 `verify:gate` 因并行会话未跟踪半成品
-  `pet-action-registration.ts`（TS2345）暂不可绿**，待其提交后补跑。
+- **门禁已清账**：并行会话提交半成品（`0cb3ea2`）后，2026-11-29 00:44 全量 `pnpm verify:gate` **8 过 / 0 跳过**
+  （此前的 `dfa9897` / `bebb66c` 两个 `--no-verify` 文档提交因此在同一棵树上得到补验）。
 
 ## 5. 自动收尾进程（2026-11-29 00:12 起，脱管）
 
