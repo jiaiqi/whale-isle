@@ -67,6 +67,16 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('没有能回血的食物');
   });
 
+  it('本周送礼已满时持续提示，别等再次被拒（冬19 09:00 与 16:30 相隔 7.5 小时）', () => {
+    const stateRaw = '时间：第1年冬19日 16:30（Thu）\n## 位置\n地点：Town';
+    const hints = extractEnvironmentHints(stateRaw, 16 * 60 + 30, [
+      'FAILED give_gift: 失败：这周已经给 乔迪 送了 2 次，下周一再送（生日当天不受限制）',
+    ]);
+    expect(hints).toContain('乔迪');
+    expect(hints).toContain('这周的送礼次数已用完');
+    expect(hints).toContain('本周做不到');
+  });
+
   it('镐子在升级时即时提示别去箱子找（冬18 11:00 下矿失败 → 11:40 白跑箱子）', () => {
     const stateRaw = '时间：第1年冬18日 11:40（Wed）\n## 位置\n地点：Farm';
     const hints = extractEnvironmentHints(stateRaw, 11 * 60 + 40, [
