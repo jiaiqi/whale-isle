@@ -82,3 +82,28 @@ pnpm verify:gate                                 → 8 过 / 0 跳过 / 0 待接
 - `llm-prompt.ts` 的三处提示层补丁（`buildRepeatedNoProgressSection` / `buildFailureMemorySection` / 空区域清理规则）保留未撤。计划：ECO-01 真机复验通过后再逐步撤除，避免同时改两层导致归因困难。
 - 泰拉瑞亚/DST 适配器的 `classifyReceipt` 目前不产出 `effect`（结构化回执自带 `status` 语义，暂不需要文本启发式）。若后续真机出现同类「COMPLETED 但零进展」，按同一函数接入。
 
+
+## 2026-11-28 夜补：effect 进事件流（C8 可观察性缺口）
+
+**怎么发现的**：CHECKLIST C 节真机取证时，直接读自驾事件流（IPC `autodriveStatus().events`）看到的回执只有
+`{type,tool,status,summary}`——`effect` 只在内部消费（planner / failed-ledger / objectiveDone），
+**没有任何外部观察面**。也就是说 C8「事件流回执含效果语义」在修复前**不可能通过**，D1–D4 也无从观察。
+这是「验收点写了但没接线」的典型缺口，不是分类逻辑错。
+
+**改了什么（4 个业务文件）**：
+
+1. `packages/game-bridge-mcp/src/autodrive.ts`：`AutodriveEvent` 的 receipt 分支增 `effect?: GameActionEffect`；
+   三处真实回执发射点透出 effect——主循环（`classifyReceipt` 后）、keepalive 心跳、卡死恢复。
+   合成回执（`chat_order`/`chat_reply`/`autodrive` 等）不带 effect，下游按 `unknown` 处理。
+2. `apps/desktop-host/src/renderer/director/bridge.ts`：`AutodriveEventView.effect` 五值可选。
+3. `apps/desktop-host/src/renderer/director/game-panel.tsx`：回执时间线只给两种「状态没变」加徽标——
+   `no-effect`→「无实际进展」（amber）、`already-satisfied`→「世界已满足」（弱化色）；行上带
+   `data-receipt-effect` 供 E2E/脚本断言。其余值不占视觉噪音。
+4. `packages/game-bridge-mcp/src/autodrive.spec.ts`：新用例用注入 adapter 的三个 effect
+   （`already-satisfied` / `no-effect` / `verified-change`）断言「classifyReceipt 判出的 effect 原样出现在
+   receipt 事件上」。断言的是**透出链路**，不是再测一遍分类正则（那有 16 例）。
+
+**验证**：`autodrive.spec` **82/82**（新增 1 例）；`pnpm typecheck` 零错误；`pnpm verify:gate` **8 过 / 0 跳过 / 0 待接线**（2026-11-28 23:15 实测）。
+
+**诚实边界**：当前真实运行实例是**旧 dist**（渲染包搜不到「生态与能力中心」，说明构建早于 ECO-08 合并），
+所以真机 effect 观察需重打 dist 并重启一轮自驾（会打断正在跑的双季 soak，未擅自执行）。
