@@ -20,6 +20,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Film, FlaskConical, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import type { PetActionCatalogItem, PetActionCatalogResponse } from '../../../main/pet-action-host';
+import type { MediaPlatformLedgerEntry } from '@workbench/shared-protocol';
+import { summarizeAuthorization } from './platform-ledger-model';
 
 /** 候选池视图（主进程 media gateway 的 job/candidate 投影）。 */
 interface CandidateView {
@@ -85,10 +87,14 @@ export function MediaCandidatePanel(props: {
   catalog: PetActionCatalogItem[];
   /** 语义槽位全集（取自契约） */
   slots: string[];
+  /**
+   * V2-P2-11M：平台授权台账 + 免费额度台账（**旁证**，不自动改写权利三开关——权利判断是人工环节）。
+   */
+  ledger: MediaPlatformLedgerEntry[];
   /** 注册成功后通知父级刷新「已注册片段」列表 */
   onRegistered: () => void;
 }): React.JSX.Element {
-  const { characterId, characterName, builtin, catalog, onRegistered } = props;
+  const { characterId, characterName, builtin, catalog, ledger, onRegistered } = props;
   const [jobs, setJobs] = useState<JobView[]>([]);
   const [sourcePath, setSourcePath] = useState('');
   const [actionId, setActionId] = useState('');
@@ -117,6 +123,12 @@ export function MediaCandidatePanel(props: {
   const actionItem = useMemo(
     () => catalog.find((item) => item.actionId === actionId),
     [catalog, actionId],
+  );
+
+  /** V2-P2-11M：当前平台的台账旁证（人工核对结论 + 人工观察到的额度） */
+  const ledgerEntry = useMemo(
+    () => ledger.find((entry) => entry.platformId === platformId.trim()),
+    [ledger, platformId],
   );
 
   const pickAction = (id: string): void => {
@@ -389,6 +401,35 @@ export function MediaCandidatePanel(props: {
               style={{ border: '1px solid var(--stroke-2)', background: 'var(--bg-elev)', color: 'var(--text-1)' }}
             />
           </label>
+
+          {/* V2-P2-11M：台账旁证——只展示人工核对结论与人工观察到的额度，**不自动改写权利三开关** */}
+          <div
+            data-media-ledger-evidence
+            className="mb-3 rounded-xl px-3 py-2 text-[11px] leading-relaxed"
+            style={{ border: '1px solid var(--stroke-2)', color: 'var(--text-2)' }}
+          >
+            {ledgerEntry === undefined ? (
+              <>
+                <AlertTriangle size={11} className="mr-1 inline" />
+                台账里没有「{platformId || '（未填平台）'}」的记录——可在「平台台账」页签补一份人工核对结论与额度观察。
+              </>
+            ) : (
+              <>
+                <span data-media-ledger-auth>台账旁证（人工核对）：{summarizeAuthorization(ledgerEntry)}</span>
+                {ledgerEntry.quota === null ? (
+                  <span data-media-ledger-quota> · 额度尚未观察</span>
+                ) : (
+                  <span data-media-ledger-quota>
+                    {' '}· 额度（人工观察于 {new Date(ledgerEntry.quota.observedAt).toISOString().slice(0, 16).replace('T', ' ')}
+                    {ledgerEntry.quota.confirmed ? '' : '，**未确认**'}）
+                  </span>
+                )}
+                <span style={{ color: 'var(--text-3)' }}>
+                  {' '}· 权利三开关仍以人工填写的「权利声明」为准，台账只作旁证。
+                </span>
+              </>
+            )}
+          </div>
 
           {error !== null && (
             <p data-media-error className="mb-2 text-[11.5px]" style={{ color: 'var(--red)' }}>{error}</p>

@@ -3,6 +3,11 @@
  */
 import { z } from 'zod';
 import { WebmClipInspectionSchema } from './animation';
+import {
+  QuotaAuthStateSchema,
+  QuotaBalanceMetricSchema,
+  QuotaWindowMetricSchema,
+} from './quota';
 
 /** Blueprint 06 §8：统一十态资产管线 */
 export const AssetPipelineStatusSchema = z.enum([
@@ -720,3 +725,103 @@ export const CommercialCleanExportResultSchema = z.object({
   blockedCount: z.number().int().nonnegative(),
 });
 export type CommercialCleanExportResult = z.infer<typeof CommercialCleanExportResultSchema>;
+
+// ── V2-P2-11M：平台授权台账 + 免费额度台账 ──────────────────────────────
+//
+// ★ 为什么是「人工观察」而不是「程序查询」：
+//   视频生成平台（豆包 / Google Flow / 即梦 / PixVerse…）**没有本仓已授权的查询接口**，
+//   而「批量注册账号 / 绕过限流 / 验证码 / 非授权接口」是明文红线。
+//   故额度只能由 Owner **在账号实际页面看到后手工录入**——本仓只做留档，
+//   **不查、不推算、不编造、不硬编码任何历史额度数字**。
+//
+// ★ 契约形状复用：额度窗口 / 余额 / 认证状态直接复用 REQ-MOD-01 的既有诚实额度形状
+//   （`QuotaWindowMetric` / `QuotaBalanceMetric` / `QuotaAuthState`），
+//   **不另造第二套额度契约**；本切片只新增「人工观察」这一层包装与平台授权结论。
+
+/**
+ * 平台授权结论（**人工审核**）——「这个平台的条款允许怎么用」。
+ *
+ * ★ 铁律：
+ *   1. 三个开关默认全 `false`，且本仓**不提供一键放开入口**（需权利人授权 + 商标审查，是人工决策）；
+ *   2. `status='pending'` 表示**尚未核对过平台条款**——不得当作「允许」；
+ *   3. 条款摘要由人工摘录，原样记录，不美化。
+ */
+export const MediaPlatformAuthorizationSchema = z.object({
+  /** 该平台条款是否允许**商业使用**产出物 */
+  allowCommercial: z.boolean().default(false),
+  /** 该平台条款是否允许**直播使用**产出物 */
+  allowLivestream: z.boolean().default(false),
+  /** 该平台条款是否允许**再分发**产出物 */
+  allowRedistribution: z.boolean().default(false),
+  /** 平台是否要求 AI 生成内容标识 */
+  aiLabelRequired: z.boolean().default(false),
+  /** 适用服务条款摘要（人工摘录，原样记录） */
+  termsNote: z.string().default(''),
+  /** 审核结论状态：`pending` = 尚未核对条款 */
+  status: z.enum(['pending', 'reviewed', 'restricted']).default('pending'),
+  /** 人工审核时刻（毫秒）；`status='reviewed'` 时必填 */
+  reviewedAt: z.number().int().nonnegative().nullable().default(null),
+}).refine(
+  (val) => val.status !== 'reviewed' || val.reviewedAt !== null,
+  { message: 'status=reviewed 必须带人工审核时刻（reviewedAt）', path: ['reviewedAt'] },
+);
+export type MediaPlatformAuthorization = z.infer<typeof MediaPlatformAuthorizationSchema>;
+
+/**
+ * 免费额度快照（**人工观察**）——Owner 在平台账号页面看到的额度，原样录入。
+ *
+ * ★ 铁律：
+ *   1. `source` 恒为 `manual_observation`——**程序没有授权接口去查**，绝不编造余额或配额；
+ *   2. 额度**以账号实际页面为准**；本仓只留档，不做预测、不做推算、不缓存历史额度；
+ *   3. `confirmed=false` 的快照**不可作为决策依据**（只是占位/草稿）。
+ *
+ * 额度窗口与余额**复用** REQ-MOD-01 的既有形状，不另造契约。
+ */
+export const MediaPlatformQuotaSnapshotSchema = z.object({
+  /** 数据来源：恒为人工观察（本仓无授权查询接口） */
+  source: z.literal('manual_observation'),
+  /** 人工观察时刻（毫秒） */
+  observedAt: z.number().int().nonnegative(),
+  /** 观察到的套餐名（人工填，原样记录） */
+  planName: z.string().nullable().default(null),
+  /** 认证状态（人工判断） */
+  authState: QuotaAuthStateSchema.default('unknown'),
+  /** 免费额度窗口（daily / weekly / monthly / total 等，原样录入） */
+  windows: z.array(QuotaWindowMetricSchema).default([]),
+  /** 余额（含免费额度与付费余额，原样录入） */
+  balance: QuotaBalanceMetricSchema.nullable().default(null),
+  /** 一句话摘要（人工写） */
+  summary: z.string().min(1),
+  /** 观察备注：页面位置 / 原文文案 / 截图路径 */
+  note: z.string().default(''),
+  /** 是否已被人工确认过；false = 仅占位，**不可作为决策依据** */
+  confirmed: z.boolean().default(false),
+});
+export type MediaPlatformQuotaSnapshot = z.infer<typeof MediaPlatformQuotaSnapshotSchema>;
+
+/** 平台台账条目：每个平台一条（授权结论 + 额度快照） */
+export const MediaPlatformLedgerEntrySchema = z.object({
+  /** 平台标识（如 doubao / flow / jimeng / pixverse） */
+  platformId: z.string().min(1),
+  /** 平台显示名 */
+  platformName: z.string().min(1),
+  /** 授权结论（人工审核）；**缺省 = 尚未核对条款**（三开关全 false、状态 pending） */
+  authorization: MediaPlatformAuthorizationSchema.default({
+    allowCommercial: false,
+    allowLivestream: false,
+    allowRedistribution: false,
+    aiLabelRequired: false,
+    termsNote: '',
+    status: 'pending',
+    reviewedAt: null,
+  }),
+  /** 免费额度快照（人工观察）；null = **尚未观察过** */
+  quota: MediaPlatformQuotaSnapshotSchema.nullable().default(null),
+  /** 本条记录最后更新时刻（毫秒） */
+  updatedAt: z.number().int().nonnegative(),
+});
+export type MediaPlatformLedgerEntry = z.infer<typeof MediaPlatformLedgerEntrySchema>;
+
+/** 台账全量（一个平台一条） */
+export const MediaPlatformLedgerSchema = z.array(MediaPlatformLedgerEntrySchema);
+export type MediaPlatformLedger = z.infer<typeof MediaPlatformLedgerSchema>;

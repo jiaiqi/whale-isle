@@ -1,0 +1,239 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MediaPlatformQuotaSnapshot",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/MediaPlatformQuotaSnapshot",
+  "$defs": {
+    "MediaPlatformQuotaSnapshot": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "const": "manual_observation"
+        },
+        "observedAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "planName": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "authState": {
+          "default": "unknown",
+          "type": "string",
+          "enum": [
+            "authenticated",
+            "missing_key",
+            "auth_failed",
+            "no_auth_required",
+            "unknown"
+          ]
+        },
+        "windows": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "windowKind": {
+                "type": "string",
+                "enum": [
+                  "rolling_5h",
+                  "daily",
+                  "weekly",
+                  "monthly",
+                  "total"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "default": "unknown",
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "warning",
+                  "exhausted",
+                  "unknown"
+                ]
+              },
+              "usedPercent": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "remainingPercent": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "usedTokens": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "remainingTokens": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "usedRequests": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "remainingRequests": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "resetsAt": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "windowKind",
+              "label"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "balance": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "currency": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "total": {
+                  "default": null,
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "granted": {
+                  "default": null,
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "toppedUp": {
+                  "default": null,
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "used": {
+                  "default": null,
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "limit": {
+                  "default": null,
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "remaining": {
+                  "default": null,
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "note": {
+          "default": "",
+          "type": "string"
+        },
+        "confirmed": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "source",
+        "observedAt",
+        "summary"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

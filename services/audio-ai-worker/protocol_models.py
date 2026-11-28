@@ -5332,6 +5332,199 @@ class MediaVideoProcessReport(BaseModel):
     warnings: list[str] | None = []
 
 
+class Status17(StrEnum):
+    pending = 'pending'
+    reviewed = 'reviewed'
+    restricted = 'restricted'
+
+
+class ReviewedAt(RootModel[int]):
+    root: Annotated[int, Field(ge=0)] = None
+
+
+class MediaPlatformAuthorization(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    allowCommercial: bool | None = False
+    allowLivestream: bool | None = False
+    allowRedistribution: bool | None = False
+    aiLabelRequired: bool | None = False
+    termsNote: str | None = ''
+    status: Status17 | None = 'pending'
+    reviewedAt: ReviewedAt | None = None
+
+
+class AuthState(StrEnum):
+    authenticated = 'authenticated'
+    missing_key = 'missing_key'
+    auth_failed = 'auth_failed'
+    no_auth_required = 'no_auth_required'
+    unknown = 'unknown'
+
+
+class WindowKind(StrEnum):
+    rolling_5h = 'rolling_5h'
+    daily = 'daily'
+    weekly = 'weekly'
+    monthly = 'monthly'
+    total = 'total'
+
+
+class Status18(StrEnum):
+    ok = 'ok'
+    warning = 'warning'
+    exhausted = 'exhausted'
+    unknown = 'unknown'
+
+
+class UsedPercent(RootModel[float]):
+    root: Annotated[float, Field(ge=0.0, le=100.0)] = None
+
+
+class RemainingPercent(RootModel[float]):
+    root: Annotated[float, Field(ge=0.0, le=100.0)] = None
+
+
+class UsedTokens(RootModel[float]):
+    root: Annotated[float, Field(ge=0.0)] = None
+
+
+class RemainingTokens(RootModel[float]):
+    root: Annotated[float, Field(ge=0.0)] = None
+
+
+class UsedRequests(RootModel[float]):
+    root: Annotated[float, Field(ge=0.0)] = None
+
+
+class RemainingRequests(RootModel[float]):
+    root: Annotated[float, Field(ge=0.0)] = None
+
+
+class Window(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    windowKind: WindowKind
+    label: Annotated[str, Field(min_length=1)]
+    status: Status18 | None = 'unknown'
+    usedPercent: UsedPercent | None = None
+    remainingPercent: RemainingPercent | None = None
+    usedTokens: UsedTokens | None = None
+    remainingTokens: RemainingTokens | None = None
+    usedRequests: UsedRequests | None = None
+    remainingRequests: RemainingRequests | None = None
+    resetsAt: str | None = None
+
+
+class Balance(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    currency: str | None = None
+    total: float | None = None
+    granted: float | None = None
+    toppedUp: float | None = None
+    used: float | None = None
+    limit: float | None = None
+    remaining: float | None = None
+
+
+class MediaPlatformQuotaSnapshot(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    source: Literal['manual_observation']
+    observedAt: Annotated[int, Field(ge=0)]
+    planName: str | None = None
+    authState: AuthState | None = 'unknown'
+    windows: Annotated[list[Window] | None, Field(validate_default=True)] = []
+    balance: Balance | None = None
+    summary: Annotated[str, Field(min_length=1)]
+    note: str | None = ''
+    confirmed: bool | None = False
+
+
+class Status19(StrEnum):
+    pending = 'pending'
+    reviewed = 'reviewed'
+    restricted = 'restricted'
+
+
+class Authorization(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    allowCommercial: bool | None = False
+    allowLivestream: bool | None = False
+    allowRedistribution: bool | None = False
+    aiLabelRequired: bool | None = False
+    termsNote: str | None = ''
+    status: Status19 | None = 'pending'
+    reviewedAt: ReviewedAt | None = None
+
+
+class Status20(StrEnum):
+    ok = 'ok'
+    warning = 'warning'
+    exhausted = 'exhausted'
+    unknown = 'unknown'
+
+
+class Window1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    windowKind: WindowKind
+    label: Annotated[str, Field(min_length=1)]
+    status: Status20 | None = 'unknown'
+    usedPercent: UsedPercent | None = None
+    remainingPercent: RemainingPercent | None = None
+    usedTokens: UsedTokens | None = None
+    remainingTokens: RemainingTokens | None = None
+    usedRequests: UsedRequests | None = None
+    remainingRequests: RemainingRequests | None = None
+    resetsAt: str | None = None
+
+
+class Quota(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    source: Literal['manual_observation']
+    observedAt: Annotated[int, Field(ge=0)]
+    planName: str | None = None
+    authState: AuthState | None = 'unknown'
+    windows: Annotated[list[Window1] | None, Field(validate_default=True)] = []
+    balance: Balance | None = None
+    summary: Annotated[str, Field(min_length=1)]
+    note: str | None = ''
+    confirmed: bool | None = False
+
+
+class MediaPlatformLedgerEntry(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    platformId: Annotated[str, Field(min_length=1)]
+    platformName: Annotated[str, Field(min_length=1)]
+    authorization: Annotated[Authorization | None, Field(validate_default=True)] = cast(
+        'Authorization | None',
+        {
+            'allowCommercial': False,
+            'allowLivestream': False,
+            'allowRedistribution': False,
+            'aiLabelRequired': False,
+            'termsNote': '',
+            'status': 'pending',
+            'reviewedAt': None,
+        },
+    )
+    quota: Quota | None = None
+    updatedAt: Annotated[int, Field(ge=0)]
+
+
 class Scope(StrEnum):
     global_ = 'global'
     character = 'character'
@@ -5406,7 +5599,7 @@ class TrustLevel(StrEnum):
     third_party_isolated = 'third-party-isolated'
 
 
-class Status17(StrEnum):
+class Status21(StrEnum):
     idle = 'idle'
     running = 'running'
     crashed = 'crashed'
@@ -5420,7 +5613,7 @@ class PluginSandboxHealth(BaseModel):
     pluginId: Annotated[str, Field(min_length=1)]
     trustLevel: TrustLevel
     isolated: bool
-    status: Status17
+    status: Status21
     restarts: Annotated[int, Field(ge=0)]
     timeoutMs: Annotated[int, Field(gt=0)]
     lastError: str | None = None
@@ -5662,7 +5855,7 @@ class AssetLicenseState(StrEnum):
     prohibited = 'prohibited'
 
 
-class Status18(StrEnum):
+class Status22(StrEnum):
     ok = 'ok'
     warn = 'warn'
     error = 'error'
@@ -5673,7 +5866,7 @@ class Health2(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    status: Status18 | None = 'unknown'
+    status: Status22 | None = 'unknown'
     summary: str | None = None
     lastProbeAt: str | None = None
     restarts: Annotated[int | None, Field(ge=0)] = 0
@@ -6159,6 +6352,15 @@ class AIWorkbenchContracts(BaseModel):
     ]
     MediaVideoProcessReport_1: Annotated[
         MediaVideoProcessReport, Field(alias='MediaVideoProcessReport')
+    ]
+    MediaPlatformAuthorization_1: Annotated[
+        MediaPlatformAuthorization, Field(alias='MediaPlatformAuthorization')
+    ]
+    MediaPlatformQuotaSnapshot_1: Annotated[
+        MediaPlatformQuotaSnapshot, Field(alias='MediaPlatformQuotaSnapshot')
+    ]
+    MediaPlatformLedgerEntry_1: Annotated[
+        MediaPlatformLedgerEntry, Field(alias='MediaPlatformLedgerEntry')
     ]
     AgentSkillManifest_1: Annotated[
         AgentSkillManifest, Field(alias='AgentSkillManifest')

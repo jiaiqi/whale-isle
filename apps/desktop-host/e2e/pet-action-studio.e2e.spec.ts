@@ -289,4 +289,60 @@ describe.skipIf(!HAS_FFMPEG)('[E2E-HOST] V2-P2-11K/L 工坊视频动作注册（
     expect(registered?.versionCount).toBe(1);
     expect(registered?.activeVersionId).toBe('v1');
   });
-});
+
+  it('平台台账：种子平台如实标「未核对」且不预填额度数字，人工核对结论可留档并在候选面板作旁证', { timeout: 240_000 }, async () => {
+    const electronApp = app;
+    if (electronApp === null) throw new Error('Electron 未启动');
+    const page = await waitForWindow(electronApp, 'director');
+
+    // ① 工坊 → 平台台账
+    await page.click('[data-tab="pet"]');
+    await page.waitForSelector('[data-pet-studio]', { timeout: 15_000 });
+    await page.click('[data-pet-studio-tab="platform"]');
+    await page.waitForSelector('[data-platform-ledger-panel]', { timeout: 15_000 });
+
+    // ② 种子平台如实标「未核对」，且**不预填任何额度数字**（不得硬编码历史额度）
+    await page.waitForSelector('[data-platform-ledger-item="doubao"]', { timeout: 15_000 });
+    const authStatus = await page.locator('[data-platform-ledger-auth-status="doubao"]').innerText();
+    expect(authStatus).toContain('未核对');
+    for (const kind of ['daily', 'weekly', 'monthly', 'total']) {
+      const used = await page.locator(`[data-platform-ledger-item="doubao"] [data-platform-ledger-window-used="${kind}"]`).inputValue();
+      const remaining = await page.locator(`[data-platform-ledger-item="doubao"] [data-platform-ledger-window-remaining="${kind}"]`).inputValue();
+      expect(used).toBe('');
+      expect(remaining).toBe('');
+    }
+
+    // ③ 人工核对：勾选「允许直播」+ 状态改为「已核对条款」→ 摘要如实反映三开关
+    await page.locator('[data-platform-ledger-item="doubao"] [data-platform-ledger-auth="allowLivestream"]').check();
+    await page.locator('[data-platform-ledger-item="doubao"] [data-platform-ledger-auth-state]').selectOption('reviewed');
+    const summary = await page.locator('[data-platform-ledger-summary="doubao"]').innerText();
+    expect(summary).toContain('直播=允许');
+    expect(summary).toContain('商用=不允许');
+
+    // ④ **留档真的落盘**：重载中控台 → 台账仍在、结论仍在（渲染层 IndexedDB，不是内存假象）
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(
+      () => Boolean((window as unknown as { directorBridge?: { petActionCatalog?: unknown } }).directorBridge?.petActionCatalog),
+      { timeout: 30_000 },
+    );
+    await page.click('[data-tab="pet"]');
+    await page.waitForSelector('[data-pet-studio]', { timeout: 15_000 });
+    await page.click('[data-pet-studio-tab="platform"]');
+    await page.waitForSelector('[data-platform-ledger-summary="doubao"]', { timeout: 15_000 });
+    const summaryAfterReload = await page.locator('[data-platform-ledger-summary="doubao"]').innerText();
+    expect(summaryAfterReload).toContain('直播=允许');
+    const checkedAfterReload = await page.locator('[data-platform-ledger-item="doubao"] [data-platform-ledger-auth="allowLivestream"]').isChecked();
+    expect(checkedAfterReload).toBe(true);
+
+    // ⑤ 台账在候选面板作**旁证**（只读参考，不自动改写权利三开关）
+    await page.click('[data-pet-studio-tab="video"]');
+    await page.waitForSelector('[data-media-candidate-panel]', { timeout: 15_000 });
+    await page.fill('[data-media-platform-id]', 'doubao');
+    await page.waitForFunction(
+      () => document.querySelector('[data-media-ledger-auth]')?.textContent?.includes('直播=允许') === true,
+      { timeout: 15_000 },
+    );
+    const evidence = await page.locator('[data-media-ledger-evidence]').innerText();
+    expect(evidence).toContain('台账旁证');
+    expect(evidence).toContain('权利三开关仍以人工填写的');
+  });});

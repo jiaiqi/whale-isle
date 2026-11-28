@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MediaPlatformAuthorization",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/MediaPlatformAuthorization",
+  "$defs": {
+    "MediaPlatformAuthorization": {
+      "type": "object",
+      "properties": {
+        "allowCommercial": {
+          "default": false,
+          "type": "boolean"
+        },
+        "allowLivestream": {
+          "default": false,
+          "type": "boolean"
+        },
+        "allowRedistribution": {
+          "default": false,
+          "type": "boolean"
+        },
+        "aiLabelRequired": {
+          "default": false,
+          "type": "boolean"
+        },
+        "termsNote": {
+          "default": "",
+          "type": "string"
+        },
+        "status": {
+          "default": "pending",
+          "type": "string",
+          "enum": [
+            "pending",
+            "reviewed",
+            "restricted"
+          ]
+        },
+        "reviewedAt": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

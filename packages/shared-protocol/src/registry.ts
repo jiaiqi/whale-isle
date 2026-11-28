@@ -122,6 +122,9 @@ import {
 } from './animation';
 import {
   MediaManualImportRequestSchema,
+  MediaPlatformAuthorizationSchema,
+  MediaPlatformLedgerEntrySchema,
+  MediaPlatformQuotaSnapshotSchema,
   MediaVideoProbeSchema,
   MediaVideoProcessReportSchema,
 } from './media';
@@ -274,6 +277,12 @@ export const CONTRACT_SCHEMAS: Record<string, ZodType> = {
   MediaVideoProbe: MediaVideoProbeSchema,
   MediaManualImportRequest: MediaManualImportRequestSchema,
   MediaVideoProcessReport: MediaVideoProcessReportSchema,
+
+  // V2-P2-11M：平台授权台账 + 免费额度台账（人工观察 / 人工审核）
+  //   额度窗口与余额复用 REQ-MOD-01 的既有诚实额度形状，不另造第二套额度契约。
+  MediaPlatformAuthorization: MediaPlatformAuthorizationSchema,
+  MediaPlatformQuotaSnapshot: MediaPlatformQuotaSnapshotSchema,
+  MediaPlatformLedgerEntry: MediaPlatformLedgerEntrySchema,
 
   // ECO-04：生态域契约此前从未进登记表（G 差距矩阵已记此项），随组件身份契约一并补登。
   // AgentSkillManifest 供 Python/C# 侧校验 Skill 元数据；EcosystemComponent 是目录层条目。

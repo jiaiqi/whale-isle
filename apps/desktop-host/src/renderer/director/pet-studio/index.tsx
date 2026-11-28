@@ -6,8 +6,8 @@
  * 分发给动作播放器与皮肤选择器（同一份数据，避免重复读盘）。
  */
 import { useEffect, useState } from 'react';
-import { BookHeart, Clapperboard, Cpu, Sparkles, Stethoscope, Video } from 'lucide-react';
-import type { PetStudioCatalog } from '@workbench/shared-protocol';
+import { BookHeart, Clapperboard, Cpu, Scale, Sparkles, Stethoscope, Video } from 'lucide-react';
+import type { MediaPlatformLedgerEntry, PetStudioCatalog } from '@workbench/shared-protocol';
 import type { ModelProviderConfig } from '@workbench/shared-protocol';
 import type { DirectorStore } from '@workbench/local-store/dexie';
 import type { AutodriveEventView, CharacterSummary } from '../bridge';
@@ -15,6 +15,8 @@ import { PetStagePanel } from '../pet-stage-panel';
 import { CharacterStrip } from './character-strip';
 import { ActionClipPanel } from './action-clip-panel';
 import { MediaCandidatePanel } from './media-candidate-panel';
+import { PlatformLedgerPanel } from './platform-ledger-panel';
+import { MEDIA_PLATFORM_LEDGER_KEY, seedPlatformLedger } from './platform-ledger-model';
 import type { PetActionCatalogResponse } from '../../../main/pet-action-host';
 import { ActionPlayer } from './action-player';
 import { NotebookPanel } from './notebook-panel';
@@ -24,7 +26,7 @@ import { WorkFollowPanel } from './work-follow-panel';
 
 const SKIN_STORAGE_KEY = 'whale-isle:pet-studio:skin';
 
-export type PetStudioTab = 'stage' | 'library' | 'social' | 'work' | 'video';
+export type PetStudioTab = 'stage' | 'library' | 'social' | 'work' | 'video' | 'platform';
 
 const TABS: Array<{ id: PetStudioTab; label: string; icon: React.JSX.Element }> = [
   { id: 'stage', label: '舞台与互动', icon: <Sparkles size={12} /> },
@@ -33,6 +35,8 @@ const TABS: Array<{ id: PetStudioTab; label: string; icon: React.JSX.Element }> 
   { id: 'work', label: '跨 AI 跟随与接口', icon: <Cpu size={12} /> },
   // V2-P2-11K：动作片段注册（外部平台产物 → 注册 → 桌宠真的会播）
   { id: 'video', label: '视频动作注册', icon: <Video size={12} /> },
+  // V2-P2-11M：平台授权台账 + 免费额度台账（人工留档）
+  { id: 'platform', label: '平台台账', icon: <Scale size={12} /> },
 ];
 
 export function PetStudioPanel(props: {
@@ -62,6 +66,8 @@ export function PetStudioPanel(props: {
   const [actionCatalog, setActionCatalog] = useState<PetActionCatalogResponse | null>(null);
   const [catalogSlots, setCatalogSlots] = useState<string[]>([]);
   const [clipReloadToken, setClipReloadToken] = useState(0);
+  // V2-P2-11M：平台授权台账 + 免费额度台账——渲染层 Dexie 配置库（**不新增 SQLite 表、不加 IPC**）
+  const [platformLedger, setPlatformLedger] = useState<MediaPlatformLedgerEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [skinId, setSkinId] = useState<string>(() => {
     try { return localStorage.getItem(SKIN_STORAGE_KEY) ?? ''; } catch { return ''; }
@@ -81,6 +87,17 @@ export function PetStudioPanel(props: {
   }, [openBenchSignal]);
 
   useEffect(() => {
+    // 台账读不出来时铺一份「未核对条款 · 未观察额度」的空壳——**只给平台身份，不预填任何额度数字**
+    void store?.getConfig<MediaPlatformLedgerEntry[]>(MEDIA_PLATFORM_LEDGER_KEY)
+      .then((saved) => {
+        setPlatformLedger(
+          Array.isArray(saved) && saved.length > 0 ? saved : seedPlatformLedger(Date.now()),
+        );
+      })
+      .catch(() => setPlatformLedger(seedPlatformLedger(Date.now())));
+  }, [store]);
+
+  useEffect(() => {
     void window.directorBridge.petActionCatalog()
       .then((res) => {
         const parsed = res as PetActionCatalogResponse;
@@ -98,6 +115,12 @@ export function PetStudioPanel(props: {
       })
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
   }, []);
+
+  /** 台账变更：先更新界面，再落渲染层配置库（IndexedDB） */
+  const savePlatformLedger = (next: MediaPlatformLedgerEntry[]): void => {
+    setPlatformLedger(next);
+    void store?.setConfig(MEDIA_PLATFORM_LEDGER_KEY, next);
+  };
 
   const selectSkin = (id: string): void => {
     setSkinId(id);
@@ -187,6 +210,7 @@ export function PetStudioPanel(props: {
             builtin={active?.builtin ?? false}
             catalog={actionCatalog?.items ?? []}
             slots={catalogSlots}
+            ledger={platformLedger}
             onRegistered={() => setClipReloadToken((v) => v + 1)}
           />
           <ActionClipPanel
@@ -198,6 +222,11 @@ export function PetStudioPanel(props: {
             reloadToken={clipReloadToken}
           />
         </div>
+      )}
+
+      {/* V2-P2-11M：平台授权台账 + 免费额度台账（人工留档；额度以账号实际页面为准） */}
+      {tab === 'platform' && (
+        <PlatformLedgerPanel entries={platformLedger} onChange={savePlatformLedger} />
       )}
 
       <CreatorCenter
