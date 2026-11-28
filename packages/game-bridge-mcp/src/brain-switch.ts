@@ -159,7 +159,15 @@ export class BrainSwitch {
   /** 单次网关超时或网络异常：默认进入安全暂停（或显式启用时规则代驾） */
   recordGatewayFailure(detail: string): void {
     if (this.desiredMode === 'rule') return;
-    this.enterStandin('timeout', `LLM 调用异常或超时（${detail.slice(0, 80)}），${this.actionSuffix()}`);
+    // 真机 2026-11-29 冬16 07:50：暂停原因只写出「所有候选均失败（1 次尝试）」，
+    // 而 GatewayError 的 attempts 里其实带着每次尝试的真实错误（超时/限流/鉴权）。
+    // 直接 slice(0, 80) 会把关键信息砍掉，现场无法判断该等一等还是该检查 Key。
+    // 这里把 attempts 里的「最后一次真实原因」提到前面，仍截断到 80 字。
+    const lastReason = /"?(?:message|reason|error)"?\s*[:=]\s*"?([^",}]{6,72})/i.exec(detail)?.[1]?.trim();
+    const head = lastReason !== undefined && lastReason !== ''
+      ? `${lastReason}（原文：${detail.slice(0, 40)}）`
+      : detail;
+    this.enterStandin('timeout', `LLM 调用异常或超时（${head.slice(0, 80)}），${this.actionSuffix()}`);
   }
 
   /** 记录一次无法解析或不在白名单的输出 */

@@ -541,6 +541,17 @@ describe('BrainSwitch 安全暂停与显式规则代驾状态机（V2-P1-06 / AD
     expect(modes).toEqual(['rule-standin', 'llm']);
   });
 
+  it('网关失败详情里带 attempts 原因时，暂停文案要把真实原因提到前面（冬16 07:50）', () => {
+    const sw = new BrainSwitch();
+    sw.setUserMode('llm');
+    // 真机只看到「所有候选均失败（1 次尝试）」，看不出是超时/限流/鉴权
+    sw.recordGatewayFailure('所有候选均失败（1 次尝试） attempts=[{"message":"429 rate limit exceeded"}]');
+    expect(sw.mode).toBe('paused');
+    const reason = sw.reason;
+    expect(reason).toContain('429 rate limit exceeded');
+    expect(reason.length).toBeLessThan(140);
+  });
+
   it('手动 setUserMode(rule ↔ llm) 与单次网关超时默认进入 paused（未启用代驾）', () => {
     const sw = new BrainSwitch();
     sw.setUserMode('rule');
