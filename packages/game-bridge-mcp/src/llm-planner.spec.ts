@@ -1315,6 +1315,36 @@ describe('V2-P4-01：长期记忆与知识库检索注入 LlmPlanner', () => {
     expect(mpMessages[0]?.content).toContain(', say,');
     expect(mpMessages[0]?.content).toContain('set_mode');
 
+    // 真机 2026-11-28 秋20：「确认不可行」速查原先只注入晨间计划，决策轮只看到整段账本，
+    // 06:00 一开始动手就先去试 (69,16)。决策 prompt 也必须带同一份短清单，且排在最前面。
+    const brief = '- take_items 在「(69,16)」已失败 41 次：(69,16) 四周没有可以站的地方';
+    const withBrief = buildAutonomousDecisionMessages({
+      state: state(),
+      recentReceipts: [],
+      dayPlanText: '（暂无）',
+      failureMemory: { lastSignature: null, streak: 0, lastSummary: '', clockStallSec: 0 },
+      mandatoryCommand: null,
+      pendingSuggestion: null,
+      handoverSummary: null,
+      teamAndObjectiveText: '',
+      allowedTools: LLM_TOOL_WHITELIST,
+      environmentHints: '',
+      guidesHint: '',
+      effectiveFreeSlots: 8,
+      unreachableBrief: brief,
+    });
+    expect(withBrief[0]?.content).toContain('(69,16)');
+    expect(withBrief[0]?.content).toContain('这些目标已证明做不到');
+    // 速查排在 system 最前面（与晨间计划一致），不能被长文稀释
+    const sysContent = withBrief[0]?.content ?? '';
+    expect(sysContent).toContain('这些目标已证明做不到');
+    const briefIdx = sysContent.indexOf('这些目标已证明做不到') ?? -1;
+    const rulesIdx = sysContent.indexOf('核心操作准则') ?? -1;
+    expect(briefIdx).toBeGreaterThanOrEqual(0);
+    expect(briefIdx).toBeLessThan(rulesIdx);
+    // 没有速查时不出现空标题
+    expect(spMessages[0]?.content).not.toContain('这些目标已证明做不到');
+
     // StrategyNotebook 跨日近似表述去重合并，防止 56 天泛滥同义心得，同时不误合并不同作物策略
     const nb = new StrategyNotebook();
     nb.upsert('春1', { source: '每晚复盘', claim: '下雨天免浇水，适合去矿洞或河边钓鱼', verdict: 'adopt', why: '实测' });

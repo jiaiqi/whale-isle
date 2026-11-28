@@ -355,7 +355,7 @@ export class LlmPlanner implements Planner {
     const messages = buildAutonomousDecisionMessages({
       ...(personaPrompt === undefined ? {} : { personaPrompt }), guidesHint, insightsText: this.insightsTextForState(state),
       ...extraCtx,
-      failedActionLedgerText: failedActionLedgerPromptText(this.notebook, this.planDay),
+      ...morningPlanLedgerParams(failedActionLedgerPromptText(this.notebook, this.planDay), morningPlanUnreachableParams(this.notebook)),
       state, effectiveFreeSlots: effectiveSlots, environmentHints: extractEnvironmentHints(state.raw, state.clockMinutes, recent),
       recentReceipts: recent, dayPlanText: this.dayPlanStore.formatForPrompt(),
       failureMemory: { lastSignature: this.lastFailSignature, streak: this.failStreak, lastSummary: this.lastFailSummary, clockStallSec },

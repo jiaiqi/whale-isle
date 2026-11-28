@@ -980,6 +980,14 @@ export interface DecisionPromptParams {
   longTermMemoryText?: string;
   verifiedKnowledgeText?: string;
   failedActionLedgerText?: string;
+  /**
+   * 「确认不可行」速查（一行一条）：放在 system prompt 最前面。
+   * 真机 2026-11-28 秋17：整段账本排在 prompt 中段，编排时仍把 (69,16) 取木材
+   * 与玛妮牧场紫色短裤又排进计划，这两条早已证明做不到。
+   * 秋20 又发现：晨间计划里已经生效，但**决策轮**只看到整段账本，
+   * 06:00 一开始动手就先去试 (69,16)，所以决策 prompt 也要收同一份速查。
+   */
+  unreachableBrief?: string;
   state: GameStateSnapshot;
   effectiveFreeSlots: number;
   environmentHints: string;
@@ -1005,7 +1013,11 @@ export function buildAutonomousDecisionMessages(
   const persona = params.personaPrompt?.trim() || '你是「小鲸」——一条住在主人桌面上的傲娇干饭蓝鲸女仆';
   const system = `${persona}，此刻你正在替主人全自动游玩《星露谷物语》。
 你拥有完全的自主决策权：每天干什么、先做什么后做什么、要不要采纳攻略或主人的普通建议，全部由你结合当前游戏状态、性格与经验自己决定。
-核心操作准则：
+${params.unreachableBrief !== undefined && params.unreachableBrief.trim() !== ''
+    ? `## 这些目标已证明做不到（真实回执，累计多次同一限制；别再原样重试，也别排进计划）
+${params.unreachableBrief.trim()}
+`
+    : ''}核心操作准则：
 1. 当前界面非空时（对话框/商店/结算/过场），优先用 dialogue（选择题必带 choice 序号）、buy、close_menu、set_name 或 skip_event 处理界面。
 2. 优先使用高效批量工具与准确参数：
    - 农田/采集/动物：water_crops({}) 只浇当前地图（若状态或回执显示 0 株待浇水/「这里没有需要浇水的作物」，立即把浇水目标标 done 勿重复调用，忽略未解锁的 IslandWest 提示） / harvest_crops({}) 收获熟作物 / till_area({"count":15} 或首次 {"x1":62,"y1":18,"x2":66,"y2":20}) / plant_seeds({"seed":"防风草种子"}) / clear_area({"radius":5} 或 "all":true；也能清枯死作物，要砍大树加 "include_trees":true) / use_tool({"tool":"axe|hoe|pickaxe|watering_can|scythe|weapon","x":X,"y":Y,"times":10}) / check_crab_pots({}) / care_animals({"door":"open|close"})。雨天/绿雨户外作物自动浇水。
