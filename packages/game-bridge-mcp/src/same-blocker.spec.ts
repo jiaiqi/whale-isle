@@ -181,6 +181,17 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     expect(detectBlocker('ship_items', '失败：背包里没有“翡翠”')).toBeNull();
   });
 
+  it('「哪个箱子里都没有 X（背包里有 N 个）」是已在背包，不能归成「不在箱子里」（秋26 12:00）', () => {
+    const line = '失败：哪个箱子里都没有“铜锭”（背包里有 3 个）';
+    const hit = detectBlocker('list_chests', line);
+    expect(hit?.kind).toBe('物品已在背包');
+    expect(hit?.key).toBe('铜锭x3');
+    // 普通「哪个箱子里都没有 X」仍是「目标物品不在箱子里」
+    expect(detectBlocker('list_chests', '失败：哪个箱子里都没有“韭葱”')?.kind).toBe('目标物品不在箱子里');
+    const section = buildSameBlockerSection([`FAILED list_chests: ${line}`, `FAILED list_chests: ${line}`]);
+    expect(section).toContain('物品已在背包');
+  });
+
   it('没有坐标的普通失败、非 FAILED 行、空摘要都被跳过', () => {
     expect(detectBlocker('move_to', '走不到那里')).toBeNull();
     const mixed = [
