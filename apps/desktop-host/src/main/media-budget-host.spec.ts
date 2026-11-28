@@ -37,6 +37,8 @@ import {
 import type { XiaoxingActionList } from './xiaoxing-prompt-export';
 
 const REAL_LIST_PATH = join(__dirname, '..', '..', '..', '..', 'packages/pet-renderer/assets/gemini-astral/action-list-v2.json');
+const REAL_PROVENANCE_PATH = join(__dirname, '..', '..', '..', '..', 'packages/pet-renderer/assets/gemini-astral/asset-provenance.json');
+const REAL_ASSETS_ROOT = join(__dirname, '..', '..', '..', '..', 'packages/pet-renderer/assets');
 
 let dir = '';
 
@@ -95,6 +97,14 @@ function entry(overrides: Partial<MediaPlatformLedgerEntry> = {}): MediaPlatform
     ...overrides,
   };
 }
+
+/** 假编译器（单测不依赖真素材）：形状与 11N 的提示词包一致 */
+const fakeCompile = (actionId: string) => ({
+  prompt: '主提示词:' + actionId,
+  negativePrompt: '负面词:' + actionId,
+  references: [{ id: 'anchor', usage: '身份锚', sha256: 'abc123', fileUrl: 'file:///tmp/anchor.png' }],
+  spec: { fps: 24, durationMs: 10042 },
+});
 
 function request(overrides: Record<string, unknown> = {}) {
   return {
@@ -264,6 +274,7 @@ describe('V2-P2-11P 生产计划', () => {
       request: request({ estimatedCostPerJobUsd: null }),
       now: 1,
       planId: 'plan-test',
+      compile: fakeCompile,
     });
     expect(result.decision.allowed).toBe(false);
     expect(result.plan).toBeNull();
@@ -275,6 +286,7 @@ describe('V2-P2-11P 生产计划', () => {
       request: request({ batchIds: ['B0-管线验证'], estimatedCostPerJobUsd: 0.5 }),
       now: 1,
       planId: 'plan-test',
+      compile: fakeCompile,
     });
     expect(result.decision.allowed).toBe(true);
     expect(result.plan).not.toBeNull();
@@ -286,12 +298,41 @@ describe('V2-P2-11P 生产计划', () => {
     expect(plan?.items[0]?.durationMs).toBe(10042);
   });
 
+  it('每条都带编译好的提示词 / 负面词 / 参考图 / 规格（作业单可直接拿去生成）', () => {
+    const result = planBatch({
+      actionList: list(),
+      request: request({ batchIds: ['B0-管线验证'], estimatedCostPerJobUsd: 0.5 }),
+      now: 1,
+      planId: 'plan-test',
+      compile: fakeCompile,
+    });
+    const plan = result.plan;
+    expect(plan).not.toBeNull();
+    const first = plan?.items[0];
+    expect(first?.prompt).toContain('主提示词:');
+    expect(first?.negativePrompt).toContain('负面词:');
+    expect(first?.references.length).toBe(1);
+    expect(first?.references[0]?.fileUrl.startsWith('file://')).toBe(true);
+    expect(first?.spec.fps).toBe(24);
+  });
+
+  it('提示词编译失败 → 整批不产计划（不产半成品作业单）', () => {
+    expect(() => planBatch({
+      actionList: list(),
+      request: request({ batchIds: ['B0-管线验证'] }),
+      now: 1,
+      planId: 'plan-test',
+      compile: () => null,
+    })).toThrow(/提示词编译失败/);
+  });
+
   it('契约层兜底：gate.allowed=false 的计划被直接拒绝', () => {
     const result = planBatch({
       actionList: list(),
       request: request(),
       now: 1,
       planId: 'plan-test',
+      compile: fakeCompile,
     });
     const plan = result.plan;
     expect(plan).not.toBeNull();
@@ -302,12 +343,20 @@ describe('V2-P2-11P 生产计划', () => {
 
 describe('V2-P2-11P IPC 装配', () => {
   it('注册 pet:batch-plan 通道', () => {
-    registerMediaBudgetIpc({ actionListPath: REAL_LIST_PATH });
+    registerMediaBudgetIpc({
+      actionListPath: REAL_LIST_PATH,
+      provenancePath: REAL_PROVENANCE_PATH,
+      petAssetsRoot: REAL_ASSETS_ROOT,
+    });
     expect(ipcMain.handle).toHaveBeenCalledWith('pet:batch-plan', expect.any(Function));
   });
 
   it('请求不合法时如实报错（不静默放行）', () => {
-    registerMediaBudgetIpc({ actionListPath: REAL_LIST_PATH });
+    registerMediaBudgetIpc({
+      actionListPath: REAL_LIST_PATH,
+      provenancePath: REAL_PROVENANCE_PATH,
+      petAssetsRoot: REAL_ASSETS_ROOT,
+    });
     const handler = vi.mocked(ipcMain.handle).mock.calls[0]?.[1] as (e: unknown, input: unknown) => { ok: boolean; error?: string };
     const result = handler({}, { platformId: '' });
     expect(result.ok).toBe(false);
@@ -315,7 +364,11 @@ describe('V2-P2-11P IPC 装配', () => {
   });
 
   it('批次目录为空选择时只回目录，不判定闸门、不产计划', () => {
-    registerMediaBudgetIpc({ actionListPath: REAL_LIST_PATH });
+    registerMediaBudgetIpc({
+      actionListPath: REAL_LIST_PATH,
+      provenancePath: REAL_PROVENANCE_PATH,
+      petAssetsRoot: REAL_ASSETS_ROOT,
+    });
     const handler = vi.mocked(ipcMain.handle).mock.calls[0]?.[1] as (e: unknown, input: unknown) => { ok: boolean; batches?: Array<{ batchId: string }>; plan?: unknown; decision?: unknown };
     const result = handler({}, { platformId: 'doubao', batchIds: [], ledgerEntry: entry() });
     expect(result.ok).toBe(true);
@@ -325,7 +378,11 @@ describe('V2-P2-11P IPC 装配', () => {
   });
 
   it('清单缺失时如实报错（不静默给空清单）', () => {
-    registerMediaBudgetIpc({ actionListPath: join(dir, 'missing.json') });
+    registerMediaBudgetIpc({
+      actionListPath: join(dir, 'missing.json'),
+      provenancePath: REAL_PROVENANCE_PATH,
+      petAssetsRoot: REAL_ASSETS_ROOT,
+    });
     const handler = vi.mocked(ipcMain.handle).mock.calls[0]?.[1] as (e: unknown, input: unknown) => { ok: boolean; error?: string };
     const result = handler({}, { platformId: 'doubao', batchIds: ['B0-管线验证'], ledgerEntry: entry() });
     expect(result.ok).toBe(false);
@@ -335,7 +392,7 @@ describe('V2-P2-11P IPC 装配', () => {
   it('清单损坏时如实报错', () => {
     const broken = join(dir, 'broken.json');
     writeFileSync(broken, '{ not json', 'utf8');
-    registerMediaBudgetIpc({ actionListPath: broken });
+    registerMediaBudgetIpc({ actionListPath: broken, provenancePath: REAL_PROVENANCE_PATH, petAssetsRoot: REAL_ASSETS_ROOT });
     const handler = vi.mocked(ipcMain.handle).mock.calls[0]?.[1] as (e: unknown, input: unknown) => { ok: boolean; error?: string };
     const result = handler({}, { platformId: 'doubao', batchIds: ['B0-管线验证'], ledgerEntry: entry() });
     expect(result.ok).toBe(false);

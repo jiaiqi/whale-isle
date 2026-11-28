@@ -5574,6 +5574,16 @@ class MediaBudgetDecision(BaseModel):
     suggestedBatchSize: Annotated[int, Field(ge=1, le=16)]
 
 
+class Reference(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: Annotated[str, Field(min_length=1)]
+    usage: Annotated[str, Field(min_length=1)]
+    sha256: Annotated[str, Field(min_length=1)]
+    fileUrl: Annotated[str, Field(min_length=1)]
+
+
 class MediaBatchPlanItem(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -5586,6 +5596,10 @@ class MediaBatchPlanItem(BaseModel):
     fps: Annotated[int, Field(gt=0)]
     estimatedCostUsd: Annotated[float, Field(ge=0.0)]
     mirrorAllowed: bool
+    prompt: Annotated[str, Field(min_length=1)]
+    negativePrompt: Annotated[str, Field(min_length=1)]
+    references: list[Reference]
+    spec: dict[str, Any]
 
 
 class Item2(BaseModel):
@@ -5600,6 +5614,10 @@ class Item2(BaseModel):
     fps: Annotated[int, Field(gt=0)]
     estimatedCostUsd: Annotated[float, Field(ge=0.0)]
     mirrorAllowed: bool
+    prompt: Annotated[str, Field(min_length=1)]
+    negativePrompt: Annotated[str, Field(min_length=1)]
+    references: list[Reference]
+    spec: dict[str, Any]
 
 
 class Gate(BaseModel):

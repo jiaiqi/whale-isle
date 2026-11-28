@@ -528,6 +528,8 @@ if (gotSingleInstanceLock) app.whenReady().then(async () => {
   // 本宿主**不调用任何平台、不产生任何费用**，只判定「能不能批量提交」并组装计划。
   registerMediaBudgetIpc({
     actionListPath: join(here, '../renderer/pet-stage/assets/gemini-astral/action-list-v2.json'),
+    provenancePath: join(here, '../renderer/pet-stage/assets/gemini-astral/asset-provenance.json'),
+    petAssetsRoot: join(here, '../renderer/pet-stage/assets'),
   });
 
   // T-M6-65：DeepSeek/GLM 峰谷自动换装（仅跨时段边界触发一次，不覆盖同时段手动皮肤）

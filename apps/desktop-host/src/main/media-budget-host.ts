@@ -30,6 +30,7 @@ import {
   type MediaPlatformQuotaSnapshot,
 } from '@workbench/shared-protocol';
 import type { XiaoxingActionList } from './xiaoxing-prompt-export';
+import { XiaoxingPromptHost } from './xiaoxing-prompt-host';
 
 /** 阻断原因 → 人话（顺序与 blockers 一一对应） */
 const BLOCKER_REASONS: Record<MediaBudgetBlocker, string> = {
@@ -125,12 +126,31 @@ export function listBatches(actionList: XiaoxingActionList): Array<{ batchId: st
   return Array.from(counts.entries()).map(([batchId, itemCount]) => ({ batchId, itemCount }));
 }
 
+/**
+ * 单条动作的生成作业（编译好的提示词包）。
+ *
+ * V2-P2-11Q：生产计划从「动作清单」升级为「**可直接拿去平台生成的作业单**」——
+ * 每条自带主提示词 / 负面词 / 参考图 / 规格，Owner 不必逐条去 11N 面板点一遍。
+ * 提示词**复用 11I 的编译纯函数**（与 11N 面板同一份输出），不另写一套近似实现。
+ */
+export interface GenerationJob {
+  prompt: string;
+  negativePrompt: string;
+  references: Array<{ id: string; usage: string; sha256: string; fileUrl: string }>;
+  spec: Record<string, unknown>;
+}
+
+/** 编译器：动作 id → 生成作业；返回 null 表示这条动作编译不出来（**整批不产计划**） */
+export type GenerationJobCompiler = (actionId: string) => GenerationJob | null;
+
 /** 批量生成计划输入 */
 export interface BatchPlanInput {
   actionList: XiaoxingActionList;
   request: MediaBatchPlanRequest;
   now: number;
   planId: string;
+  /** 提示词编译器（注入以便保持 planBatch 为纯函数）；缺任一条编译即整批不产计划 */
+  compile: GenerationJobCompiler;
 }
 
 /** 批量生成计划结果 */
@@ -152,16 +172,27 @@ export function planBatch(input: BatchPlanInput): BatchPlanResult {
   if (!decision.allowed) return { decision, plan: null, selected };
 
   const costPerJob = request.estimatedCostPerJobUsd ?? 0;
-  const items: MediaBatchPlanItem[] = selected.map((item) => ({
-    index: item.index,
-    actionId: item.actionId,
-    displayName: item.displayName,
-    batch: item.batch,
-    durationMs: item.timeline.durationMs,
-    fps: item.timeline.fps,
-    estimatedCostUsd: costPerJob,
-    mirrorAllowed: item.mirrorAllowed,
-  }));
+  const items: MediaBatchPlanItem[] = selected.map((item) => {
+    // 编译不出来就**整批不产计划**：缺提示词的计划会被误当成可直接执行的作业单
+    const job = input.compile(item.actionId);
+    if (job === null) {
+      throw new Error('提示词编译失败：' + item.actionId + '（缺提示词的计划不产出）');
+    }
+    return {
+      index: item.index,
+      actionId: item.actionId,
+      displayName: item.displayName,
+      batch: item.batch,
+      durationMs: item.timeline.durationMs,
+      fps: item.timeline.fps,
+      estimatedCostUsd: costPerJob,
+      mirrorAllowed: item.mirrorAllowed,
+      prompt: job.prompt,
+      negativePrompt: job.negativePrompt,
+      references: job.references,
+      spec: job.spec,
+    };
+  });
 
   return {
     decision,
@@ -202,6 +233,32 @@ export interface MediaBatchPlanResponse {
 export interface MediaBudgetHostOptions {
   /** 随包动作清单 SSOT */
   actionListPath: string;
+  /** 资产溯源（参考图批准状态）——与 11N 同款 */
+  provenancePath: string;
+  /** 随包素材根（参考图给的是本机 file:// URL） */
+  petAssetsRoot: string;
+}
+
+/**
+ * 构造提示词编译器：**复用 11N 的宿主**（11I 的编译纯函数 + 参考图登记 + 素材路径校验），
+ * 因此生产计划里的提示词与 11N 面板里看到的**是同一份输出**。
+ */
+export function createJobCompiler(options: MediaBudgetHostOptions): GenerationJobCompiler {
+  const promptHost = new XiaoxingPromptHost({
+    actionListPath: options.actionListPath,
+    provenancePath: options.provenancePath,
+    petAssetsRoot: options.petAssetsRoot,
+  });
+  return (actionId: string): GenerationJob | null => {
+    const response = promptHost.readActionPrompt(actionId);
+    if (!response.ok || response.view === undefined) return null;
+    return {
+      prompt: response.view.prompt,
+      negativePrompt: response.view.negative,
+      references: response.view.references,
+      spec: response.view.spec,
+    };
+  };
 }
 
 /**
@@ -209,6 +266,7 @@ export interface MediaBudgetHostOptions {
  * batchIds 为空时**只回批次目录**（不判定闸门、不产计划）。
  */
 export function registerMediaBudgetIpc(options: MediaBudgetHostOptions): void {
+  const compile = createJobCompiler(options);
   ipcMain.handle('pet:batch-plan', (_e, rawInput: unknown): MediaBatchPlanResponse => {
     try {
       const parsed = MediaBatchPlanRequestSchema.safeParse(rawInput);
@@ -228,6 +286,7 @@ export function registerMediaBudgetIpc(options: MediaBudgetHostOptions): void {
         request: parsed.data,
         now: Date.now(),
         planId: 'plan-' + String(Date.now()),
+        compile,
       });
       return { ok: true, decision: result.decision, plan: result.plan, batches };
     } catch (error) {

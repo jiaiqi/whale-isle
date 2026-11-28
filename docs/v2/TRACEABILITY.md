@@ -1,5 +1,7 @@
 # Whale Isle V2 需求追踪矩阵（Requirements Traceability Matrix）
 
+> 2026-11-29 03:05 V2-P2-11Q（`IMPLEMENTED_UNVERIFIED`，V2-P2-11 子切片）：生产计划升级为**完整生成作业单**（每条自带提示词 / 负面词 / 参考图 / 规格；提示词复用 11I 编译纯函数，与 11N 面板同一份输出）。**本表 `REQ-*` 行未变**——11Q 不新增产品面；验收以 ROADMAP `V2-P2-11Q` 条目与 [证据](./evidence/V2-P2-11-generation-work-order.md) 为准。**生产计划不是任何平台的请求体**（零 Provider 适配器，各平台私有字段与鉴权参数要等 Provider 指定）；19 项动作清单仍待 Owner 逐项确认。
+
 > 2026-11-29 02:55 V2-P2-11P（`IMPLEMENTED_UNVERIFIED`，V2-P2-11 子切片）：批量生成**预算闸门 + 生产计划**落地（`MediaBudget` 契约此前全仓零消费 → 闸门只是纸面，本轮把它变成可执行判定与有强制点的计划产出）。**本表 `REQ-*` 行未变**——11P 是「批量消耗额度前的人工闸」，不新增产品面；验收以 ROADMAP `V2-P2-11P` 条目与 [证据](./evidence/V2-P2-11-budget-gate.md) 为准。**零 Provider 适配器**（`online-video-api` / `local-video-local` 仍是零实现）；闸门管的是本仓这一条提交路径；额度与授权结论全靠人工录入，**本仓从未查过任何平台的额度**；19 项动作清单仍待 Owner 逐项确认。
 
 > 2026-11-29 02:40 V2-P2-11O（`IMPLEMENTED_UNVERIFIED`，V2-P2-11 子切片）：小星 114 项动作清单 V2.0 的 **Owner 逐项确认稿**落地（`tools/scripts/gen-xiaoxing-ratification-sheet.mjs` → 自包含交互页 + 人可读 Markdown 清单）。**本表 `REQ-*` 行未变**——11O 是清单冻结前的人工确认工具，不新增产品面；验收以 ROADMAP `V2-P2-11O` 条目与 [审阅稿](./evidence/V2-P2-11-owner-ratification-sheet.md) 为准。**19 项仍全部未决**（`ownerConfirm` 非空），清单 `status` 仍是 `DRAFT_AWAITING_OWNER_RATIFICATION`；审阅稿不自动写回 SSOT，拍板只能 Owner 做。

@@ -889,3 +889,22 @@
 | V2-P2-11P 额度与授权结论 | `[REAL-DEVICE]` | ⏳ 未做——台账里的额度与授权结论**全靠人工录入**，本仓**从未查过任何平台的额度**；四个平台条款**仍未人工核对** |
 | V2-P2-11P 生产计划被真实使用 | `[REAL-DEVICE]` | ⏳ 未做——生产计划是**清单不是请求体**（不含提示词正文与参考图），**从未被真的拿去平台批量生成过一次** |
 | V2-P2-11P 预检区块人眼验收 | `[REAL-DEVICE]` | ⏳ 未做——只验功能与状态，**没人眼看**这屏好不好用；单件成本预估由 Owner 填，本仓不校验其真实性 |
+## 2026-11-29 批次（V2-P2-11Q 生产计划 → 完整生成作业单）
+
+### Mock/沙盒/宿主 E2E 已通过项
+
+| 项 | 等级 | 证据 | 日期 |
+| --- | --- | --- | --- |
+| V2-P2-11Q 作业单契约 | `[SIMULATION]` | `packages/shared-protocol/src/media.spec.ts` **13/13**（含 11Q 新增 1 例：**作业单条目缺 `prompt` / `negativePrompt` / `spec` 即非法**）；`MediaBatchPlanItem` 四字段必填 → 生成物 `schema/*.json` 与 `protocol_models.py` 已同步重生成 | 2026-11-29 |
+| V2-P2-11Q 作业单装配 | `[SIMULATION]` | `apps/desktop-host/src/main/media-budget-host.spec.ts` **24/24**（含 11Q 新增 2 例：**每条都带编译好的提示词 / 负面词 / 参考图 / 规格**，参考图是 `file://` URL；**编译失败 → 抛「提示词编译失败」整批不产计划**）；提示词由注入的 `GenerationJobCompiler` 产出，`planBatch` 保持纯函数 | 2026-11-29 |
+| V2-P2-11Q 真实 app 作业单 | `[E2E-HOST]` | `apps/desktop-host/e2e/pet-action-studio.e2e.spec.ts` **6/6 全绿**（真实 Electron）：闸门通过后作业单**恰 5 条**、每条一个复制按钮、主提示词全文含 **【外观锁定 · 不得漂移】**、负面词全文含 **紫瞳与金瞳左右互换**（均以 `textContent` 读真实 DOM） | 2026-11-29 |
+| V2-P2-11Q 类型与边界 | `[SIMULATION]` | `pnpm typecheck` 零错误；`pnpm lint:deps` 零违规；`pnpm --filter @workbench/desktop-host build` 四入口打包通过；**`pnpm verify:gate` 8 过 / 0 跳过 / 0 待接线** | 2026-11-29 |
+
+### 待人类宿主真机验收项
+
+| 项 | 等级 | 说明 |
+| --- | --- | --- |
+| V2-P2-11Q 作业单在真实平台的使用 | `[REAL-DEVICE]` | ⏳ 未做——**生产计划不是任何平台的请求体**（不含各平台私有字段与鉴权参数），**从未被真的贴进豆包 / Flow / 即梦 / PixVerse 生成过一次** |
+| V2-P2-11Q 提示词的真实出图效果 | `[REAL-DEVICE]` | ⏳ 未做——本轮只保证**「编译得对」**（与 11N 面板同一份输出）；**在真实平台的出图效果未实测**（账号仅 Owner 有） |
+| V2-P2-11Q 参考图上传 | `[REAL-DEVICE]` | ⏳ 未做——参考图给的是本机 `file://` URL，**Owner 仍需手动上传到平台**；上传流程未实测 |
+| V2-P2-11Q 作业单区块人眼验收 | `[REAL-DEVICE]` | ⏳ 未做——只验功能与状态，**没人眼看**这屏好不好用 |

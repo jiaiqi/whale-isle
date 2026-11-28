@@ -238,6 +238,10 @@ describe('shared-protocol V2-P2-11P 预算闸门与生产计划契约', () => {
         fps: 24,
         estimatedCostUsd: 0.5,
         mirrorAllowed: false,
+        prompt: '主提示词正文',
+        negativePrompt: '负面词正文',
+        references: [{ id: 'anchor', usage: '身份锚', sha256: 'abc123', fileUrl: 'file:///tmp/anchor.png' }],
+        spec: { fps: 24, durationMs: 10042 },
       },
     ],
     totalJobs: 1,
@@ -268,6 +272,14 @@ describe('shared-protocol V2-P2-11P 预算闸门与生产计划契约', () => {
     expect(
       MediaBatchPlanSchema.safeParse({ ...plan, gate: { ...gate, allowed: false } }).success,
     ).toBe(false);
+  });
+
+  it('作业单条目必须带提示词 / 负面词 / 参考图 / 规格（缺一即非法）', () => {
+    const item = plan.items[0];
+    expect(MediaBatchPlanSchema.safeParse(plan).success).toBe(true);
+    expect(MediaBatchPlanSchema.safeParse({ ...plan, items: [{ ...item, prompt: '' }] }).success).toBe(false);
+    expect(MediaBatchPlanSchema.safeParse({ ...plan, items: [{ ...item, negativePrompt: '' }] }).success).toBe(false);
+    expect(MediaBatchPlanSchema.safeParse({ ...plan, items: [{ ...item, spec: undefined }] }).success).toBe(false);
   });
 
   it('生产计划至少一件；预检请求缺台账条目即非法', () => {

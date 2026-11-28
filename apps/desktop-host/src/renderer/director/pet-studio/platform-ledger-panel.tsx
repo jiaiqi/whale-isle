@@ -435,13 +435,17 @@ function BatchPlanGate(props: { entries: MediaPlatformLedgerEntry[] }): React.JS
     setSelected((prev) => (prev.includes(batchId) ? prev.filter((id) => id !== batchId) : [...prev, batchId]));
   };
 
-  const copyPlan = async (plan: unknown): Promise<void> => {
+  const copyText = async (text: string): Promise<void> => {
     try {
-      await navigator.clipboard.writeText(JSON.stringify(plan, null, 2));
-      toast.success('生产计划 JSON 已复制');
+      await navigator.clipboard.writeText(text);
+      toast.success('已复制到剪贴板');
     } catch {
-      toast.error('复制失败，请改用其它方式取计划');
+      toast.error('复制失败，请改用其它方式取内容');
     }
+  };
+
+  const copyPlan = async (plan: unknown): Promise<void> => {
+    await copyText(JSON.stringify(plan, null, 2));
   };
 
   const runGate = async (): Promise<void> => {
@@ -641,7 +645,7 @@ function BatchPlanGate(props: { entries: MediaPlatformLedgerEntry[] }): React.JS
                   className="btn-pill ghost ml-2"
                   onClick={() => { void copyPlan(result.plan); }}
                 >
-                  复制生产计划 JSON
+                  复制整份作业单 JSON
                 </button>
               )}
             </div>
@@ -656,6 +660,64 @@ function BatchPlanGate(props: { entries: MediaPlatformLedgerEntry[] }): React.JS
               </p>
             </div>
           )}
+        </div>
+      )}
+
+      {result !== null && result.plan !== null && result.plan !== undefined && (
+        <div data-batch-plan-jobs className="mt-2 flex flex-col gap-1.5">
+          <p className="text-[11px]" style={{ color: 'var(--text-3)' }}>
+            作业单（每条自带主提示词 / 负面词 / 参考图 / 规格——**与 11N 提示词面板同一份输出**）：
+          </p>
+          {result.plan.items.map((item) => (
+            <details
+              key={item.actionId}
+              data-batch-plan-job={item.actionId}
+              className="rounded-lg px-3 py-2"
+              style={{ border: '1px solid var(--stroke-2)' }}
+            >
+              <summary className="text-[11.5px]" style={{ color: 'var(--text-2)' }}>
+                #{item.index} {item.displayName}
+                <span style={{ color: 'var(--text-3)' }}>
+                  {' '}· {item.batch} · {item.durationMs}ms · {item.fps}fps · 预估 {item.estimatedCostUsd} USD
+                  {' '}· 参考图 {item.references.length} 张
+                </span>
+              </summary>
+              <div className="mt-1.5 flex flex-col gap-1">
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    data-batch-plan-job-copy={item.actionId}
+                    className="btn-pill ghost"
+                    onClick={() => { void copyText(item.prompt); }}
+                  >
+                    复制这条主提示词
+                  </button>
+                  <button
+                    type="button"
+                    data-batch-plan-job-negative-copy={item.actionId}
+                    className="btn-pill ghost"
+                    onClick={() => { void copyText(item.negativePrompt); }}
+                  >
+                    复制这条负面词
+                  </button>
+                </div>
+                <pre
+                  data-batch-plan-job-prompt={item.actionId}
+                  className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg px-2 py-1.5 text-[10.5px]"
+                  style={{ background: 'var(--inset)', color: 'var(--text-2)' }}
+                >
+                  {item.prompt}
+                </pre>
+                <pre
+                  data-batch-plan-job-negative={item.actionId}
+                  className="max-h-32 overflow-auto whitespace-pre-wrap rounded-lg px-2 py-1.5 text-[10.5px]"
+                  style={{ background: 'var(--inset)', color: 'var(--text-3)' }}
+                >
+                  {item.negativePrompt}
+                </pre>
+              </div>
+            </details>
+          ))}
         </div>
       )}
     </section>

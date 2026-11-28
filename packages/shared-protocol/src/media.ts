@@ -883,6 +883,22 @@ export const MediaBatchPlanItemSchema = z.object({
   estimatedCostUsd: z.number().nonnegative(),
   /** 禁镜像闸门（小星异色瞳 + 不对称服装 → 一律 false） */
   mirrorAllowed: z.boolean(),
+  /**
+   * 主提示词（贴进外部平台）。
+   * 与 11N 的提示词面板**同一份输出**——复用 11I 的编译纯函数，不另写一套近似实现。
+   */
+  prompt: z.string().min(1),
+  /** 独立负面提示词 */
+  negativePrompt: z.string().min(1),
+  /** 适用参考图（**只含已批准的**）；给的是本机 file:// URL */
+  references: z.array(z.object({
+    id: z.string().min(1),
+    usage: z.string().min(1),
+    sha256: z.string().min(1),
+    fileUrl: z.string().min(1),
+  })),
+  /** 生成规格（画幅 / fps / 时长 / 归一化 / 编码等） */
+  spec: z.record(z.string(), z.unknown()),
 });
 export type MediaBatchPlanItem = z.infer<typeof MediaBatchPlanItemSchema>;
 

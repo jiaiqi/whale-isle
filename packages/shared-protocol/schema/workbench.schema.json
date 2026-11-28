@@ -15254,6 +15254,52 @@
         },
         "mirrorAllowed": {
           "type": "boolean"
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "negativePrompt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "usage": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "minLength": 1
+              },
+              "fileUrl": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "id",
+              "usage",
+              "sha256",
+              "fileUrl"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "spec": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
         }
       },
       "required": [
@@ -15264,7 +15310,11 @@
         "durationMs",
         "fps",
         "estimatedCostUsd",
-        "mirrorAllowed"
+        "mirrorAllowed",
+        "prompt",
+        "negativePrompt",
+        "references",
+        "spec"
       ],
       "additionalProperties": false
     },
@@ -15323,6 +15373,52 @@
               },
               "mirrorAllowed": {
                 "type": "boolean"
+              },
+              "prompt": {
+                "type": "string",
+                "minLength": 1
+              },
+              "negativePrompt": {
+                "type": "string",
+                "minLength": 1
+              },
+              "references": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "usage": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "fileUrl": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "usage",
+                    "sha256",
+                    "fileUrl"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "spec": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
               }
             },
             "required": [
@@ -15333,7 +15429,11 @@
               "durationMs",
               "fps",
               "estimatedCostUsd",
-              "mirrorAllowed"
+              "mirrorAllowed",
+              "prompt",
+              "negativePrompt",
+              "references",
+              "spec"
             ],
             "additionalProperties": false
           }

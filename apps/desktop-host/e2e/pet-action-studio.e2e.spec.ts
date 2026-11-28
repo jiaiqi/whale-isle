@@ -434,5 +434,15 @@ describe.skipIf(!HAS_FFMPEG)('[E2E-HOST] V2-P2-11K/L 工坊视频动作注册（
 
     // ⑥ 过闸门才产出生产计划（复制按钮在位）
     expect(await page.locator('[data-batch-plan-copy]').count()).toBe(1);
+
+    // ⑦ 作业单：每条自带主提示词 / 负面词 / 参考图 / 规格（**与 11N 提示词面板同一份输出**）
+    await page.waitForSelector('[data-batch-plan-jobs]', { timeout: 15_000 });
+    expect(await page.locator('[data-batch-plan-job]').count()).toBe(5);
+    expect(await page.locator('[data-batch-plan-job-copy]').count()).toBe(5);
+    // 折叠的 details 里读 textContent（读真实 DOM，不读内部状态）
+    const jobPrompt = (await page.locator('[data-batch-plan-job-prompt]').first().textContent()) ?? '';
+    expect(jobPrompt).toContain('【外观锁定 · 不得漂移】');
+    const jobNegative = (await page.locator('[data-batch-plan-job-negative]').first().textContent()) ?? '';
+    expect(jobNegative).toContain('紫瞳与金瞳左右互换');
   });
 });
