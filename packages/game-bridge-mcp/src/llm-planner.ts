@@ -392,7 +392,7 @@ export class LlmPlanner implements Planner {
         continue;
       }
       if (parsed?.tool === 'read_guide') { const lib = this.guideLibrary; const ctx = this.runtimeContext;
-        const guideDeps = { maxReads: MAX_GUIDE_READS_PER_TURN, readSection: (t: string, s: string) => lib.readSection(t, s), formatReply: (t: string, s: string, c: unknown) => formatReadGuideReply(t, s, c as ReturnType<GuideLibrary['readSection']>, ctx) };
+        const guideDeps = { maxReads: MAX_GUIDE_READS_PER_TURN, readSection: (t: string, s: string, kw?: string) => lib.readSection(t, s, kw), formatReply: (t: string, s: string, c: unknown) => formatReadGuideReply(t, s, c as ReturnType<GuideLibrary['readSection']>, ctx) };
         if (handleReadGuideTurn(parsed.args, rawContent, messages, guideDeps, guideReads) === 'done') { guideReads += 1; continue; }
         parseAttempts += 1;
         if (this.brainSwitch.recordParseFailure('同一轮 read_guide 超过 2 次上限')) return this.standinDecision(state);

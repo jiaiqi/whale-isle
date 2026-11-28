@@ -32,7 +32,7 @@ export function handleReadGuideTurn(
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
   deps: {
     maxReads: number;
-    readSection: (topic: string, section: string) => unknown;
+    readSection: (topic: string, section: string, keywords?: string) => unknown;
     formatReply: (topic: string, section: string, content: unknown) => string;
   },
   readsSoFar: number,
@@ -44,7 +44,9 @@ export function handleReadGuideTurn(
   }
   const topic = String(args['topic'] ?? '');
   const section = args['section'] === undefined ? undefined : String(args['section']);
-  messages.push({ role: 'user', content: deps.formatReply(topic, section ?? '', deps.readSection(topic, section ?? '')) });
+  // ECO-13：read_guide 支持关键词定位（keywords 优先于 section——先检索再精读省 token）
+  const keywords = args['keywords'] === undefined ? undefined : String(args['keywords']);
+  messages.push({ role: 'user', content: deps.formatReply(topic, section ?? '', deps.readSection(topic, section ?? '', keywords)) });
   return 'done';
 }
 

@@ -194,3 +194,18 @@ describe('入参契约', () => {
     expect(answer.topics).toEqual([]);
   });
 });
+
+describe('read_guide keywords 定位（ECO-13 遗留小单）', () => {
+  it('keywords AND 检索命中首个含全部词的小节；无命中如实报错并列小节', () => {
+    const server = new StardewKnowledgeServer(realLibrary());
+    const lib = realLibrary();
+    const hit = lib.readSection('社区中心收集包', undefined, 'spring foraging');
+    expect(hit.ok).toBe(true);
+    if (hit.ok) expect(hit.section.text.toLowerCase()).toContain('spring foraging');
+
+    const miss = lib.readSection('社区中心收集包', undefined, 'zzz-no-such');
+    expect(miss.ok).toBe(false);
+    if (!miss.ok) expect(miss.error).toContain('没有同时包含');
+    void server;
+  });
+});

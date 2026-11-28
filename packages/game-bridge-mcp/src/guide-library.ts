@@ -364,6 +364,9 @@ export class GuideLibrary {
   readSection(
     topicInput: string,
     sectionInput?: string,
+    /** ECO-13 遗留小单：关键词定位——给 keywords 时在小节目录与正文里 AND 检索，
+     * 返回首个命中小节（配合 formatReadGuideReply 的全文仍可读）；无命中如实报错 */
+    keywordsInput?: string,
   ): { ok: true; section: GuideSection } | { ok: false; error: string; availableSections: string[] } {
     const cleanTopic = topicInput.trim();
     const matchedTopic = this.resolveTopicName(cleanTopic);
@@ -375,6 +378,20 @@ export class GuideLibrary {
       };
     }
     const list = this.sectionsByTopic.get(matchedTopic) ?? [];
+    // ECO-13：keywords 定位模式——AND 检索命中首个含全部关键词的小节（比盲读第一节省 token）
+    const keywords = (keywordsInput ?? '').trim().toLowerCase();
+    if (keywords !== '') {
+      const words = keywords.split(/[\s,，、;；]+/).filter((w) => w !== '');
+      const hit = list.find((s) => words.every((w) => s.text.toLowerCase().includes(w) || `${s.title} ${s.headingPath}`.toLowerCase().includes(w)));
+      if (hit === undefined) {
+        return {
+          ok: false,
+          error: `专题「${matchedTopic}」内没有同时包含 [${words.join(', ')}] 的小节`,
+          availableSections: list.map((s) => s.sectionId),
+        };
+      }
+      return { ok: true, section: hit };
+    }
     const cleanSection = (sectionInput ?? '').trim();
     if (cleanSection === '') {
       const first = list[0];
