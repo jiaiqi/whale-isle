@@ -535,6 +535,22 @@ describe('extractEnvironmentHints', () => {
     expect(extractEnvironmentHints('', Number.NaN, [])).toBe('');
   });
 
+  it('「走不到(X,Y) 旁边」点名坐标，别第二天再去同一格（春5–春6 两次 13,7）', () => {
+    const state = '时间：第2年春6日 12:00\n金钱：722g  体力：200/270  生命：120/120\n## 位置\n地点：AnimalShop\n## 背包（序号: 物品）\n1: 斧头\n背包空位：8 个（共 24 格）';
+    const hints = extractEnvironmentHints(state, 12 * 60, [
+      'FAILED interact: 失败：走不到(13,7) 旁边（路上的杂草石头清掉了也过不去）',
+    ]);
+    expect(hints).toContain('13,7');
+    expect(hints).toContain('物理约束');
+    expect(hints).toContain('planUpdate.remove');
+    // 没有坐标时退回不点名的版本，不编造坐标
+    const noCoord = extractEnvironmentHints(state, 12 * 60, [
+      'FAILED interact: 失败：走不到 鲁滨逊 旁边（要穿过房门，得先有 2 心好感）',
+    ]);
+    expect(noCoord).toContain('缺房门好感');
+    expect(noCoord).not.toContain('planUpdate.remove');
+  });
+
   it('生日当天被拒收：一次就点明 8 倍代价 + 别再挨个试（春4 14:00 肯特生日）', () => {
     const state = '时间：第2年春4日 14:00\n金钱：972g  体力：200/270  生命：120/120\n## 位置\n地点：SamHouse\n## 背包（序号: 物品）\n1: 炸弹 x3\n背包空位：6 个（共 24 格）';
     const hints = extractEnvironmentHints(state, 14 * 60, [

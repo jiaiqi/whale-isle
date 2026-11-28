@@ -441,7 +441,14 @@ export function extractEnvironmentHints(
   }
 
   if (/(?:走不到\([^)]+\)\s*旁边|穿过[^\n]*房门[^\n]*好感)/.test(last3Receipts)) {
-    urgent.push('目标不可达/缺房门好感：立刻换目标，别反复 interact/move_to 原坐标');
+    // 真机 2026-11-29 第2年春5 16:20 与春6 12:00 两次撞**同一个坐标** (13,7)：
+    // 「走不到(13,7) 旁边（路上的杂草石头清掉了也过不去）」，计划里两次都是「捡紫色短裤」。
+    // 回执原文已经说明「清掉杂物也过不去」——这是该点的物理约束，不是杂物挡路。
+    // 原提示放在 urgent 层且没写坐标，模型第二天又去同一格；这里提到 mustFacts 并点名坐标。
+    const at = /走不到\(([^)]{1,12})\)\s*旁边/.exec(last3Receipts)?.[1] ?? '';
+    mustFacts.push(at === ''
+      ? '目标不可达/缺房门好感：立刻换目标，别反复 interact/move_to 原坐标'
+      : `「${at}」走不过去（回执说清掉杂物也过不去，是这处的物理约束）：立刻换目标，同一个坐标再试还是一样；计划里若挂着它先 planUpdate.remove 并写 why`);
   }
 
   // 真机 2026-11-28 秋23：14:50-15:50 连续 4 次 clear_area（radius 5 → radius 6+include_trees → radius 5），
