@@ -336,6 +336,8 @@ export function mountBubbleWidgets(stage: HTMLElement, stageBox: StageBox): Bubb
     blocked: boolean;
   }
   const typingStates = new Map<BubbleKind, Presentation>();
+  /** 空气泡现场只记一次，避免每次布局重算都刷同一条日志。 */
+  const emptyShellWarned = new Set<string>();
   let fontRevision = 0;
   let latestLayout: SmartBubbleLayout = computeSmartBubbleLayout(box, [], context);
 
@@ -651,7 +653,10 @@ export function mountBubbleWidgets(stage: HTMLElement, stageBox: StageBox): Bubb
       }
       const revealPage = (): void => {
         if (typingStates.get(kind) !== presentation || !currentItems.has(kind)) return;
-        const pageText = presentation.pages[presentation.page] ?? '';
+        // 页码越界时绝不能回退成空串：空页会让打字机揭示 0 个字，留下只有外壳的空气泡。
+        const pageText = presentation.pages[presentation.page]
+          ?? presentation.pages[presentation.pages.length - 1]
+          ?? fullText;
         const plan = computeTypewriterPlan(kind, pageText, { instant: !shouldUseTypewriter(kind, entry) });
         node.root.dataset.pageText = pageText;
         node.root.dataset.page = String(presentation.page + 1);
@@ -685,6 +690,27 @@ export function mountBubbleWidgets(stage: HTMLElement, stageBox: StageBox): Bubb
         }, plan.intervalMs));
       };
       revealPage();
+      // 最终输出防线：正文若一个字都没揭示出来（越界页/空页/无法出墨的码位），
+      // 立刻收起外壳并记录现场，绝不让主人看到「只有一个图标的空气泡」。
+      if (!hasVisibleGlyph(node.text.textContent ?? '')) {
+        const warnKey = `${kind}\u0000${fullText.slice(0, 32)}`;
+        if (!emptyShellWarned.has(warnKey)) {
+          emptyShellWarned.add(warnKey);
+          console.warn('[bubble] empty-shell', JSON.stringify({
+            kind,
+            fullText,
+            page: presentation.page,
+            pages: presentation.pages,
+            revealed: presentation.revealed,
+          }));
+        }
+        presentation.blocked = true;
+        clearTypewriter(kind);
+        node.text.textContent = '';
+        node.root.style.display = 'none';
+        node.root.dataset.pageText = fullText;
+        node.root.dataset.readingBlocked = 'true';
+      }
     }
   };
 

@@ -506,6 +506,16 @@ describe('cleanBubbleText（<think> 标签渲染层防御清洗）', () => {  it
     expect(cleanBubbleText('\u200b\u200c\u200d\ufeff', 'reaction')).toBe('');
     expect(stripInvisibleChars('\u200b才不是大肥鱼\u200b')).toBe('才不是大肥鱼');
     expect(hasVisibleGlyph('\u200b\u200c\u200d\ufeff')).toBe(false);
+    // 2026-11-28 空气泡：判据扩到 Unicode Cf/M 全集与「占码位不出墨」的填充符，
+    // 否则这些码位能通过旧判据，气泡外壳照画而正文一片空白。
+    expect(hasVisibleGlyph('\u{E0041}\u{E0042}')).toBe(false);
+    expect(hasVisibleGlyph('\u2800\u2800')).toBe(false);
+    expect(hasVisibleGlyph('\u115f\u1160\u3164\uffa0\u180e')).toBe(false);
+    expect(hasVisibleGlyph('\u200e\u2064\u00ad')).toBe(false);
+    expect(hasVisibleGlyph('\u2800你好')).toBe(true);
+    // 展示清洗沿用旧口径（保留 emoji 主体的可见码位）；出墨判据独立走 NO_INK_RE 全集
+    expect(stripInvisibleChars('\u200d')).toBe('');
+    expect(hasVisibleGlyph('❤\ufe0f')).toBe(true);
     expect(hasVisibleGlyph('\u200b你好\u200b')).toBe(true);
     expect(hasVisibleGlyph('   ')).toBe(false);
     // 变体选择符本身不出墨：emoji 变体（❤️）仍算有可见字形。

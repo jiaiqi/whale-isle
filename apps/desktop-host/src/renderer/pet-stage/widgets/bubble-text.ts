@@ -37,8 +37,13 @@ function visibleOf(text: string): string {
  * 渲染层必须在清洗阶段剔除它们，否则只剩空气泡。
  */
 const INVISIBLE_RE = /[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\u00ad]/gu;
-/** 变体选择符与纯组合记号（U+FE00–FE0F、U+0300–036F 等）本身不占位也不出墨。 */
-const MARK_ONLY_RE = /[\ufe00-\ufe0f\u0300-\u036f\u20d0-\u20ff]/gu;
+/**
+ * 出墨判定用的「无墨码位」全集：除变体选择符（U+FE0F 等）与纯组合记号外，
+ * 还覆盖 Unicode Cf（格式控制：零宽、方向标记、emoji 语言标签 U+E0000–E007F）、
+ * M（组合记号全类）以及 Braille 空白 U+2800、Hangul 填充符 U+115F/U+1160/U+3164/U+FFA0、
+ * 蒙古文元音分隔符 U+180E——它们都占码位却画不出任何像素。
+ */
+const NO_INK_RE = /[\p{Cf}\p{M}\u2800\u115f\u1160\u3164\uffa0\u180e]/gu;
 
 /** 去掉零宽/方向/变体选择符等无墨字符，但保留 emoji 的 ZWJ 组合序列完整性之外的可读文本。 */
 export function stripInvisibleChars(text: string): string {
@@ -50,8 +55,7 @@ export function stripInvisibleChars(text: string): string {
  * 判断口径：去掉无墨字符后，仍剩至少一个非空白码位。
  */
 export function hasVisibleGlyph(text: string): boolean {
-  const stripped = stripInvisibleChars(text).replace(MARK_ONLY_RE, '');
-  return stripped.replace(/\s+/gu, '').length > 0;
+  return text.replace(NO_INK_RE, '').replace(/\s+/gu, '').length > 0;
 }
 
 export function cleanBubbleText(text: string, track: BubbleKind = 'dialog'): string {

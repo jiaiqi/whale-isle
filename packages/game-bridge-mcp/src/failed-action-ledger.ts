@@ -155,6 +155,8 @@ export function buildFailedActionLedgerSection(ledger: FailedActionLedger, curre
     currentDayKey !== undefined && r.lastDayKey === currentDayKey;
   const today = repeated.filter(isToday).sort((a, b) => b.count - a.count);
   const older = repeated.filter((r) => !isToday(r)).sort((a, b) => b.count - a.count);
+  // 今天 0 条时（典型：新进程刚起来、还没失败过）仍要显示历史，但也不能让
+  // 「同一坐标历史上失败过很多次」被埋掉——所以历史段里按「是否今天还在犯」优先。
   const picked = [...today.slice(0, 4), ...older].slice(0, 5);
 
   const lines = picked.map((r) => {
