@@ -48,7 +48,7 @@
 | A1 | 打开页签 | 统计卡：内置能力 21 / 技能 10 / 游戏 Mod 4 / 适配器 3 / 资产包 5（素材已同步时）/ 能力包 3 |
 | A2 | 看能力包卡 | 三张卡：Whale Stardew（依赖齐备或未齐）、Whale Knowledge（依赖齐备）、Whale Companion（素材登记后齐备） |
 | A3 | 看 Stardew 卡徽章 | 整包「单测/仿真」——**不渲染为「已验证/真机」**（最小值规则） |
-| A4 | 看 Knowledge 卡缺口列表 | 「缺失」项含 Envoy（owner 自装外部进程）与 video-understanding/ASR（已立项 ECO-21/22，`BLOCKED`，hint 带解封条件） |
+| A4 | 看 Knowledge 卡缺口列表 | 「缺失」项含 Envoy（owner 自装外部进程）；**video-understanding（ECO-21）与 ASR（ECO-22）已实现并 present** |
 | A5 | 组件表滚动 | 每行有类型/名称/许可范围/验证徽章/健康；`none`/`simulation` 徽章不带强调色 |
 | A6 | 切换晨雾/夜潮主题 | `eco-*` 样式无错位、无刺眼对比 |
 | A7 | 若素材未同步（assets/pet-packs 缺失） | Stardew 卡「缺失」列 asset-pack 项且 hint 提示 sync:pet-packs；**资产包计数 0 而不是假装存在** |
@@ -70,7 +70,7 @@
 
 | # | 环节 | 核验点 | 2026-11-28 真机结果 |
 | --- | --- | --- | --- |
-| C1 | 生态中心发现能力包 | A2 三卡可见 | ✅ 真实快照三包全 `ready`（stardew/knowledge/companion），counts 22/13/5/4/3/2（ECO-21 视频 MCP 登记后 mcp-server=2）、`failures=[]`（运行进程 22:41 启动的旧构建侧栏无该页签；页面观感以 E2E 截图为准） |
+| C1 | 生态中心发现能力包 | A2 三卡可见 | ✅ 真实快照三包全 `ready`（stardew/knowledge/companion），counts 22/13/5/4/3/3（ECO-21/22 登记后 mcp-server=3）、`failures=[]`（运行进程 22:41 启动的旧构建侧栏无该页签；页面观感以 E2E 截图为准） |
 | C2 | 检查依赖 | 安装预览的步骤与 blocker 与真实状态一致 | ✅ `ready` / 18 步 / 0 blocker，可执行项恰为 10 个 `activate-skill` —— 与真实 profile 里「Skill 在册未启用」一致 |
 | C3 | 识别游戏 Mod | 组件表 `game-mod:stardew:BlindWhaleFarmer` 与 `WhaleIsleAvatar`，sourceType 正确 | ✅ BWF=`git-release`、Avatar=`bundled`，两者 verification 均 `real-device` |
 | C4 | 显示真实连接 | 游戏共玩页连接态与生态页口径一致（目录层恒 disconnected，实况在共玩页） | ✅ 共玩页连接条「已连接 BWF MCP 在线 · get_state 正常应答」；自驾 `running=true`、真实 `get_state` 有应答（截图 `artifacts/eco-c-live-game.png`） |
