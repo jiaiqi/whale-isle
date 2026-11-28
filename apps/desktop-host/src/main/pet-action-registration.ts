@@ -174,10 +174,30 @@ export function readCharacterManifest(
 export function listRegisteredActionClips(
   userDataDir: string,
   characterId: string,
-): Array<{ clipId: string; placement: 'slot' | 'ambient'; actionState?: string; webmPath: string; kind?: string }> {
+): Array<{
+  clipId: string;
+  placement: 'slot' | 'ambient';
+  actionState?: string;
+  webmPath: string;
+  kind?: string;
+  weight: number;
+  category?: string;
+  segmentRole?: string;
+  mirrorAllowed?: boolean;
+}> {
   const manifest = readCharacterManifest(userDataDir, characterId);
   if (manifest === null) return [];
-  const out: Array<{ clipId: string; placement: 'slot' | 'ambient'; actionState?: string; webmPath: string; kind?: string }> = [];
+  const out: Array<{
+    clipId: string;
+    placement: 'slot' | 'ambient';
+    actionState?: string;
+    webmPath: string;
+    kind?: string;
+    weight: number;
+    category?: string;
+    segmentRole?: string;
+    mirrorAllowed?: boolean;
+  }> = [];
   for (const action of manifest.actions) {
     for (const clip of action.clips) {
       out.push({
@@ -186,11 +206,21 @@ export function listRegisteredActionClips(
         actionState: action.actionState,
         webmPath: clip.webmPath,
         ...(clip.kind === undefined ? {} : { kind: clip.kind }),
+        weight: clip.weight,
+        ...(clip.category === undefined ? {} : { category: clip.category }),
+        ...(clip.segmentRole === undefined ? {} : { segmentRole: clip.segmentRole }),
+        ...(clip.mirrorAllowed === undefined ? {} : { mirrorAllowed: clip.mirrorAllowed }),
       });
     }
   }
   for (const clip of manifest.ambientPool) {
-    out.push({ clipId: clip.clipId, placement: 'ambient', webmPath: clip.webmPath });
+    out.push({
+      clipId: clip.clipId,
+      placement: 'ambient',
+      webmPath: clip.webmPath,
+      weight: clip.weight,
+      ...(clip.category === undefined ? {} : { category: clip.category }),
+    });
   }
   return out;
 }

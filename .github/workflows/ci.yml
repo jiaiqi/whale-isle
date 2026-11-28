@@ -164,3 +164,7 @@ jobs:
           apps/desktop-host/e2e/pet-stage-sleep-chain.e2e.spec.ts
           # V2-P2-11H REAL-DEVICE：手动导入视频管线（真实 ffmpeg 抠像/转码 + Chromium 像素级 alpha 实测），含反向对照
           apps/desktop-host/e2e/manual-video-import.e2e.spec.ts
+          # V2-P2-11J REAL-DEVICE：动作注册 → 桌宠实际播放（真实 Chromium 解码绝对 file:// 的 WebM），含反向对照
+          apps/desktop-host/e2e/pet-action-registration.e2e.spec.ts
+          # V2-P2-11K E2E-HOST：工坊「视频动作注册」页签（真实 app：清单 → 注册 → 主进程清单与资产登记都有）
+          apps/desktop-host/e2e/pet-action-studio.e2e.spec.ts

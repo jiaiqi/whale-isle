@@ -19,6 +19,7 @@ import { randomUUID } from 'node:crypto';
 import { createPetPrefsStore } from './pet-prefs';
 import { PetWindowManager, type ManagedPetWindow, type PetWindowCreateInput, type WindowBounds } from './pet-window-manager';
 import { createCharacterRegistry } from './character-registry';
+import { registerPetActionIpc } from './pet-action-host';
 import { bindCharacterCorePrompt, characterPokeLine, setCurrentPersonaCharacter, setCurrentPersonaPrompt } from './character-persona';
 import { createCoopHost } from './coop-host';
 import { createProviderImportHost } from './provider-import-host';
@@ -506,6 +507,13 @@ if (gotSingleInstanceLock) app.whenReady().then(async () => {
     },
   });
   void characters;
+
+  // 动作片段注册宿主（V2-P2-11K）：把「导入产物 → 注册 → 桌宠真的会播」接进软件。
+  // 动作清单 SSOT 随包发在 pet-stage 素材目录里（构建时由 packages/pet-renderer/assets 拷入）。
+  registerPetActionIpc({
+    userDataDir: app.getPath('userData'),
+    actionListPath: join(here, '../renderer/pet-stage/assets/gemini-astral/action-list-v2.json'),
+  });
 
   // T-M6-65：DeepSeek/GLM 峰谷自动换装（仅跨时段边界触发一次，不覆盖同时段手动皮肤）
   let peakState: PeakOutfitState = { lastPeriod: null };

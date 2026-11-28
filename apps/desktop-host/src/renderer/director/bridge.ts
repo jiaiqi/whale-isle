@@ -608,6 +608,18 @@ export interface DirectorBridge {
   /** T-M6-45 随包素材目录（1,040 动作 / 11 槽位 / 皮肤彩蛋 / 字体） */
   petStudioCatalog(): Promise<import('@workbench/shared-protocol').PetStudioCatalog>;
   petPacksRoot(): Promise<string>;
+  /**
+   * V2-P2-11K：动作片段注册（导入产物 → 注册成桌宠真的会播的动作 → 版本回滚）。
+   *
+   * 视图类型从主进程宿主模块 **type-only** 引入：只有类型、没有运行时耦合
+   * （该模块 import electron，渲染层绝不能真去 import 它）。
+   */
+  petActionCatalog(): Promise<import('../../main/pet-action-host').PetActionCatalogResponse>;
+  petActionClips(characterId: string): Promise<import('../../main/pet-action-host').PetActionClipListResponse>;
+  petActionClipImport(input: import('../../main/pet-action-host').PetActionClipImportRequest): Promise<import('../../main/pet-action-host').PetActionMutationResponse>;
+  petActionClipUnregister(input: { characterId: string; clipId: string }): Promise<import('../../main/pet-action-host').PetActionMutationResponse>;
+  petActionClipRollback(input: { characterId: string; clipId: string }): Promise<import('../../main/pet-action-host').PetActionMutationResponse>;
+  petActionPickVideo(): Promise<{ ok: boolean; path?: string }>;
   /** T-M6-48 友谊 / 小本子 / 互聊 / 多宠召唤 */
   friendRecord(characterId: string, action: 'pat' | 'poke' | 'chat' | 'cowork' | 'cofinish'): Promise<unknown>;
   friendNotebook(characterId: string): Promise<{

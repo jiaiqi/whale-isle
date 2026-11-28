@@ -6,13 +6,14 @@
  * 分发给动作播放器与皮肤选择器（同一份数据，避免重复读盘）。
  */
 import { useEffect, useState } from 'react';
-import { BookHeart, Clapperboard, Cpu, Sparkles, Stethoscope } from 'lucide-react';
+import { BookHeart, Clapperboard, Cpu, Sparkles, Stethoscope, Video } from 'lucide-react';
 import type { PetStudioCatalog } from '@workbench/shared-protocol';
 import type { ModelProviderConfig } from '@workbench/shared-protocol';
 import type { DirectorStore } from '@workbench/local-store/dexie';
 import type { AutodriveEventView, CharacterSummary } from '../bridge';
 import { PetStagePanel } from '../pet-stage-panel';
 import { CharacterStrip } from './character-strip';
+import { ActionClipPanel } from './action-clip-panel';
 import { ActionPlayer } from './action-player';
 import { NotebookPanel } from './notebook-panel';
 import { CreatorCenter } from './creator-center';
@@ -21,13 +22,15 @@ import { WorkFollowPanel } from './work-follow-panel';
 
 const SKIN_STORAGE_KEY = 'whale-isle:pet-studio:skin';
 
-export type PetStudioTab = 'stage' | 'library' | 'social' | 'work';
+export type PetStudioTab = 'stage' | 'library' | 'social' | 'work' | 'video';
 
 const TABS: Array<{ id: PetStudioTab; label: string; icon: React.JSX.Element }> = [
   { id: 'stage', label: '舞台与互动', icon: <Sparkles size={12} /> },
   { id: 'library', label: '动作预览与素材库', icon: <Clapperboard size={12} /> },
   { id: 'social', label: '小本子与友谊', icon: <BookHeart size={12} /> },
   { id: 'work', label: '跨 AI 跟随与接口', icon: <Cpu size={12} /> },
+  // V2-P2-11K：动作片段注册（外部平台产物 → 注册 → 桌宠真的会播）
+  { id: 'video', label: '视频动作注册', icon: <Video size={12} /> },
 ];
 
 export function PetStudioPanel(props: {
@@ -159,6 +162,14 @@ export function PetStudioPanel(props: {
       {tab === 'social' && <NotebookPanel characterId={characterId} characterName={characterName} />}
 
       {tab === 'work' && <WorkFollowPanel characterId={characterId} characterName={characterName} />}
+
+      {tab === 'video' && (
+        <ActionClipPanel
+          characterId={characterId}
+          characterName={characterName}
+          builtin={active?.builtin ?? false}
+        />
+      )}
 
       <CreatorCenter
         open={creatorOpen}

@@ -114,6 +114,13 @@ contextBridge.exposeInMainWorld('directorBridge', {
   // T-M6-45 随包素材目录（全量动作/槽位/皮肤/字体）与素材根路径
   petStudioCatalog: (): Promise<unknown> => ipcRenderer.invoke('pet:studio-catalog'),
   petPacksRoot: (): Promise<string> => ipcRenderer.invoke('pet:packs-root'),
+  // V2-P2-11K：动作片段注册（把外部平台处理好的 WebM 注册成桌宠真的会播的动作）
+  petActionCatalog: (): Promise<unknown> => ipcRenderer.invoke('pet:action-catalog'),
+  petActionClips: (characterId: string): Promise<unknown> => ipcRenderer.invoke('pet:action-clips', characterId),
+  petActionClipImport: (input: unknown): Promise<unknown> => ipcRenderer.invoke('pet:action-clip-import', input),
+  petActionClipUnregister: (input: unknown): Promise<unknown> => ipcRenderer.invoke('pet:action-clip-unregister', input),
+  petActionClipRollback: (input: unknown): Promise<unknown> => ipcRenderer.invoke('pet:action-clip-rollback', input),
+  petActionPickVideo: (): Promise<{ ok: boolean; path?: string }> => ipcRenderer.invoke('pet:action-pick-video'),
   // 饭碗档位（D16）：投喂与余额查询（autodrive 扣米在主进程）
   riceFeed: (grains: number): Promise<{ ok: boolean; balance: number }> => ipcRenderer.invoke('rice:feed', grains),
   riceStatus: (): Promise<{ balance: number; budget: number; consumedToday: number; level: string }> => ipcRenderer.invoke('rice:status'),

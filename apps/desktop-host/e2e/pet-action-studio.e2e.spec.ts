@@ -1,0 +1,206 @@
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { _electron as electron } from 'playwright-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+/**
+ * [E2E-HOST] V2-P2-11K：工坊「视频动作注册」页签 —— 软件内走通
+ *   「克隆自定义角色 → 选素材 → 选动作 → 注册 → 桌宠清单里真的多了一条」。
+ *
+ * ★ 为什么必须上真 Electron：
+ *   这条链路跨**进程边界**（渲染层表单 → preload 桥 → 主进程注册 → userData 清单 → 角色注册表），
+ *   任何一环没接上，面板都只会「看起来能用」。只有真实 app 跑起来才算数。
+ *
+ * ★ 隔离 userData：用应用自带的 `WHALE_USER_DATA_DIR` 覆盖指到临时目录 → 测试角色**不会污染**
+ *   Owner 的真实角色库（Chromium 的 `--user-data-dir` 在 Electron 里不生效，不能用）。
+ *
+ * ★ 素材：用 ffmpeg 合成的真实 640×360@24fps WebM（代替外部平台产物）。
+ */
+
+const here = dirname(fileURLToPath(import.meta.url));
+const appRoot = join(here, '..');
+const repoRoot = join(appRoot, '..', '..');
+const require = createRequire(import.meta.url);
+const electronBinary = require('electron') as string;
+const mainEntry = join(appRoot, 'dist', 'main', 'index.js');
+
+const HAS_FFMPEG = (() => {
+  try {
+    execFileSync('which', ['ffmpeg'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+const TEST_CHARACTER_ID = 'e2e-xiaoxing';
+
+/**
+ * 在隔离 userData 里预置一个**自定义角色**（真实磁盘格式，不是假对象）。
+ *
+ * 为什么不用 `custom:clone`：它只允许克隆随包 CrossPet 姿态角色（`crosspet-*`），
+ * 克隆不出「带 WebM 清单」的角色形态 —— 而这正是动作片段要注册进去的容器。
+ * 这里直接按角色注册表认得的格式落盘：`pet-characters/<id>.json` + `pet-characters/<id>/manifest.json`。
+ */
+function seedCustomCharacter(userDataDir: string, characterId: string, webmPath: string): void {
+  const dir = join(userDataDir, 'pet-characters', characterId);
+  mkdirSync(join(dir, 'assets'), { recursive: true });
+  const manifestPath = join(dir, 'manifest.json');
+  const manifest = {
+    petId: characterId,
+    renderer: 'webm-alpha',
+    licenseScope: 'DEV_ONLY_NON_COMMERCIAL',
+    attribution: 'E2E 预置自定义角色',
+    width: 640,
+    height: 360,
+    footlineRatio: 0.97,
+    mirrorAllowed: false,
+    defaultAction: 'idle',
+    actions: [
+      {
+        actionState: 'idle',
+        clips: [
+          {
+            clipId: '占位待机',
+            webmPath: pathToFileURL(webmPath).href,
+            loop: true,
+            playbackRate: 1,
+            fps: 24,
+            weight: 1,
+            kind: 'LOOP',
+            mirrorAllowed: false,
+          },
+        ],
+      },
+    ],
+    ambientPool: [],
+    scripts: [],
+  };
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  writeFileSync(
+    join(userDataDir, 'pet-characters', `${characterId}.json`),
+    `${JSON.stringify({
+      id: characterId,
+      displayName: '小星（E2E）',
+      manifestPath,
+      personaPrompt: '你是小星（E2E 预置的自定义角色）。',
+      voiceId: 'qiaopi_mengmei',
+      anchorRatio: 0.5,
+      licenseScope: 'DEV_ONLY_NON_COMMERCIAL',
+      builtin: false,
+    }, null, 2)}\n`,
+    'utf8',
+  );
+}
+
+async function waitForWindow(app: import('playwright-core').ElectronApplication, urlPart: string, timeoutMs = 40_000): Promise<import('playwright-core').Page> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const found = app.windows().find((candidate) => candidate.url().includes(urlPart));
+    if (found) return found;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`未找到包含 ${urlPart} 的窗口`);
+}
+
+describe.skipIf(!HAS_FFMPEG)('[E2E-HOST] V2-P2-11K 工坊视频动作注册（无 ffmpeg 时跳过）', () => {
+  let app: import('playwright-core').ElectronApplication | null = null;
+  let workDir = '';
+  let webmPath = '';
+
+  beforeAll(async () => {
+    workDir = mkdtempSync(join(tmpdir(), 'whale-action-studio-e2e-'));
+    webmPath = join(workDir, 'idle-clip.webm');
+    execFileSync('ffmpeg', [
+      '-y', '-loglevel', 'error',
+      '-f', 'lavfi', '-i', 'color=c=0x414C99:s=640x360:d=2:r=24',
+      '-c:v', 'libvpx-vp9', '-b:v', '300k', '-pix_fmt', 'yuv420p',
+      webmPath,
+    ], { stdio: ['ignore', 'pipe', 'pipe'] });
+  }, 120_000);
+
+  afterAll(async () => {
+    await app?.close();
+    app = null;
+    if (workDir !== '') rmSync(workDir, { recursive: true, force: true });
+  });
+
+  it('克隆自定义角色 → 注册动作片段 → 面板与主进程清单都真的有这一条', { timeout: 180_000 }, async () => {
+    const userDataDir = join(workDir, 'userData');
+    mkdirSync(userDataDir, { recursive: true });
+    seedCustomCharacter(userDataDir, TEST_CHARACTER_ID, webmPath);
+    app = await electron.launch({
+      args: ['--use-mock-keychain', mainEntry],
+      executablePath: electronBinary,
+      // ★ 隔离靠应用自带的 WHALE_USER_DATA_DIR 覆盖（Chromium 的 --user-data-dir
+      //   在 Electron 里**不生效**，app.getPath('userData') 仍会指到真实目录）。
+      env: { ...process.env, PET_STAGE_E2E: '1', WHALE_USER_DATA_DIR: userDataDir },
+    });
+    const page = await waitForWindow(app, 'director');
+    await page.waitForFunction(
+      () => Boolean((window as unknown as { directorBridge?: { petActionCatalog?: unknown } }).directorBridge?.petActionCatalog),
+      { timeout: 30_000 },
+    );
+
+    // ① 动作清单目录：114 项 SSOT + 清单状态（如实透传未冻结状态）
+    const catalog = await page.evaluate(() => (window as unknown as {
+      directorBridge: {
+        petActionCatalog(): Promise<{ ok: boolean; items: Array<{ actionId: string; placement: string }>; slots: string[]; status: string; error?: string }>;
+      };
+    }).directorBridge.petActionCatalog());
+    expect(catalog.ok).toBe(true);
+    expect(catalog.items.length).toBe(114);
+    expect(catalog.slots.length).toBeGreaterThanOrEqual(11);
+    expect(catalog.status).toBe('DRAFT_AWAITING_OWNER_RATIFICATION');
+
+    // ② 桌宠工坊 → 视频动作注册页签
+    await page.click('[data-tab="pet"]');
+    await page.waitForSelector('[data-pet-studio]', { timeout: 15_000 });
+    await page.click('[data-pet-studio-tab="video"]');
+    await page.waitForSelector('[data-action-clip-panel]', { timeout: 15_000 });
+
+    // ③ 内置角色必须**明确挡住注册**（清单随包只读，注册了也不会被播）
+    await page.waitForSelector('[data-action-clip-builtin-hint]', { timeout: 10_000 });
+    const submitDisabled = await page.locator('[data-action-clip-submit]').isDisabled();
+    expect(submitDisabled).toBe(true);
+
+    // ④ 选中预置的自定义角色 → 面板换成可注册态
+    await page.waitForSelector(`[data-character-chip="${TEST_CHARACTER_ID}"]`, { timeout: 20_000 });
+    await page.click(`[data-character-chip="${TEST_CHARACTER_ID}"]`);
+    await page.waitForSelector('[data-action-clip-panel]', { timeout: 15_000 });
+    await page.waitForFunction(
+      () => !(document.querySelector('[data-action-clip-submit]') as HTMLButtonElement | null)?.disabled,
+      { timeout: 15_000 },
+    );
+
+    // ⑥ 注册：选动作 + 填素材路径 + 提交
+    await page.selectOption('[data-action-clip-select]', '待机呼吸休闲');
+    await page.fill('[data-action-clip-path]', webmPath);
+    await page.click('[data-action-clip-submit]');
+
+    // ⑦ 面板列出这一条（真实 DOM，不是内部状态）
+    await page.waitForSelector('[data-action-clip-item="待机呼吸休闲"]', { timeout: 20_000 });
+    const versions = await page.locator('[data-action-clip-item="待机呼吸休闲"] [data-action-clip-versions]').innerText();
+    expect(versions).toContain('1 版');
+
+    // ⑧ 主进程清单与资产登记都真的有它（面板不是假数据）
+    const clips = await page.evaluate(async (characterId: string) => {
+      const bridge = (window as unknown as {
+        directorBridge: {
+          petActionClips(id: string): Promise<{ ok: boolean; clips: Array<{ clipId: string; placement: string; versionCount: number; activeVersionId?: string }> }>;
+        };
+      }).directorBridge;
+      return await bridge.petActionClips(characterId);
+    }, TEST_CHARACTER_ID);
+    expect(clips.ok).toBe(true);
+    const registered = clips.clips.find((clip) => clip.clipId === '待机呼吸休闲');
+    expect(registered).toBeTruthy();
+    expect(registered?.placement).toBe('slot');
+    expect(registered?.versionCount).toBe(1);
+    expect(registered?.activeVersionId).toBe('v1');
+  });
+});
