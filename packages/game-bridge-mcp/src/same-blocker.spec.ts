@@ -127,6 +127,15 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     expect(section).toContain('take_items');
   });
 
+  it('材料「有一部分但不够」要说去弄更多，不能说去箱子取（冬19 11:30 木材 27/50）', () => {
+    const line = '失败：材料不够，宝箱 需要：木材 x50；木材 还差 23（要 50，有 27）';
+    const section = buildSameBlockerSection([`FAILED craft: ${line}`, `FAILED craft: ${line}`]);
+    expect(section).toContain('真的缺量');
+    expect(section).toContain('砍树');
+    // 这条不该说「去箱子取」（那是「有 0 个」才成立的说法）
+    expect(section).not.toContain('被自动存进箱子');
+  });
+
   it('认得出送礼次数上限（冬12 每日 / 冬13 每周）', () => {
     const daily = detectBlocker('give_gift', '失败：今天已经给 乔迪 送过礼了，每人每天只能送一次');
     expect(daily?.kind).toBe('送礼次数上限');
