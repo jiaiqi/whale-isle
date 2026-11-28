@@ -6,8 +6,11 @@
 import { RulePlanner, type GameStateSnapshot, type Planner } from './planner';
 import type { McpCallOptions, McpCallResult } from './mcp-client';
 import { actionTimeoutMs, BwfMcpClient, isStardewWorldReadyText, STARDEW_NOT_IN_SAVE_RE } from './mcp-client';
+import { classifyActionEffect, type GameActionEffect } from './receipt-effect';
 
 export { isStardewWorldReadyText, STARDEW_NOT_IN_SAVE_RE };
+// ECO-01 的效果语义定义在 receipt-effect.ts（planner 也要用，放这里会与 planner 形成循环依赖）
+export { classifyActionEffect, type GameActionEffect };
 
 export type GameId = 'stardew' | 'terraria' | 'dst';
 
@@ -21,6 +24,8 @@ export type GameReceiptStatus = 'COMPLETED' | 'FAILED' | 'UNCERTAIN' | 'TIMEOUT'
 export interface ReceiptClassification {
   status: GameReceiptStatus;
   summary: string;
+  /** 可选：缺省时下游按旧行为处理（等价于 `unknown`） */
+  effect?: GameActionEffect;
 }
 
 /** 一个游戏接入编排器所需的全部钩子（新泳道只需实现本接口，无需改 runner） */
@@ -121,7 +126,13 @@ export function classifyStardewReceipt(input: {
     const status = uncertain ? 'UNCERTAIN' : 'FAILED';
     return { status, summary: humanizeBwfReceipt(text).slice(0, 300) };
   }
-  return { status: 'COMPLETED', summary: humanizeBwfReceipt(text).slice(0, 300) };
+  // ECO-01：`status` 三态判定与旧版逐字一致；仅额外给出并列的 `effect`。
+  // 空结果仍保留 COMPLETED（「原本已满足」不是失败），但 effect 让下游能区分
+  // 「做了但没推进」与「本来就不用做」，失败记忆不再被前者误清空。
+  const humanized = humanizeBwfReceipt(text);
+  const summary = humanized.slice(0, 300);
+  const effect = classifyActionEffect({ status: 'COMPLETED', tool, text: humanized });
+  return { status: 'COMPLETED', summary, effect };
 }
 
 const STARDEW_CLOCK_RE = /时间：第\d+年[春夏秋冬]\d+日 \d{2}:\d{2}/;

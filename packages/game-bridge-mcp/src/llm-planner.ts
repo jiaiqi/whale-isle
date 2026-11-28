@@ -151,29 +151,29 @@ export class LlmPlanner implements Planner {
     if (this.objectiveDonePending !== null) { if (this.objective === null) this.objective = this.objectiveDonePending; this.objectiveDonePending = null; }
   }
 
-  observeReceipt(tool: string, status: ReceiptRecord['status'], summary: string): void {
-    this.fallback.observeReceipt?.(tool, status, summary);
+  observeReceipt(tool: string, status: ReceiptRecord['status'], summary: string, effect?: import('./receipt-effect').GameActionEffect): void {
+    this.fallback.observeReceipt?.(tool, status, summary, effect);
     this.todayReceipts.push({ tool, status, summary });
     if (this.todayReceipts.length > 60) this.todayReceipts.splice(0, this.todayReceipts.length - 60);
     // 跨日失败动作账本：失败的签名要跨日保留（夏28 学到的限制，秋5 又踩同一处时必须被提醒）。
     observeFailedAction(this.notebook, {
       tool, status, summary, clock: this.lastObservedClock, dayKey: this.planDay || '当前', ts: new Date(this.now()).toISOString(),
     });
+    // ECO-01：`COMPLETED + no-effect`（界面开合、空区域清理）没推进真实状态——不算经验有效，不清失败记忆。
+    const progressed = status === 'COMPLETED' && effect !== 'no-effect';
     if (this.pendingInsightVerify !== null && this.pendingInsightVerify.tool === tool) {
-      const { id, dayKey } = this.pendingInsightVerify;
-      this.pendingInsightVerify = null;
+      const { id, dayKey } = this.pendingInsightVerify; this.pendingInsightVerify = null;
       const updated = this.notebook.recordVerificationOutcome({
-        id, dayKey, succeeded: status === 'COMPLETED', evidence: `${tool}:${status} ${summary}`.slice(0, 200),
-        ...(status === 'COMPLETED' ? {} : { failureCondition: summary.slice(0, 140) || `${tool} ${status}` }),
+        id, dayKey, succeeded: progressed, evidence: `${tool}:${status} ${summary}`.slice(0, 200),
+        ...(progressed ? {} : { failureCondition: summary.slice(0, 140) || `${tool} ${status}` }),
         ...(this.runtimeContext === undefined ? {} : { runtimeContext: this.runtimeContext }),
       });
       if (updated !== null) this.onInsight?.({ action: 'reflected', dayKey, insight: updated, notebookCount: this.notebook.size(), insights: this.notebook.list() });
     }
-    if (status === 'COMPLETED') { this.lastFailSignature = null; this.lastFailSummary = ''; this.failStreak = 0; return; }
+    if (progressed) { this.lastFailSignature = null; this.lastFailSummary = ''; this.failStreak = 0; return; }
     const sig = normalizeFailureSignature(tool, summary, this.lastLocation);
     this.failStreak = sig === this.lastFailSignature ? this.failStreak + 1 : 1;
-    this.lastFailSignature = sig;
-    this.lastFailSummary = summary;
+    this.lastFailSignature = sig; this.lastFailSummary = summary;
   }
 
   debugSnapshot(): Record<string, unknown> {

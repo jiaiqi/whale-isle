@@ -17,6 +17,7 @@ import {
   type ScheduleStep,
 } from './rule-schedule';
 import { hasToolInBag, parseFarmSummary, parseSeedInventory, parseWeekday, seedShopStatus, type FarmSummary } from './state-hints';
+import type { GameActionEffect } from './receipt-effect';
 
 export interface GameStateSnapshot {
   raw: string;
@@ -377,8 +378,8 @@ export interface Planner {
   consumeObjectiveDone?(): string | null;
   /** 可选：objectiveDone 动作失败时撤回「完成」声明，目标继续推进 */
   restoreObjectiveDone?(): void;
-  /** 可选：编排器回执反馈（规则兜底据此做失败升级，避免离线模式死循环） */
-  observeReceipt?(tool: string, status: 'COMPLETED' | 'FAILED' | 'UNCERTAIN' | 'TIMEOUT' | 'ERROR', summary: string): void;
+  /** 可选：编排器回执反馈（规则兜底据此做失败升级，避免离线模式死循环）。effect 见 ECO-01。 */
+  observeReceipt?(tool: string, status: 'COMPLETED' | 'FAILED' | 'UNCERTAIN' | 'TIMEOUT' | 'ERROR', summary: string, effect?: GameActionEffect): void;
   /**
    * 可选：只读调试快照（冷却表 / rescueTried / avoidTools / objective）。
    * 供 soak:real 卡死现场包落盘；实现必须无副作用、不改变任何内部状态。
@@ -493,11 +494,14 @@ export class RulePlanner implements Planner {
 
   constructor(private readonly scheduleOptions: ScheduleOptions = {}) {}
 
-  observeReceipt(tool: string, status: 'COMPLETED' | 'FAILED' | 'UNCERTAIN' | 'TIMEOUT' | 'ERROR', summary: string): void {
+  observeReceipt(tool: string, status: 'COMPLETED' | 'FAILED' | 'UNCERTAIN' | 'TIMEOUT' | 'ERROR', summary: string, effect?: GameActionEffect): void {
     // T-M6-52：先记工具级失败——规则兜底也必须换做法，不能只记住满包救援工具。
     // 生存类工具（吃饭/睡觉/赶路/界面）失败一次不代表该放弃（体力见底、菜单挡住都需要重试），
     // 因此只对非生存类工具做「连败 ≥2 当日跳过」；生存类仍由各自分支的确定性兜底处理。
-    if (status === 'COMPLETED') {
+    // ECO-01：`COMPLETED + no-effect`（界面开合、空区域清理）不算进展——不记日程完成、
+    // 也不清工具失败记忆，避免「每一步都成功但状态零进展」被当成做完了。
+    const noEffect = status === 'COMPLETED' && effect === 'no-effect';
+    if (status === 'COMPLETED' && !noEffect) {
       this.failStreak.delete(tool);
       this.avoidTools.delete(tool);
       const step = COMPLETED_STEP_BY_TOOL[tool];
@@ -513,7 +517,9 @@ export class RulePlanner implements Planner {
       if (streak >= 2 || ENV_FAIL_RE.test(summary)) this.avoidTools.add(tool);
     }
     if (!RESCUE_TOOLS.has(tool)) return;
-    if (status === 'COMPLETED') {
+    // ECO-01：`interact`/`close_menu` 这类救援工具拿到 no-effect 回执（界面开合）时不能清空救援阶梯，
+    // 否则夏 27 书商摊那种「每一步都 COMPLETED」的循环永远升不到下一级救援。
+    if (status === 'COMPLETED' && !noEffect) {
       this.rescueTried.clear();
       this.lastRescueFail = '';
       return;

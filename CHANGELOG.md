@@ -158,6 +158,14 @@
 
 ## [Unreleased] — 2026-11-28
 
+### Added（`ECO-01` 效果语义回执：`status` 与 `effect` 并列，`[SIMULATION]`）
+
+- **新增 `packages/game-bridge-mcp/src/receipt-effect.ts`**：`GameActionEffect`（`verified-change | not-applicable | already-satisfied | no-effect | unknown`）+ `classifyActionEffect()` 纯函数。判定只读回执文本，不额外发 `get_state`；无法归纳一律 `unknown`，由下游按旧行为处理。独立成模块是因为 `planner.ts` 也要消费，而 `adapter.ts` 依赖 `planner.ts`——类型放任一侧会被 `no-circular` 拦下。
+- **`adapter.ts`**：`classifyStardewReceipt` 的 COMPLETED 分支并列产出 `effect`；`status` 三态判定一行未动（含节日无主活动特例）。判定前先 `humanizeBwfReceipt` 还原 `\uXXXX`——BWF 会原样回显参数，不还原则中文特征永远匹配不上。
+- **三个下游消费点认 `no-effect`**：`llm-planner.ts` 不清失败记忆、不把经验记成验证有效；`planner.ts` 不记日程完成步骤、不清工具失败记忆、不清空救援阶梯；`autodrive.ts` 不结算 `objectiveDone`。对应夏 26（`clear_area` 空区域）与夏 27（书商摊 `interact` 11 次 / `close_menu` 10 次）两处「每步 COMPLETED 但状态零进展」的真实卡死。
+- **`action-receipt.spec.ts`（新，16 用例）**：真机原文判定、`interact`/`dialogue` 故意不判 `no-effect`、`\uXXXX` 还原、失败分支无 `effect`、三个消费点各自断言、`effect` 缺省时与旧版逐项一致。
+- **验证**：`game-bridge-mcp` 27 文件 / 368 用例全绿，`receipt-effect.ts` 覆盖率 100%，`pnpm typecheck` 零错误，`pnpm verify:gate` **8 过 / 0 跳过 / 0 待接线**。`llm-prompt.ts` 的三处提示层补丁按计划保留，待真机复验后再撤。证据见 [ECO-01-receipt-effect.md](docs/v2/evidence/ECO-01-receipt-effect.md)。**真机效果待人工验收**。
+
 ### Added（`ECO-15` 氛围动作放行门 + 动作池契约，`[SIMULATION]`）
 
 - **放行门 `gateAmbientAction`**（pet-renderer/ambient-gate.ts，纯函数零 DOM）：渲染器就绪 → 睡眠 → 省电 → 剧本独占（V2-P2-11E）→ 预览 → 空闲窗 → 冷却 → 池空 → 条目安静窗（左闭右开支持跨午夜），首拒即返、原因可直接进日志/UI。
@@ -253,6 +261,7 @@
 - **三条不夺权边界落进代码**：状态只读（无写接口）、动作转发（各域权威自己做）、身份只编不造（不改各域原有 id）。删掉本包各域照常运行。
 - **三处许可语义陷阱**：`licensed_livestream` 是表演权非分发权 → `needs-authorization`；`LGPL` 不与 `GPL` 合并（弱 copyleft，判 `prohibited` 是过度保守的失真，第一版错误已被测试抓到）；`CC-BY-NC-*` 任何变体都非商用。
 - **验证**：新包 3 spec / 66 用例全绿，catalog / identity / license-map / native-registry 四模块分支 **100%**、project 96.73%；`pnpm gen:contracts` **108 契约**（原 104 + 4）；`pnpm py:check` 68 passed；`pnpm verify:gate` **8 过 / 0 跳过**。**未验证**：各域投影器尚未接线（待 ECO-08 装配），`SkillRegistry` 仍零调用方、`AssetRegistryV2` 仍登记 0 条（ECO-05/06 范围）；本单纯目录层，无真机可观察行为。证据见 [ECO-04-ecosystem-catalog.md](docs/v2/evidence/ECO-04-ecosystem-catalog.md)。
+
 
 ### Fixed（V2-P4-01 每日 Todo 记录，持续验收中）
 
