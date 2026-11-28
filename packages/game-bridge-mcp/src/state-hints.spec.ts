@@ -25,8 +25,12 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('背包只剩 2 个空位');
   });
 
-  it('17:00 后提醒打烊；10:00 营业时间不提醒', () => {
-    expect(extractEnvironmentHints(STATE, 18 * 60, [])).toContain('17:00 已打烊');
+  it('夜间提醒真实打烊时间：皮埃尔 21:00 关，鱼店/牧场更早（真机秋11 回执实测）', () => {
+    // 18:00：鱼店 17:00 已关、牧场 18:00 刚关，但皮埃尔还开着 → 不该笼统说「17:00 已打烊」
+    expect(extractEnvironmentHints(STATE, 18 * 60, [])).not.toContain('17:00 已打烊');
+    const evening = extractEnvironmentHints(STATE, 22 * 60, []);
+    expect(evening).toContain('鱼店(17:00)');
+    expect(evening).toContain('皮埃尔到 21:00 才关');
     expect(extractEnvironmentHints(STATE, 10 * 60, [])).not.toContain('打烊');
     expect(extractEnvironmentHints(STATE, 10 * 60, [])).not.toContain('才开门');
   });
@@ -143,10 +147,13 @@ describe('T-M6-69 规则日程解析器', () => {
     expect(parseWeekday('')).toBeNull();
   });
 
-  it('seedShopStatus：9:00–17:00 营业，周三/节日下午不营业', () => {
+  it('seedShopStatus：9:00–21:00 营业（真机回执实测），周三/节日下午不营业', () => {
     expect(seedShopStatus(10 * 60, 2, null)).toEqual({ open: true, reason: 'open' });
     expect(seedShopStatus(8 * 60 + 59, 2, null)).toEqual({ open: false, reason: 'before-hours' });
-    expect(seedShopStatus(17 * 60, 2, null)).toEqual({ open: false, reason: 'after-hours' });
+    // 真机秋11 回执：「皮埃尔的杂货店（SeedShop）…（营业 09:00-21:00）」
+    expect(seedShopStatus(17 * 60, 2, null)).toEqual({ open: true, reason: 'open' });
+    expect(seedShopStatus(20 * 60 + 59, 2, null)).toEqual({ open: true, reason: 'open' });
+    expect(seedShopStatus(21 * 60, 2, null)).toEqual({ open: false, reason: 'after-hours' });
     expect(seedShopStatus(10 * 60, 3, null)).toEqual({ open: false, reason: 'wednesday' });
     expect(seedShopStatus(10 * 60, 2, '复活节')).toEqual({ open: false, reason: 'festival' });
     // 状态没报星期 → 只按时间判断，不臆断周三

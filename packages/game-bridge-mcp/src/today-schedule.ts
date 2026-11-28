@@ -73,14 +73,20 @@ export function isSeasonEndDay(season: string, day: number): boolean {
  *
  * 真机 2026-11-28 秋9/秋10：晨间计划连续两天把「去玛妮牧场」排在 06:00–07:40，
  * 到门口被回执劝回，一天白跑两趟。晨间编排时就该看得到这几家的开门时间。
+ *
+ * 时间以**游戏回执原文**为准（2026-11-28 从 trace 里聚合统计的实测值，不是凭印象写的）：
+ * SeedShop 09:00-21:00（13 次）、AnimalShop 09:00-18:00（12 次）、ScienceHouse 09:00-20:00（4 次）、
+ * FishShop 09:00-17:00（5 次）、Blacksmith 09:00-16:00（1 次）、AdventureGuild 14:00-02:00（9 次）。
+ * 上一版把 SeedShop 写成 17:00 关、ScienceHouse 写成 17:00 关、Saloon 写成 12:00 开，都是错的。
  */
 const SHOP_HOURS: ReadonlyArray<{ name: string; hours: string; note?: string }> = [
-  { name: '皮埃尔杂货店 SeedShop', hours: '09:00-17:00', note: '周三休息' },
+  { name: '皮埃尔杂货店 SeedShop', hours: '09:00-21:00', note: '周三休息' },
   { name: '玛妮牧场 AnimalShop', hours: '09:00-18:00' },
   { name: '铁匠铺 Blacksmith', hours: '09:00-16:00' },
   { name: '威利鱼店 FishShop', hours: '09:00-17:00' },
-  { name: '木匠店 ScienceHouse', hours: '09:00-17:00' },
-  { name: '星之果实酒吧 Saloon', hours: '12:00-00:00' },
+  { name: '木匠店 ScienceHouse', hours: '09:00-20:00' },
+  { name: '星之果实酒吧 Saloon', hours: '14:00-02:00' },
+  { name: '冒险家公会 AdventureGuild', hours: '14:00-02:00' },
 ];
 
 export function shopHoursLine(): string {

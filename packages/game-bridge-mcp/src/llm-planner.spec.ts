@@ -350,6 +350,20 @@ describe('JSON 提取、参数归一化与辅助纯函数', () => {
     expect(buildRepeatedNoProgressSection([stall[0]!])).toBe('');
   });
 
+  it('till_area 与 clear_area 回执互相矛盾时原样点出来（真机秋11）', () => {
+    const contradictory = [
+      'FAILED till_area: 失败：先清理了区域里的杂物：区域内没有可以清理的东西。区域内没有可以开垦的空地：15 格有杂草、石头、树枝或长草（先 clear_area）',
+      'COMPLETED clear_area: 成功：区域内没有可以清理的东西',
+      'COMPLETED clear_area: 成功：区域内没有可以清理的东西',
+      'COMPLETED clear_area: 成功：区域内没有可以清理的东西',
+    ];
+    const out = buildRepeatedNoProgressSection(contradictory);
+    expect(out).toContain('开垦与清理回执矛盾');
+    expect(out).toContain('挡住开垦的不是可清理杂物');
+    // 只有一边不算矛盾
+    expect(buildRepeatedNoProgressSection([contradictory[0]!])).not.toContain('开垦与清理回执矛盾');
+  });
+
   it('重复空结果与反复开合界面都保留成功事实并提醒核对进展，不指定玩法', () => {    const empty = 'COMPLETED clear_area: 成功：区域内没有可以清理的东西';
     expect(buildRepeatedNoProgressSection([empty])).toBe('');
     expect(buildRepeatedNoProgressSection([empty.replace('COMPLETED', 'FAILED'), empty])).toBe('');
@@ -1255,6 +1269,8 @@ describe('V2-P4-01：长期记忆与知识库检索注入 LlmPlanner', () => {
     expect(normalizeToolArgs({ gift: '黄水仙' }, 'give_gift')).toEqual({ item: '黄水仙' });
     expect(normalizeToolArgs({ count: 9 }, 'clear_area')).toEqual({ radius: 3 });
     expect(normalizeToolArgs({ chest_x: 68, chest_y: 17, items: ['石头'], count: 10 }, 'store_items')).toEqual({ x: 68, y: 17, items: '石头' });
+    // 真机 2026-11-28 秋11：模型传 from_x/from_y，工具不认识而整轮空跑 → 收敛到 x/y
+    expect(normalizeToolArgs({ from_x: 68, from_y: 17, count: 30, items: '石头' }, 'take_items')).toEqual({ x: 68, y: 17, items: '石头', count: 30 });
     expect(normalizeToolArgs({ box_x: 68, box_y: 17, from_chest: true, chest: 'home', location: 'Farm', items: '喷壶' }, 'take_items')).toEqual({ x: 68, y: 17, items: '喷壶' });
     // 真机 2026-11-28 秋8：explore_mine({"levels":0}) 等于什么都不做，两次都失败；levels 必须有下限。
     expect(normalizeToolArgs({ levels: 0 }, 'explore_mine')).toEqual({ levels: 1 });

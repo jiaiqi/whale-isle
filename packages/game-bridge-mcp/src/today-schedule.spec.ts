@@ -66,10 +66,12 @@ describe('今日安排事实（V2-P4-01）', () => {
     expect(isSeasonEndDay('秋', 28)).toBe(true);
   });
 
-  it('晨间计划 prompt 带上常去店铺营业时间（真机秋9/秋10 提前去牧场的教训）', () => {
+  it('晨间计划 prompt 带上常去店铺营业时间（时间取自真机回执实测）', () => {
     const line = shopHoursLine();
     expect(line).toContain('AnimalShop 09:00-18:00');
-    expect(line).toContain('SeedShop 09:00-17:00');
+    // 2026-11-28 秋11 回执原文：「皮埃尔的杂货店（SeedShop）…（营业 09:00-21:00）」
+    expect(line).toContain('SeedShop 09:00-21:00');
+    expect(line).toContain('ScienceHouse 09:00-20:00');
     expect(line).toContain('周三休息');
 
     const messages = buildMorningPlanMessages({
@@ -83,6 +85,6 @@ describe('今日安排事实（V2-P4-01）', () => {
       guidesHint: '',
     });
     expect(messages[0]?.content).toContain('常去店铺营业时间');
-    expect(messages[0]?.content).toContain('Saloon 12:00-00:00');
+    expect(messages[0]?.content).toContain('Saloon 14:00-02:00');
   });
 });

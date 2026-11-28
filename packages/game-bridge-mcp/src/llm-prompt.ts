@@ -287,17 +287,27 @@ export function normalizeToolArgs(args: Record<string, unknown>, tool = ''): Rec
     out['item'] = firstItemName(args['gift']);
     delete out['gift'];
   }
+  // 真机 2026-11-28 秋11：dialogue({"npc":"皮埃尔"}) 被回执判「不认识参数 npc」——
+  // dialogue 只吃 choice，想和村民说话要用 interact。把 npc 转成 interact 的形态，
+  // 由 planner 的路由层决定是否换工具（这里只做参数收敛，不擅自改工具）。
+  if (tool === 'dialogue' && out['npc'] !== undefined) {
+    out['npc'] = normalizeToolArg(out['npc']);
+    delete out['choice'];
+  }
   if (tool === 'store_items' || tool === 'take_items') {
     const containerCoords = typeof args['container'] === 'string'
       ? /\(\s*(-?\d+)\s*,\s*(-?\d+)\s*\)/.exec(args['container'])
       : null;
     if (out['x'] === undefined) {
-      const nextX = args['chest_x'] ?? args['cx'] ?? args['box_x']
+      // 真机 2026-11-28 秋11：模型传了 from_x/from_y（工具真实参数只有 items/count/x/y），
+      // 回执「不认识参数 from_x、from_y，所以什么都没做」白丢一轮。这类「从某处取」的
+      // 直觉命名同义收敛到 x/y，别再让它空跑。
+      const nextX = args['chest_x'] ?? args['cx'] ?? args['box_x'] ?? args['from_x'] ?? args['src_x']
         ?? (containerCoords?.[1] !== undefined ? Number(containerCoords[1]) : undefined);
       if (nextX !== undefined) out['x'] = nextX;
     }
     if (out['y'] === undefined) {
-      const nextY = args['chest_y'] ?? args['cy'] ?? args['box_y']
+      const nextY = args['chest_y'] ?? args['cy'] ?? args['box_y'] ?? args['from_y'] ?? args['src_y']
         ?? (containerCoords?.[2] !== undefined ? Number(containerCoords[2]) : undefined);
       if (nextY !== undefined) out['y'] = nextY;
     }
@@ -307,6 +317,10 @@ export function normalizeToolArgs(args: Record<string, unknown>, tool = ''): Rec
     delete out['cy'];
     delete out['box_x'];
     delete out['box_y'];
+    delete out['from_x'];
+    delete out['from_y'];
+    delete out['src_x'];
+    delete out['src_y'];
     delete out['from_chest'];
     delete out['chest'];
     delete out['container'];
@@ -614,6 +628,23 @@ export function buildRepeatedNoProgressSection(recentReceipts: readonly string[]
     if (count >= 2 && !hits.some((h) => h.kind === '空区域清理')) {
       hits.push({ kind: '空区域清理', count, line: line.slice(0, 160) });
     }
+  }
+  // 真机 2026-11-28 秋11：农场上 till_area(62,18..66,20) 回执说
+  // 「区域内没有可以开垦的空地：15 格有杂草、石头、树枝或长草（先 clear_area）」，
+  // 模型照着调了 3 次 clear_area + 1 次 radius=6，全部回「区域内没有可以清理的东西」——
+  // 两条回执互相矛盾，模型就在两者之间来回撞。这里把矛盾原样点出来。
+  const tillBlockedByDebris = window.some((r) =>
+    /^(?:COMPLETED|FAILED)\s+till_area\s*[:：][\s\S]*没有可以开垦的空地[\s\S]*clear_area/.test(r));
+  const clearFoundNothing = window.some((r) =>
+    /^COMPLETED\s+clear_area\s*[:：]\s*成功：区域内没有可以清理的东西/.test(r));
+  if (tillBlockedByDebris && clearFoundNothing) {
+    hits.push({
+      kind: '开垦与清理回执矛盾',
+      count: 1,
+      line: 'till_area 回执自己写着「先清理了区域里的杂物：区域内没有可以清理的东西」，却又说「N 格有杂草/石头/树枝或长草（先 clear_area）」，'
+        + '而单独调 clear_area 也一律回「区域内没有可以清理的东西」——说明挡住开垦的不是可清理杂物（多半是走不到、或那块地本来就不是可耕地）。'
+        + '再在这两个工具之间换坐标/换半径都不会变；要么换一块已开垦的地，要么先确认这块地到底能不能走到。',
+    });
   }
   // 2026-11-28 秋9 真机：书摊 interact(109,26) → 进商店 → close_menu → 又 interact(109,26)。
   // 同一坐标重复打开同类界面属于无进展重复；按「工具 + 坐标」聚合（≥2 次即提示）。

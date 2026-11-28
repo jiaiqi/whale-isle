@@ -40,7 +40,9 @@ export interface ShopStatus {
 }
 
 const SEED_SHOP_OPEN_MINUTES = 9 * 60;
-const SEED_SHOP_CLOSE_MINUTES = 17 * 60;
+// 真机 2026-11-28 回执原文：「皮埃尔的杂货店（SeedShop）…（营业 09:00-21:00）」，
+// 此前按 17:00 收工判断，导致 17:00 后误报「已打烊」。
+const SEED_SHOP_CLOSE_MINUTES = 21 * 60;
 
 /** 背包行文本 → 干净物品名（去标签/品质/数量/手持标记；与 planner.cleanItemName 同口径） */
 function cleanStackText(text: string): string {
@@ -419,8 +421,9 @@ export function extractEnvironmentHints(
       // 回执已写明「09:00-18:00，还要 80/180 分钟才开」，模型仍当天又跑一次。
       // 这里把镇上几家 09:00 开门的店一起点明（只陈述营业时间，不指定该做什么）。
       normal.push(`现在 ${clockLabel(clockMinutes)}，鱼店、皮埃尔、玛妮牧场（AnimalShop）都要 09:00 才开门，别白跑`);
-    } else if (clockMinutes >= 17 * 60) {
-      normal.push(`现在 ${clockLabel(clockMinutes)}，鱼店和皮埃尔 17:00 已打烊，别白跑`);
+    } else if (clockMinutes >= 21 * 60) {
+      // 皮埃尔 21:00 才关（真机回执实测），17:00 关是错的；鱼店 17:00 关、牧场 18:00 关。
+      normal.push(`现在 ${clockLabel(clockMinutes)}，鱼店(17:00)、玛妮牧场(18:00) 已打烊，皮埃尔到 21:00 才关`);
     }
   }
 

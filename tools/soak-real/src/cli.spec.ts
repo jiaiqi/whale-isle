@@ -181,14 +181,16 @@ describe('parseDayOpportunity', () => {
     expect(opp.plant).toBe(false);
   });
 
-  it('商店打烊（17:00 后）不买种，但播种不受营业时间影响', () => {
+  it('商店打烊（22:00 后）不买种，但播种不受营业时间影响', () => {
     const raw = [
       '（农场概况：共 1 株作物，需浇水 0，可收获 0）',
       '空耕地 2 格（可播种）：(1,1) (2,1)',
       '## 背包',
       '22: 稻苗 x3 [种子]',
     ].join('\n');
-    const evening = parseDayOpportunity(raw, snapshot({ clockMinutes: 18 * 60 }));
+    // 皮埃尔实际 21:00 才关（真机 2026-11-28 秋11 回执「营业 09:00-21:00」），
+    // 原用 18:00 假设 17:00 打烊，会与真实营业时间冲突。
+    const evening = parseDayOpportunity(raw, snapshot({ clockMinutes: 22 * 60 }));
     expect(evening.buySeeds).toBe(false);
     expect(evening.plant).toBe(true);
   });
