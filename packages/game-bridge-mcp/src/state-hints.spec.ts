@@ -71,6 +71,19 @@ describe('extractEnvironmentHints', () => {
     expect(extractEnvironmentHints(STATE, 10 * 60, [roomy])).not.toContain('已满');
   });
 
+  it('状态里有【正在执行】长动作时，明说别发新动作（冬7 11:40）', () => {
+    const s = `时间：第1年冬7日 11:40（Tue），天气：雪
+金钱：3007g  体力：211/270  生命：100/100
+【正在执行】explore_mine 已经执行 0 分 58 秒（做完前别的动作会被拒绝）
+## 位置
+地点：Mine (18,13)`;
+    const hints = extractEnvironmentHints(s, 11 * 60 + 40, []);
+    expect(hints).toContain('现在有长动作在跑');
+    expect(hints).toContain('cancel_action');
+    // 没有长动作时不出现
+    expect(extractEnvironmentHints(STATE, 10 * 60, [])).not.toContain('现在有长动作在跑');
+  });
+
   it('商店开着时明说别先关再买（冬6 20:00 连做三轮 open→close）', () => {
     const opened = 'COMPLETED open_shop: 成功：已打开商店：\n商店界面（SeedShop）。你的钱：3007g。';
     expect(extractEnvironmentHints(STATE, 20 * 60, [opened])).toContain('商店现在是开着的');

@@ -399,6 +399,14 @@ export function extractEnvironmentHints(
     urgent.push('商店现在是开着的：要买东西直接 buy({"item":"...","count":N})，买完再 close_menu；先关掉再 buy 会报「没有打开商店，先用 open_shop」');
   }
 
+  // 真机 2026-11-28 冬7 11:40：explore_mine 长动作执行中，模型连发 3 次 fight，
+  // 回执分别是「上一个动作（explore_mine…）还在执行」+ 被 repeat-guard 拦住的后两次。
+  // 拦住是对的，但白白浪费两轮决策。状态里其实已经写着「正在执行」——直接把可选项摊开。
+  const running = /【正在执行】\s*([A-Za-z_]+)\s*已经执行\s*(\d+)\s*分\s*(\d+)\s*秒/.exec(stateRaw);
+  if (running !== null) {
+    urgent.unshift(`现在有长动作在跑：${running[1]} 已执行 ${running[2]} 分 ${running[3]} 秒。它没结束前别的动作都会被拒——要么等它结束（结果会出现在 get_state 最前面），要么 cancel_action({}) 主动中止；别在这个窗口里发新动作`);
+  }
+
   if (/地点：Farm\b/.test(stateRaw)) {
     const farm = parseFarmSummary(stateRaw);
     const isWinter = /时间：第\d+年冬\d+日/.test(stateRaw);
