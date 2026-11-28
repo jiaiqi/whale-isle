@@ -510,6 +510,8 @@ export interface AutodriveEventView {
   intent?: string;
   status?: 'COMPLETED' | 'FAILED' | 'UNCERTAIN' | 'TIMEOUT' | 'ERROR';
   summary?: string;
+  /** ECO-01：状态没变的两种语义要在时间线上说清楚（改了界面 ≠ 游戏世界推进） */
+  effect?: 'verified-change' | 'not-applicable' | 'already-satisfied' | 'no-effect' | 'unknown';
   kind?: 'stuck' | 'heartbeat';
   detail?: string;
   delayMs?: number;

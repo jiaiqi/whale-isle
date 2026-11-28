@@ -1701,3 +1701,65 @@ describe('多季度稳定性：夜间自动界面短暂让路与节日冻结豁�
     expect(events.some((e) => e.type === 'watchdog' && e.kind === 'stuck')).toBe(false);
   });
 });
+
+describe('回执效果语义进事件流（ECO-01 / CHECKLIST C8）', () => {
+  it('adapter 判出的 effect 原样出现在 receipt 事件（no-effect / already-satisfied / verified-change）', async () => {
+    // 断言的是「Runner 把 classifyReceipt 的 effect 透出到事件」，不是再测一遍分类正则
+    // （分类本身有 receipt-effect.spec 的 16 个用例）。三值全带上是为了钉死
+    // 「成功」与「有进展」在事件流里是两个字段，缺一个下游就分不清夏26/夏27 的卡死形态。
+    const queue = [
+      { tool: 'clear_area', effect: 'already-satisfied', text: '成功：区域内没有可以清理的东西。' },
+      { tool: 'close_menu', effect: 'no-effect', text: '成功：已关闭。当前界面：无（可以自由行动）' },
+      { tool: 'water', effect: 'verified-change', text: '成功：浇了 3 株作物' },
+    ] as const;
+
+    const events: AutodriveEvent[] = [];
+    const adapter: GameAdapter = {
+      gameId: 'stardew',
+      displayName: '效果语义测试适配器',
+      unreachableMessage: 'down',
+      ping: async () => true,
+      transport: {
+        callTool: async (tool: string) => {
+          if (tool === 'get_state') return { kind: 'ok', text: STATE_OK, isError: false };
+          const hit = queue.find((q) => q.tool === tool);
+          return { kind: 'ok', text: hit?.text ?? `成功：${tool}`, isError: false };
+        },
+      },
+      extractClock: (text: string) => /时间：第\d+年[春夏秋冬]\d+日 \d{2}:\d{2}/.exec(text)?.[0] ?? null,
+      isLongAction: () => false,
+      classifyReceipt: ({ text, tool }: { text: string; tool: string }) => {
+        const hit = queue.find((q) => q.tool === tool);
+        return { status: 'COMPLETED', summary: `${tool}:${text}`, effect: hit?.effect };
+      },
+    };
+
+    const runner = new AutodriveRunner((event) => events.push(event), {
+      sleep: async () => undefined,
+      endpoint: 'http://mock/mcp',
+    }, adapter);
+    let step = 0;
+    runner.setPlanner({
+      name: 'effect-probe',
+      decide: async () => {
+        const next = queue[step];
+        if (next === undefined) return { kind: 'stop', reason: '三步已跑完' };
+        step += 1;
+        return { kind: 'act', tool: next.tool, args: {}, intent: `效果测试 ${next.tool}` };
+      },
+    });
+    await runner.start();
+    for (let i = 0; i < 60 && runner.isRunning(); i += 1) {
+      await new Promise((r) => setTimeout(r, 2));
+    }
+    await runner.stopAndWait();
+
+    const receipts = events.filter((e): e is Extract<AutodriveEvent, { type: 'receipt' }> => e.type === 'receipt');
+    for (const q of queue) {
+      const hit = receipts.find((e) => e.tool === q.tool);
+      expect(hit, `${q.tool} 没进事件流`).toBeDefined();
+      expect(hit?.effect, `${q.tool} 的 effect 被丢掉了`).toBe(q.effect);
+      expect(hit?.status).toBe('COMPLETED');
+    }
+  });
+});

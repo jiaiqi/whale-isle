@@ -819,6 +819,16 @@ export function GameGoalChain({ goals, activeIndex }: { goals: readonly string[]
   );
 }
 
+/**
+ * 效果徽标（ECO-01）：只标注「调用成功但世界没变」的两种形态——
+ * `no-effect`（改的是界面，如空区域清理/反复开合菜单）与 `already-satisfied`
+ * （世界本已满足，如没有需要浇水的作物）。其余值不占视觉噪音。
+ */
+const RECEIPT_EFFECT_HINT: Partial<Record<NonNullable<AutodriveEventView['effect']>, { label: string; color: string; note: string }>> = {
+  'no-effect': { label: '无实际进展', color: 'var(--amber)', note: '调用成功但没有推进游戏世界' },
+  'already-satisfied': { label: '世界已满足', color: 'var(--text-3)', note: '本来就不需要做，不是失败' },
+};
+
 /** 回执时间线（真实回执 + 状态筛选；data-receipt 供 E2E 断言） */
 export function GameReceiptTimeline({
   receipts,
@@ -857,10 +867,20 @@ export function GameReceiptTimeline({
       <div className="flex max-h-[56vh] flex-col gap-1.5 overflow-y-auto">
         {receipts.filter((r) => filter === 'all' || r.status === filter).slice(-40).reverse().map((r, i) => {
           const c = GAME_STATUS_COLOR[r.status ?? 'ERROR'] ?? GAME_STATUS_COLOR.ERROR!;
+          const effectHint = r.effect === undefined ? undefined : RECEIPT_EFFECT_HINT[r.effect];
           return (
-            <div key={i} data-receipt={r.status} className="border-l-2 py-1 pl-2.5 text-[11px]" style={{ borderColor: c.line }}>
+            <div key={i} data-receipt={r.status} data-receipt-effect={r.effect} className="border-l-2 py-1 pl-2.5 text-[11px]" style={{ borderColor: c.line }}>
               <span className="mono font-semibold" style={{ color: c.text }}>{GAME_STATUS_LABEL[r.status ?? 'ERROR'] ?? r.status}</span>
               <span className="ml-1.5" style={{ color: 'var(--text-1)' }}>{toolLabel(r.tool)}</span>
+              {effectHint !== undefined && (
+                <span
+                  className="ml-1.5 rounded-full px-1.5 py-0.5 text-[9px]"
+                  title={effectHint.note}
+                  style={{ border: `1px solid ${effectHint.color}`, color: effectHint.color }}
+                >
+                  {effectHint.label}
+                </span>
+              )}
               <div className="mt-0.5 line-clamp-2 text-[10px]" style={{ color: 'var(--text-3)' }}>{r.summary}</div>
             </div>
           );

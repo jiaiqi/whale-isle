@@ -16,6 +16,7 @@ import { GameCharacterControlLease, type GameCharacterControlLeaseState } from '
 import type { DayPlanItem } from './day-plan';
 import type { ChatStanceEmission, PlanEmission } from './llm-planner';
 import { parseGameState, RulePlanner, type Planner, type PlannerDecision } from './planner';
+import type { GameActionEffect } from './receipt-effect';
 import { actionSignature, judgeRepeat, stateDigest, type RepeatMemo } from './repeat-guard';
 import { BwfStateSectionCache } from './state-cache';
 
@@ -34,7 +35,11 @@ interface AutonomousPlannerHooks {
 export type AutodriveEvent =
   | { type: 'state'; clock: string; stamina: number; staminaMax: number; money: number; location: string; health?: number; healthMax?: number; freeSlots?: number }
   | { type: 'decision'; planner: string; tool: string; args: Record<string, unknown>; intent: string }
-  | { type: 'receipt'; tool: string; status: 'COMPLETED' | 'FAILED' | 'UNCERTAIN' | 'TIMEOUT' | 'ERROR'; summary: string }
+  /**
+   * 动作回执（ECO-01）：`status` 只说调用成不成功，`effect` 说真实世界有没有变化。
+   * effect 可选——非星露谷适配器与合成回执（chat_order/autodrive 等）不带，下游按 unknown 处理。
+   */
+  | { type: 'receipt'; tool: string; status: 'COMPLETED' | 'FAILED' | 'UNCERTAIN' | 'TIMEOUT' | 'ERROR'; summary: string; effect?: GameActionEffect }
   | { type: 'watchdog'; kind: 'stuck' | 'heartbeat'; detail: string }
   /** 多步目标生命周期（T-M6-57）：set/replaced/cancel/done，供 UI 目标条与徽标使用 */
   | { type: 'objective'; objective: string | null; reason: 'set' | 'replaced' | 'cancel' | 'done' }
@@ -545,7 +550,7 @@ export class AutodriveRunner {
             tool: keepalive.tool,
             errorMessage: keepaliveResult.kind === 'error' ? keepaliveResult.message : undefined,
           });
-          this.onEvent({ type: 'receipt', tool: keepalive.tool, status: keepaliveReceipt.status, summary: keepaliveReceipt.summary });
+          this.onEvent({ type: 'receipt', tool: keepalive.tool, status: keepaliveReceipt.status, summary: keepaliveReceipt.summary, effect: keepaliveReceipt.effect });
           this.sentinel.reset();
           continue;
         }
@@ -575,7 +580,7 @@ export class AutodriveRunner {
               errorMessage: result.kind === 'error' ? result.message : undefined,
             });
             recovered = receipt.status === 'COMPLETED';
-            this.onEvent({ type: 'receipt', tool: recovery.tool, status: receipt.status, summary: `卡死恢复（${recovery.tool}）：${receipt.summary}` });
+            this.onEvent({ type: 'receipt', tool: recovery.tool, status: receipt.status, summary: `卡死恢复（${recovery.tool}）：${receipt.summary}`, effect: receipt.effect });
           }
           this.lastMutationAt = clock();
           this.sentinel.reset();
@@ -680,7 +685,8 @@ export class AutodriveRunner {
         } else {
           this.planner.restoreObjectiveDone?.();
         }
-        this.onEvent({ type: 'receipt', tool: decision.tool, status: receipt.status, summary: receipt.summary });
+        // 事件流带 effect（ECO-01）：UI/浸泡脚本据此区分「做了但没推进」与「本来就不用做」
+        this.onEvent({ type: 'receipt', tool: decision.tool, status: receipt.status, summary: receipt.summary, effect: receipt.effect });
 
         // 全局防刷屏熔断（2026-11-24 真机）：同一 (tool + FAILED summary) 连续 ≥3 次且游戏时钟
         // 未推进 → 暂停 30s 并告警。这是任何规划器/兜底都失效时的最后一道网，绝不让事件流无限刷屏。
