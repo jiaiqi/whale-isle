@@ -25,8 +25,19 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('背包只剩 2 个空位');
   });
 
-  it('送礼回执给出偏好时把它摊开（真机 2026-11-28 冬12 07:00 乔迪）', () => {
-    const stateRaw = '时间：第1年冬12日 07:00（Thu）\n## 位置\n地点：FarmHouse';
+  it('低血 + 无回血食物 + 钱不够 → 把「商店这条路也走不通」摆出来（真机 2026-11-28 冬12 14:20）', () => {
+    const stateRaw = '时间：第1年冬12日 14:20（Fri）\n## 位置\n地点：UndergroundMine56\n金钱：7g';
+    const receipts = [
+      'FAILED fight: 失败：生命只剩 49/125，背包里没有能回血的食物（只有要交的 鬼鱼（社区中心"特色鱼类"要交），没舍得吃），赶紧撤退。挥了 0 下，打倒 0 只',
+    ];
+    const hints = extractEnvironmentHints(stateRaw, 14 * 60 + 20, receipts);
+    expect(hints).toContain('7g');
+    expect(hints).toContain('商店那条路现在也走不通');
+    // 金钱与低血两条要同时出现，不能只说其中一半
+    expect(hints).toContain('没有能回血的食物');
+  });
+
+  it('送礼回执给出偏好时把它摊开（真机 2026-11-28 冬12 07:00 乔迪）', () => {    const stateRaw = '时间：第1年冬12日 07:00（Thu）\n## 位置\n地点：FarmHouse';
     const receipts = [
       'FAILED give_gift: 失败：乔迪不喜欢花椰菜种子，送了好感会掉 20 点，没有送。背包里可以换：喜欢：紫水晶。真要这么做就再调用一次并传 force=true',
     ];
