@@ -689,16 +689,34 @@ describe('extractEnvironmentHints', () => {
       'COMPLETED gift_info: 成功：刘易斯（Lewis）生日：春7日，就是今天！生日礼物好感 x8，现在在 Town 好感 2 心（503 点），本周已送 0/2，今天还没送 最爱：蔬菜杂烩、琉璃山药、秋日恩赐、绿茶、辣椒 喜欢：[类别]花、防风草 讨厌：石英 背包里他不喜欢的：木材、石头、土豆种子',
       'FAILED give_gift: 失败：背包里没有可以送人的“蔬菜杂烩”。背包里能用的有：木材、石头、土豆种子、花椰菜种子',
     ]);
-    expect(hints).toContain('最爱的是');
+    // 文案重点改成「先点名不能送的」（春10 文森特实测：旧文案把这条埋在中段，模型照样送）
+    expect(hints).toContain('不能送');
+    expect(hints).toContain('他明确不喜欢的');
+    expect(hints).toContain('木材');
     expect(hints).toContain('蔬菜杂烩');
-    expect(hints).toContain('注定白跑');
     expect(hints).toContain('8 倍');
-    // 背包里有一件他最爱的 → 不该说注定白跑
+    // 背包里有一件他最爱的 → 不该说「不能送」
     const hasLoved = state.replace('1: 木材 x30', '1: 蔬菜杂烩 x1\n2: 木材 x30');
     const ok = extractEnvironmentHints(hasLoved, 16 * 60, [
       'COMPLETED gift_info: 成功：刘易斯（Lewis）生日：春7日 最爱：蔬菜杂烩、琉璃山药 背包里他不喜欢的：木材、石头',
     ]);
-    expect(ok).not.toContain('注定白跑');
+    expect(ok).not.toContain('不能送');
+  });
+
+  it('gift_info 已写明「背包里他不喜欢的」却仍会送错 → 「不能送」提到最前（春10 文森特蒲公英）', () => {
+    // 真机 2026-11-29 第2年春10 09:00：09:00:42 gift_info 回执**明写**
+    // 「背包里他不喜欢的：蒲公英、蒲公英、山洞萝卜 / 背包里他讨厌的：野山葵、白藻、绿藻」，
+    // 09:00:46 模型照样 give_gift(蒲公英 银星) → 「文森特不喜欢蒲公英，掉 160 点（生日 8 倍）」。
+    const state = '时间：第2年春10日 09:00\n金钱：110g  体力：270/270  生命：130/130\n## 位置\n地点：SamHouse\n## 背包（序号: 物品）\n1: 蒲公英\n2: 山洞萝卜\n3: 白藻\n4: 木材 x30\n背包空位：10 个（共 24 格）';
+    const hints = extractEnvironmentHints(state, 9 * 60, [
+      'COMPLETED gift_info: 成功：文森特（Vincent）生日：春10日，就是今天！生日礼物好感 x8 最爱：粉红蛋糕、葡萄、蔓越莓糖果、蜗牛、姜汁汽水 喜欢：黄水仙、绿宝石 讨厌：三倍浓缩咖啡、咖啡 背包里他不喜欢的：蒲公英、蒲公英、山洞萝卜 背包里他讨厌的：野山葵、白藻、绿藻',
+    ]);
+    expect(hints).toContain('不能送');
+    expect(hints).toContain('蒲公英');
+    expect(hints).toContain('白藻');
+    expect(hints).toContain('生日 8 倍');
+    // 「不能送」必须出现在「最爱」之前——旧文案把最爱的缺货摆在前面，重点被冲淡
+    expect(hints.indexOf('不能送')).toBeLessThan(hints.indexOf('他最爱'));
   });
 
   it('刚被拒的那一件就点名作废（不要求撞两次）——春7 刘易斯木材两次', () => {

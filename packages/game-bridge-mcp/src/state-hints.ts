@@ -558,7 +558,18 @@ export function extractEnvironmentHints(
     const bagAllDisliked = dislikedNames.some((d) => inBag(d));
     if (loved.length > 0 && lovedMissing.length === loved.length && bagAllDisliked) {
       const bagList = dislikedNames.filter((d) => inBag(d)).slice(0, 4);
-      mustFacts.push(`他最爱的是「${loved.join('、')}」，但背包里一件都没有；背包里的「${bagList.join('、')}」又都在他的讨厌清单里——这次送礼注定白跑（生日还是 ${/生日/.test(recentReceipts.slice(-8).join('\n')) ? '8 倍' : '普通'}代价）。别再从背包里挑了：要么先买到/做出他最爱的那样，要么这次就不送`);
+      // 真机 2026-11-29 第2年春10 09:00（文森特生日）：`gift_info` 回执**已经明写**
+      // 「背包里他不喜欢的：蒲公英、蒲公英、山洞萝卜」，8 秒后模型照样
+      // `give_gift(蒲公英 银星)` → 「文森特不喜欢蒲公英，掉 160 点（生日 8 倍）」。
+      // 上一版文案把「最爱都缺货」放在前面，把「哪几件不能送」埋在中间长句里，
+      // 110+ 字读下来重点被冲淡。改成**先点名不能送的**，再讲最爱缺货与结论。
+      const hateList = /背包里他讨厌的[：:]\s*([^\n]{1,120})/.exec(recentReceipts.slice(-8).join('\n'));
+      const hatedInBag = hateList === null ? [] : String(hateList[1]).split(/[、,，]/).map((s) => s.trim()).filter((s) => s !== '' && inBag(s)).slice(0, 4);
+      const vetoParts: string[] = [];
+      if (bagList.length > 0) vetoParts.push(`「${bagList.join('、')}」是他明确不喜欢的`);
+      if (hatedInBag.length > 0) vetoParts.push(`「${hatedInBag.join('、')}」是明确讨厌的`);
+      const isBirthday = /生日/.test(recentReceipts.slice(-8).join('\n'));
+      mustFacts.push(`不能送${vetoParts.length > 0 ? '：' + vetoParts.join('，') : ''}——送了就是赔好感${isBirthday ? '（生日 8 倍）' : ''}。他最爱「${loved.join('、')}」，背包里一件都没有：先弄到其中一样再送，弄不到这次就别送，别在背包里挨个试`);
     }
   }
 
