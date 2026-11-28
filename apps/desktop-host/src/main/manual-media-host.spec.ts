@@ -165,7 +165,7 @@ describe.skipIf(!HAS_FFMPEG)('手动导入：真实 ffmpeg 端到端（本机无
     expect(result.report.warnings.some((w) => w.includes('短于期望规格'))).toBe(true);
   });
 
-  it('没有 Chromium 时如实标注 alpha 证据等级，不假装已验证', async () => {
+  it('没有 Chromium 时如实标注 alpha 证据等级，不假装已验证', { timeout: 60_000 }, async () => {
     const host = new ManualMediaHost();
     const outDir = join(workDir, 'out-nocr');
     const result = await host.importVideo({

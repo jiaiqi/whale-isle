@@ -850,3 +850,23 @@
 | V2-P2-11N 面板人眼验收（版式/文案/交互） | `[REAL-DEVICE]` | ⏳ 未做——本轮只验「编译得对、显示得全、状态如实」，**没人眼看**这屏好不好用 |
 | V2-P2-11N 本地生成适配器 | — | ⏳ 未做且**待 Owner 拍板**——契约与闸门已就位（`local-video-local` / `MediaVideoProviderCapability`），**适配器零**；届时须如实标注 `verifiedStatus`，**不得把「装上了」当成「能出片」** |
 | V2-P2-11 视频生成 Provider 指定 | — | 🔴 **未指定**，需已授权 API / 凭据状态 / 首期预算上限；**在指定前不得批量消耗付费额度** |
+
+## 2026-11-29 批次（V2-P2-11O 小星 114 项动作清单 · Owner 逐项确认稿）
+
+### Mock/沙盒/宿主 E2E 已通过项
+
+| 项 | 等级 | 证据 | 日期 |
+| --- | --- | --- | --- |
+| V2-P2-11O 审阅稿覆盖 SSOT 全部待确认条目 | `[SIMULATION]` | `packages/pet-renderer/src/xiaoxing-ratification-sheet.spec.ts` **7/7**：两产物存在且非空／覆盖集合与 SSOT 中 `ownerConfirm` 非空的 **19 项**严格相等（不多不少）／类型派生计数锁定 **命名 9 / 角色专属替换 4 / 约束 6**／每项的 actionId、displayName、ownerConfirm 原文在 HTML 与 Markdown 里**逐字可查**／交互页是**活页**（19 张卡 × 3 个决定控件 + 19 个备注框 + 暂存 + 导出）／Markdown 表格 19 行 + 19 小节且序号顺序与 SSOT 一致／**诚实性**：两产物都自述「尚未」且不含「已冻结 / 已通过确认 / Owner 已确认」误标 | 2026-11-29 |
+| V2-P2-11O 生成器幂等 | `[SIMULATION]` | `node tools/scripts/gen-xiaoxing-ratification-sheet.mjs` 连跑两次，两产物 sha256 **逐字节一致**（`ratification-sheet.html` = `6770b6c7b700…`，`V2-P2-11-owner-ratification-sheet.md` = `c2b5d798c555…`）——不含时间戳，重跑不把工作区弄脏 | 2026-11-29 |
+| V2-P2-11O 交互页真实 Chrome 行为 | `[E2E-HOST]` | 真实浏览器（本地静态服务 `127.0.0.1:18799`）实测：① 页面自包含加载，19 张卡片 × 3 个决定控件 + 19 个备注框齐全；② 勾选任一项 → 进度 `0 / 19` → `1 / 19`，`localStorage` 写入 `{index:{decision,note}}`；③ 「全部标记为同意」→ 进度 `19 / 19 · 可导出`、19 条决策落盘；④ **刷新页面后决定仍在**（19 个 radio 仍 checked）；⑤ 「需改名」+ 备注「星尘旋舞」持久化到第 28 项；⑥ 「复制确认结果」→ 提示「已复制确认结果，请粘贴回会话」（导出函数执行无异常）；⑦ 控制台**无 JS 错误**（仅 favicon 404，与页面无关） | 2026-11-29 |
+
+### 待人类宿主真机验收项
+
+| 项 | 等级 | 说明 |
+| --- | --- | --- |
+| V2-P2-11O 19 项逐项拍板 | `[REAL-DEVICE]` | ⏳ **未做——且只能 Owner 做**：19 项**全部仍未决**（`ownerConfirm` 非空），清单 `status` 仍是 `DRAFT_AWAITING_OWNER_RATIFICATION`；本轮只是把成本降到「点 19 个按钮 + 贴回一段 Markdown」，**拍板本身没有任何替代方案** |
+| V2-P2-11O 审阅稿写回 SSOT | `[REAL-DEVICE]` | ⏳ 未做——审阅稿**刻意不自动写回**：确认后需人工改 `displayName` / `staging`、清空已确认项的 `ownerConfirm`、改 `status`，再重跑 `pnpm gen:xiaoxing-action-list` 与 `pnpm export:xiaoxing`；**写回路径本轮未走通一次** |
+| V2-P2-11O 导出结果被真实采纳 | `[REAL-DEVICE]` | ⏳ 未做——本轮只验证了导出函数**能跑通**，导出的 Markdown **从未被贴回会话并被采纳** |
+| V2-P2-11O 页面人眼验收（版式 / 文案 / 交互） | `[REAL-DEVICE]` | ⏳ 未做——只验功能与状态，**没人眼看**这页好不好用；「需改名」的新名需 Owner 手写，仓库不预置 |
+| V2-P2-11O `localStorage` 跨设备行为 | `[REAL-DEVICE]` | ⏳ 未做且**按设计如此**——暂存只在本机浏览器（换机器或清缓存会丢，页面已写明）；若 Owner 需跨机协作须另做导出 / 导入路径 |

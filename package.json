@@ -24,6 +24,7 @@
     "prepare": "git config core.hooksPath .githooks || true",
     "gen:pet-manifest": "tsx tools/scripts/gen-pet-manifest.mjs",
     "gen:xiaoxing-action-list": "tsx tools/scripts/gen-xiaoxing-action-list.mjs",
+    "ratify:xiaoxing": "node tools/scripts/gen-xiaoxing-ratification-sheet.mjs",
     "export:xiaoxing": "tsx tools/scripts/export-xiaoxing-prompts.ts",
     "import:xiaoxing": "tsx tools/scripts/import-xiaoxing-video.ts",
     "sync:pet-packs": "node tools/scripts/sync-pet-packs.mjs",

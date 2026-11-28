@@ -1,5 +1,8 @@
 # Whale Isle V2 需求追踪矩阵（Requirements Traceability Matrix）
 
+> 2026-11-29 02:40 V2-P2-11O（`IMPLEMENTED_UNVERIFIED`，V2-P2-11 子切片）：小星 114 项动作清单 V2.0 的 **Owner 逐项确认稿**落地（`tools/scripts/gen-xiaoxing-ratification-sheet.mjs` → 自包含交互页 + 人可读 Markdown 清单）。**本表 `REQ-*` 行未变**——11O 是清单冻结前的人工确认工具，不新增产品面；验收以 ROADMAP `V2-P2-11O` 条目与 [审阅稿](./evidence/V2-P2-11-owner-ratification-sheet.md) 为准。**19 项仍全部未决**（`ownerConfirm` 非空），清单 `status` 仍是 `DRAFT_AWAITING_OWNER_RATIFICATION`；审阅稿不自动写回 SSOT，拍板只能 Owner 做。
+
+
 > 2026-11-28 13:14 V2-P4-01：夏26真实出现重复空区域成功回执，提示层新增最近5条内的重复空结果次数与原文事实；保留COMPLETED，不改执行状态、不指定后续工具，提醒模型核对位置、范围与真实资源变化。新增回归，完整提交门禁待执行；真实效果需过夜后载入，当前运行仍b92acdb。证据见 docs/v2/evidence/P4-01-empty-result-context.md。
 
 > V2-P4-01 桌宠可读性/稳定性续修：status不再豁免容量测量；renderer过期请求不得销毁新实例，旧播放回调不得消费新队列，动作音频释放绑定拥有者。Electron三泡回归覆盖默认/1.4字号与逐页全文，角色回归覆盖旧视频延迟、并发重载及旧动作延迟；真实重影与夏26后溢出继续观察。

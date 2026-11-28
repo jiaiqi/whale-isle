@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang='zh-CN'>
+<head>
+<meta charset='utf-8' />
+<meta name='viewport' content='width=device-width, initial-scale=1' />
+<title>小星 114 项动作清单 V2.0 · Owner 逐项确认审阅稿</title>
+<style>
+:root {
+  --deep: #414C99; --violet: #8371CE; --nebula: #D5B5ED;
+  --white: #F6F1FF; --gold: #EAC36A; --cyan: #A4DCEB;
+  --ink: #2A2450; --muted: #6B6690; --line: #E4DDF5;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 32px 28px 72px;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  background: linear-gradient(180deg, #FAF8FF 0%, #F1EDFB 100%);
+  color: var(--ink);
+}
+.wrap { max-width: 1080px; margin: 0 auto; }
+h1 { font-size: 23px; margin: 0 0 8px; letter-spacing: .3px; }
+h1 span { color: var(--violet); }
+h2 { font-size: 16px; margin: 26px 0 8px; color: var(--deep); }
+.sub { color: var(--muted); font-size: 12.5px; line-height: 1.8; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: #F3EFFC; border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; font-size: 11.5px; }
+.banner { background: #FFF7EC; border: 1px solid #F0D9B4; border-left: 4px solid #C4761A; border-radius: 10px; padding: 14px 18px; font-size: 13px; line-height: 1.9; margin: 18px 0; }
+.banner b { color: #A85F13; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin: 16px 0; }
+.stat { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.stat .num { font-size: 22px; font-weight: 800; color: var(--deep); }
+.stat .lbl { font-size: 11px; color: var(--muted); }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 22px; }
+button { font: inherit; font-size: 12.5px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--deep); background: var(--deep); color: #fff; cursor: pointer; }
+button:hover { filter: brightness(1.08); }
+button.ghost { background: #fff; color: var(--deep); }
+.toolbar .hint { font-size: 11.5px; color: var(--muted); }
+#flash { font-size: 12px; color: #2E8B57; opacity: 0; transition: opacity .3s; }
+.item { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-bottom: 16px; box-shadow: 0 2px 10px rgba(65,76,153,.05); }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.ord { font-weight: 800; color: #fff; background: var(--deep); border-radius: 8px; padding: 2px 9px; font-size: 12px; }
+.idx { font-size: 11.5px; color: var(--muted); }
+.kind { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 10px; color: #fff; background: var(--muted); }
+.kind.k-1 { background: var(--violet); }
+.kind.k-2 { background: var(--deep); }
+.kind.k-3 { background: #C4761A; }
+.batch { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
+.names { display: flex; align-items: stretch; gap: 12px; flex-wrap: wrap; }
+.nm { flex: 1 1 240px; background: #FAF8FF; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.nm .k { display: block; font-size: 10.5px; color: var(--muted); margin-bottom: 4px; }
+.nm b { font-size: 14px; word-break: break-all; }
+.nm.new { background: #F3EFFC; border-color: #D9CDF4; }
+.arrow { align-self: center; font-size: 18px; color: var(--violet); font-weight: 800; }
+.why { margin: 12px 0; background: #FFF7EC; border-left: 3px solid #EAC36A; border-radius: 8px; padding: 10px 12px; }
+.why .k, .acc .k, .decision .k { display: block; font-size: 10.5px; color: var(--muted); margin-bottom: 4px; }
+.why p { margin: 0; font-size: 13px; line-height: 1.75; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+td { padding: 4px 0; vertical-align: top; }
+td:first-child { color: var(--muted); width: 30%; }
+.specs { margin: 10px 0; }
+.warn { color: #C4761A; font-weight: 700; }
+.acc ul { margin: 4px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.7; }
+.dim { color: var(--muted); }
+.decision { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.decision .k { width: 100%; }
+.decision label { font-size: 12.5px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.decision textarea { flex: 1 1 260px; font: inherit; font-size: 12.5px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
+.notes { margin-top: 28px; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--violet); border-radius: 10px; padding: 16px 20px; font-size: 13px; line-height: 1.9; }
+.notes ol, .notes ul { margin: 6px 0 0; padding-left: 20px; }
+.notes p { margin: 6px 0; }
+@media print { .toolbar button { display: none; } }
+</style>
+</head>
+<body>
+<div class='wrap'>
+<header>
+<h1>小星（双子星灵 Astral Gemini）· <span>114 项动作清单 V2.0 · Owner 逐项确认审阅稿</span></h1>
+<div class='sub'>
+工单 V2-P2-11O · 事实源 <code>packages/pet-renderer/assets/gemini-astral/action-list-v2.json</code>（schemaVersion 2.0）
+· 清单状态 <code>DRAFT_AWAITING_OWNER_RATIFICATION</code>
+· 本页无外部依赖，双击即可打开；你的决定暂存在本机浏览器 localStorage。
+</div>
+</header>
+
+<section class='banner'>
+<b>诚实边界：</b>本页是<b>审阅稿</b>，<b>不是</b>已确认结论。清单里带 <code>ownerConfirm</code> 的 <b>19</b> 项
+尚未经 Owner 逐项拍板（命名 9 · 角色专属替换 4 · 约束 6）。
+页面上的决定<b>不会</b>自动写回清单文件 —— 确认后需人工写回 <code>displayName</code> / <code>staging</code>、
+清空已确认项的 <code>ownerConfirm</code>、把清单 <code>status</code> 改为已确认，再重跑 
+<code>pnpm gen:xiaoxing-action-list</code> 与 <code>pnpm export:xiaoxing</code>。
+</section>
+
+<section class='stats'>
+<div class='stat'><span class='num'>19</span><span class='lbl'>待确认项</span></div>
+<div class='stat'><span class='num'>9</span><span class='lbl'>命名替换</span></div>
+<div class='stat'><span class='num'>4</span><span class='lbl'>角色专属替换</span></div>
+<div class='stat'><span class='num'>6</span><span class='lbl'>额外约束</span></div>
+<div class='stat'><span class='num' id='progress'>0 / 19</span><span class='lbl'>我的决定</span></div>
+</section>
+
+<section class='toolbar'>
+<button type='button' id='btn-all'>全部标记为「同意」</button>
+<button type='button' id='btn-export'>下载确认结果（Markdown）</button>
+<button type='button' id='btn-copy' class='ghost'>复制确认结果</button>
+<button type='button' id='btn-reset' class='ghost'>清空我的决定</button>
+<span id='flash'></span>
+<span class='hint'>决定仅存在本机浏览器；换机器或清缓存会丢，请及时下载导出。</span>
+</section>
+
+<main id='list'>
+<article class='item' data-key='2' data-index='2' data-action='螃蟹走路' data-name='螃蟹式横挪' data-kind='命名'>
+<div class='head'>
+<span class='ord'>#1</span>
+<span class='idx'>清单序号 2</span>
+<span class='kind k-1'>命名</span>
+<span class='batch'>B1-核心槽位</span>
+</div>
+<div class='names'>
+<div class='nm old'><span class='k'>原资产名（dsh-pet 语义对照键）</span><b>螃蟹走路</b></div>
+<div class='arrow'>→</div>
+<div class='nm new'><span class='k'>小星显示名（拟）</span><b>螃蟹式横挪</b></div>
+</div>
+<div class='why'><span class='k'>判定说明（SSOT ownerConfirm 原文）</span><p>**命名**：螃蟹走路 → 螃蟹式横挪（保留诙谐步态）</p></div>
+<div class='specs'><table>
+<tr><td>placement / kind</td><td>slot · DIRECTIONAL</td></tr>
+<tr><td>actionState</td><td>walk</td></tr>
+<tr><td>触发</td><td>patrol_move · 已接线（巡逻）</td></tr>
+<tr><td>表情 / 视角 / 场景</td><td>俏皮眨眼 · 侧面 · 草地</td></tr>
+<tr><td>道具</td><td>无</td></tr>
+<tr><td>staging</td><td>侧向横挪，双丸子头随惯性晃；脚底贴地不滑步</td></tr>
+<tr><td>时长 / fps / 权重</td><td>10042 ms · 24 fps · weight 1</td></tr>
+<tr><td>audioPolicy / 冷却 / 可打断</td><td>none · 0 ms · 是</td></tr>
+<tr><td>mirrorAllowed</td><td><b class='warn'>false（禁镜像）</b></td></tr>
+</table></div>
+<div class='acc'><span class='k'>单项验收点</span><ul><li class='dim'>沿用全局验收基线，无额外单项验收点</li></ul></div>
+<div class='decision'>
+<span class='k'>Owner 决定</span>
+<label><input type='radio' name='d2' value='approve' /> 同意</label>
+<label><input type='radio' name='d2' value='rename' /> 需改名</label>
+<label><input type='radio' name='d2' value='reject' /> 驳回</label>
+<textarea rows='2' placeholder='需改名时写新名；驳回时写原因；同意可留空'></textarea>
+</div>
+</article>
+<article class='item' data-key='11' data-index='11' data-action='女仆屈膝礼仪' data-name='屈膝星空礼仪' data-kind='命名'>
+<div class='head'>
+<span class='ord'>#2</span>
+<span class='idx'>清单序号 11</span>
+<span class='kind k-1'>命名</span>
+<span class='batch'>B1-核心槽位</span>
+</div>
+<div class='names'>
+<div class='nm old'><span class='k'>原资产名（dsh-pet 语义对照键）</span><b>女仆屈膝礼仪</b></div>
+<div class='arrow'>→</div>
+<div class='nm new'><span class='k'>小星显示名（拟）</span><b>屈膝星空礼仪</b></div>
+</div>
+<div class='why'><span class='k'>判定说明（SSOT ownerConfirm 原文）</span><p>**命名**：女仆 → 星空魔法少女（礼仪语义不变）</p></div>
+<div class='specs'><table>
+<tr><td>placement / kind</td><td>slot · ONE_SHOT</td></tr>
+<tr><td>actionState</td><td>happy_maid</td></tr>
+<tr><td>触发</td><td>voice_speak · 宿主侧事件已存在，当前走情绪映射</td></tr>
+<tr><td>表情 / 视角 / 场景</td><td>端庄微笑 · 正面 · 星夜室内</td></tr>
+<tr><td>道具</td><td>无</td></tr>
+<tr><td>staging</td><td>屈膝同时双手交叠于腰前，双星徽记正对镜头</td></tr>
+<tr><td>时长 / fps / 权重</td><td>10042 ms · 24 fps · weight 1</td></tr>
+<tr><td>audioPolicy / 冷却 / 可打断</td><td>none · 0 ms · 是</td></tr>
+<tr><td>mirrorAllowed</td><td><b class='warn'>false（禁镜像）</b></td></tr>
+</table></div>
+<div class='acc'><span class='k'>单项验收点</span><ul><li class='dim'>沿用全局验收基线，无额外单项验收点</li></ul></div>
+<div class='decision'>
+<span class='k'>Owner 决定</span>
+<label><input type='radio' name='d11' value='approve' /> 同意</label>
+<label><input type='radio' name='d11' value='rename' /> 需改名</label>
+<label><input type='radio' name='d11' value='reject' /> 驳回</label>
+<textarea rows='2' placeholder='需改名时写新名；驳回时写原因；同意可留空'></textarea>
+</div>
+</article>
+<article class='item' data-key='12' data-index='12' data-action='优雅女仆舞' data-name='优雅星舞' data-kind='命名'>
+<div class='head'>
+<span class='ord'>#3</span>
+<span class='idx'>清单序号 12</span>
+<span class='kind k-1'>命名</span>
+<span class='batch'>B1-核心槽位</span>
+</div>
+<div class='names'>
+<div class='nm old'><span class='k'>原资产名（dsh-pet 语义对照键）</span><b>优雅女仆舞</b></div>
+<div class='arrow'>→</div>
+<div class='nm new'><span class='k'>小星显示名（拟）</span><b>优雅星舞</b></div>
+</div>
+<div class='why'><span class='k'>判定说明（SSOT ownerConfirm 原文）</span><p>**命名**：女仆舞 → 星舞</p></div>
+<div class='specs'><table>
+<tr><td>placement / kind</td><td>slot · ONE_SHOT</td></tr>
+<tr><td>actionState</td><td>happy_maid</td></tr>
+<tr><td>触发</td><td>voice_speak · 宿主侧事件已存在，当前走情绪映射</td></tr>
+<tr><td>表情 / 视角 / 场景</td><td>优雅 · 正面 · 小舞台</td></tr>
+<tr><td>道具</td><td>无</td></tr>
+<tr><td>staging</td><td>旋身时披肩左肩不脱落；裙摆与尾迹同相</td></tr>
+<tr><td>时长 / fps / 权重</td><td>10042 ms · 24 fps · weight 1</td></tr>
+<tr><td>audioPolicy / 冷却 / 可打断</td><td>none · 0 ms · 是</td></tr>
+<tr><td>mirrorAllowed</td><td><b class='warn'>false（禁镜像）</b></td></tr>
+</table></div>
+<div class='acc'><span class='k'>单项验收点</span><ul><li class='dim'>沿用全局验收基线，无额外单项验收点</li></ul></div>
+<div class='decision'>
+<span class='k'>Owner 决定</span>
+<label><input type='radio' name='d12' value='approve' /> 同意</label>
+<label><input type='radio' name='d12' value='rename' /> 需改名</label>
+<label><input type='radio' name='d12' value='reject' /> 驳回</label>
+<textarea rows='2' placeholder='需改名时写新名；驳回时写原因；同意可留空'></textarea>
+</div>
+</article>
+<article class='item' data-key='19' data-index='19' data-action='用鲸鱼尾巴拍打地面' data-name='用猫尾拍打地面' data-kind='角色专属替换'>
+<div class='head'>
+<span class='ord'>#4</span>
+<span class='idx'>清单序号 19</span>
+<span class='kind k-2'>角色专属替换</span>
+<span class='batch'>B1-核心槽位</span>
+</div>
+<div class='names'>
+<div class='nm old'><span class='k'>原资产名（dsh-pet 语义对照键）</span><b>用鲸鱼尾巴拍打地面</b></div>
+<div class='arrow'>→</div>
+<div class='nm new'><span class='k'>小星显示名（拟）</span><b>用猫尾拍打地面</b></div>
+</div>
+<div class='why'><span class='k'>判定说明（SSOT ownerConfirm 原文）</span><p>**角色专属替换**：大肥鱼尾 → 蓬松猫尾</p></div>
+<div class='specs'><table>
+<tr><td>placement / kind</td><td>slot · ONE_SHOT</td></tr>
+<tr><td>actionState</td><td>rage_spray</td></tr>
+<tr><td>触发</td><td>pet_bump · **已接线**：剧本通道已在跑（V2-P2-11C）</td></tr>
+<tr><td>表情 / 视角 / 场景</td><td>不满 · 背面 · 星夜室内</td></tr>
+<tr><td>道具</td><td>无</td></tr>
+<tr><td>staging</td><td>蓬松猫尾拍地（**大肥鱼尾 → 猫尾**，属角色专属替换项）</td></tr>
+<tr><td>时长 / fps / 权重</td><td>10042 ms · 24 fps · weight 1</td></tr>
+<tr><td>audioPolicy / 冷却 / 可打断</td><td>none · 0 ms · 是</td></tr>
+<tr><td>mirrorAllowed</td><td><b class='warn'>false（禁镜像）</b></td></tr>
+</table></div>
+<div class='acc'><span class='k'>单项验收点</span><ul><li class='dim'>沿用全局验收基线，无额外单项验收点</li></ul></div>
+<div class='decision'>
+<span class='k'>Owner 决定</span>
+<label><input type='radio' name='d19' value='approve' /> 同意</label>
+<label><input type='radio' name='d19' value='rename' /> 需改名</label>
+<label><input type='radio' name='d19' value='reject' /> 驳回</label>
+<textarea rows='2' placeholder='需改名时写新名；驳回时写原因；同意可留空'></textarea>
+</div>
+</article>
+<article class='item' data-key='28' data-index='28' data-action='小提琴演奏' data-name='星弦演奏' data-kind='命名'>
+<div class='head'>
+<span class='ord'>#5</span>
+<span class='idx'>清单序号 28</span>
+<span class='kind k-1'>命名</span>
+<span class='batch'>B1-核心槽位</span>
+</div>
+<div class='names'>
+<div class='nm old'><span class='k'>原资产名（dsh-pet 语义对照键）</span><b>小提琴演奏</b></div>
+<div class='arrow'>→</div>
+<div class='nm new'><span class='k'>小星显示名（拟）</span><b>星弦演奏</b></div>
+</div>
+<div class='why'><span class='k'>判定说明（SSOT ownerConfirm 原文）</span><p>**命名**：小提琴 → 星弦</p></div>
+<div class='specs'><table>
+<tr><td>placement / kind</td><td>slot · ONE_SHOT</td></tr>
+<tr><td>actionState</td><td>sing_stage</td></tr>
+<tr><td>触发</td><td>music_start · 宿主侧事件已存在，当前走情绪映射</td></tr>
+<tr><td>表情 / 视角 / 场景</td><td>陶醉 · 正面 · 小舞台</td></tr>
+<tr><td>道具</td><td>星弦琴</td></tr>
+<tr><td>staging</td><td>弓法换弦时星屑随弓毛飘散</td></tr>
+<tr><td>时长 / fps / 权重</td><td>10042 ms · 24 fps · weight 1</td></tr>
+<tr><td>audioPolicy / 冷却 / 可打断</td><td>none · 0 ms · 是</td></tr>
+<tr><td>mirrorAllowed</td><td><b class='warn'>false（禁镜像）</b></td></tr>
+</table></div>
+<div class='acc'><span class='k'>单项验收点</span><ul><li class='dim'>沿用全局验收基线，无额外单项验收点</li></ul></div>
+<div class='decision'>
+<span class='k'>Owner 决定</span>
+<label><input type='radio' name='d28' value='approve' /> 同意</label>
+<label><input type='radio' name='d28' value='rename' /> 需改名</label>
+<label><input type='radio' name='d28' value='reject' /> 驳回</label>
+<textarea rows='2' placeholder='需改名时写新名；驳回时写原因；同意可留空'></textarea>
+</div>
+</article>
+<article class='item' data-key='32' data-index='32' data-action='可爱宅舞' data-name='可爱宅舞' data-kind='约束'>
+<div class='head'>
+<span class='ord'>#6</span>
+<span class='idx'>清单序号 32</span>
+<span class='kind k-3'>约束</span>
+<span class='batch'>B1-核心槽位</span>
+</div>
+<div class='names'>
+<div class='nm old'><span class='k'>原资产名（dsh-pet 语义对照键）</span><b>可爱宅舞</b></div>
+<div class='arrow'>→</div>
+<div class='nm new'><span class='k'>小星显示名（拟）</span><b>可爱宅舞</b></div>
+</div>
+<div class='why'><span class='k'>判定说明（SSOT ownerConfirm 原文）</span><p>手势**必须重写**（星形手势 + 猫爪手），不得复用大肥鱼手势正文</p></div>
+<div class='specs'><table>
+<tr><td>placement / kind</td><td>slot · ONE_SHOT</td></tr>
+<tr><td>actionState</td><td>sing_stage</td></tr>
+<tr><td>触发</td><td>music_start · 宿主侧事件已存在，当前走情绪映射</td></tr>
+<tr><td>表情 / 视角 / 场景</td><td>元气 · 正面 · 小舞台</td></tr>
+<tr><td>道具</td><td>无</td></tr>
+<tr><td>staging</td><td>宅舞手势固定：星形手势 + 猫爪手；**不得复用大肥鱼手势正文**</td></tr>
+<tr><td>时长 / fps / 权重</td><td>10042 ms · 24 fps · weight 1</td></tr>
+<tr><td>audioPolicy / 冷却 / 可打断</td><td>none · 0 ms · 是</td></tr>
+<tr><td>mirrorAllowed</td><td><b class='warn'>false（禁镜像）</b></td></tr>
+</table></div>
+<div class='acc'><span class='k'>单项验收点</span><ul><li>手势为星形 + 猫爪手，**不得复用大肥鱼手势正文**</li></ul></div>
+<div class='decision'>
+<span class='k'>Owner 决定</span>
+<label><input type='radio' name='d32' value='approve' /> 同意</label>
+<label><input type='radio' name='d32' value='rename' /> 需改名</label>
+<label><input type='radio' name='d32' value='reject' /> 驳回</label>
+<textarea rows='2' placeholder='需改名时写新名；驳回时写原因；同意可留空'></textarea>
+</div>
+</article>
+<article class='item' data-key='38' data-index='38' data-action='睡觉-开始' data-name='睡觉-开始' data-kind='约束'>
+<div class='head'>
+<span class='ord'>#7</span>
+<span class='idx'>清单序号 38</span>
+<span class='kind k-3'>约束</span>
+<span class='batch'>B0-管线验证</span>
+</div>
+<div class='names'>
+<div class='nm old'><span class='k'>原资产名（dsh-pet 语义对照键）</span><b>睡觉-开始</b></div>
+<div class='arrow'>→</div>
+<div class='nm new'><span class='k'>小星显示名（拟）</span><b>睡觉-开始</b></div>
+</div>
+<div class='why'><span class='k'>判定说明（SSOT ownerConfirm 原文）</span><p>三段首段：一次性，播完自动接循环段（V2-P2-11E 已真机跑通）</p></div>
+<div class='specs'><table>
+<tr><td>placement / kind</td><td>slot · ENTER</td></tr>
+<tr><td>actionState</td><td>sleep_mute</td></tr>
+<tr><td>触发</td><td>sleep_enter · **已接线**：睡眠三段（V2-P2-11E 真机验收通过）</td></tr>
+<tr><td>表情 / 视角 / 场景</td><td>闭眼安睡 · 3/4 侧 · 卧室</td></tr>
+<tr><td>道具</td><td>无</td></tr>
+<tr><td>staging</td><td>**入睡过渡**：躺下→合眼，一次性；播完自动接循环段</td></tr>
+<tr><td>时长 / fps / 权重</td><td>10042 ms · 24 fps · weight 1</td></tr>
+<tr><td>audioPolicy / 冷却 / 可打断</td><td>none · 0 ms · 是</td></tr>
+<tr><td>mirrorAllowed</td><td><b class='warn'>false（禁镜像）</b></td></tr>
+</table></div>
+<div class='acc'><span class='k'>单项验收点</span><ul><li class='dim'>沿用全局验收基线，无额外单项验收点</li></ul></div>
+<div class='decision'>
+<span class='k'>Owner 决定</span>
+<label><input type='radio' name='d38' value='approve' /> 同意</label>
+<label><input type='radio' name='d38' value='rename' /> 需改名</label>
+<label><input type='radio' name='d38' value='reject' /> 驳回</label>
+<textarea rows='2' placeholder='需改名时写新名；驳回时写原因；同意可留空'></textarea>
+</div>
+</article>
+<article class='item' data-key='50' data-index='50' data-action='写福字' data-name='写星愿签' data-kind='命名'>
+<div class='head'>
+<span class='ord'>#8</span>
+<span class='idx'>清单序号 50</span>
+<span class='kind k-1'>命名</span>
+<span class='batch'>B4-节庆</span>
+</div>
+<div class='names'>
+<div class='nm old'><span class='k'>原资产名（dsh-pet 语义对照键）</span><b>写福字</b></div>
+<div class='arrow'>→</div>
+<div class='nm new'><span class='k'>小星显示名（拟）</span><b>写星愿签</b></div>
+</div>
+<div class='why'><span class='k'>判定说明（SSOT ownerConfirm 原文）</span><p>**命名**：福字 → 星愿签（节庆写字语义不变）</p></div>
+<div class='specs'><table>
+<tr><td>placement / kind</td><td>ambient · ONE_SHOT</td></tr>
+<tr><td>actionState</td><td>—（氛围池）</td></tr>
+<tr><td>触发</td><td>ambient_idle · 已接线（氛围空闲链）</td></tr>
+<tr><td>表情 / 视角 / 场景</td><td>专注 · 3/4 侧 · 年末案几</td></tr>
+<tr><td>道具</td><td>星愿签与笔</td></tr>
+<tr><td>staging</td><td>写星愿签；字形用星轨而非「福」字</td></tr>
+<tr><td>时长 / fps / 权重</td><td>10042 ms · 24 fps · weight 12</td></tr>
+<tr><td>audioPolicy / 冷却 / 可打断</td><td>none · 0 ms · 是</td></tr>
+<tr><td>mirrorAllowed</td><td><b class='warn'>false（禁镜像）</b></td></tr>
+</table></div>
+<div class='acc'><span class='k'>单项验收点</span><ul><li class='dim'>沿用全局验收基线，无额外单项验收点</li></ul></div>
+<div class='decision'>
+<span class='k'>Owner 决定</span>
+<label><input type='radio' name='d50' value='approve' /> 同意</label>
+<label><input type='radio' name='d50' value='rename' /> 需改名</label>
+<label><input type='radio' name='d50' value='reject' /> 驳回</label>
+<textarea rows='2' placeholder='需改名时写新名；驳回时写原因；同意可留空'></textarea>
+</div>
+</article>
+<article class='item' data-key='52' data-index='52' data-action='动物环绕' data-name='星灵小兽环绕' data-kind='命名'>
+<div class='head'>
+<span class='ord'>#9</span>
+<span class='idx'>清单序号 52</span>
+<span class='kind k-1'>命名</span>
+<span class='batch'>B3-长尾氛围</span>
+</div>
+<div class='names'>
+<div class='nm old'><span class='k'>原资产名（dsh-pet 语义对照键）</span><b>动物环绕</b></div>
+<div class='arrow'>→</div>
+<div class='nm new'><span class='k'>小星显示名（拟）</span><b>星灵小兽环绕</b></div>
+</div>
+<div class='why'><span class='k'>判定说明（SSOT ownerConfirm 原文）</span><p>**命名**：动物 → 星灵小兽</p></div>
+<div class='specs'><table>
+<tr><td>placement / kind</td><td>ambient · ONE_SHOT</td></tr>
+<tr><td>actionState</td><td>—（氛围池）</td></tr>
+<tr><td>触发</td><td>ambient_idle · 已接线（氛围空闲链）</td></tr>
+<tr><td>表情 / 视角 / 场景</td><td>好奇 · 正面 · 草地</td></tr>
+<tr><td>道具</td><td>无</td></tr>
+<tr><td>staging</td><td>数只小星灵绕身飞，猫尾跟着转</td></tr>
+<tr><td>时长 / fps / 权重</td><td>10042 ms · 24 fps · weight 10</td></tr>
+<tr><td>audioPolicy / 冷却 / 可打断</td><td>none · 0 ms · 是</td></tr>
+<tr><td>mirrorAllowed</td><td><b class='warn'>false（禁镜像）</b></td></tr>
+</table></div>
+<div class='acc'><span class='k'>单项验收点</span><ul><li class='dim'>沿用全局验收基线，无额外单项验收点</li></ul></div>
+<div class='decision'>
+<span class='k'>Owner 决定</span>
+<label><input type='radio' name='d52' value='approve' /> 同意</label>
+<label><input type='radio' name='d52' value='rename' /> 需改名</label>
+<label><input type='radio' name='d52' value='reject' /> 驳回</label>
+<textarea rows='2' placeholder='需改名时写新名；驳回时写原因；同意可留空'></textarea>
+</div>
+</article>
+<article class='item' data-key='53' data-index='53' data-action='变鸽子' data-name='化作星鸽' data-kind='角色专属替换'>
+<div class='head'>
+<span class='ord'>#10</span>
+<span class='idx'>清单序号 53</span>
+<span class='kind k-2'>角色专属替换</span>
+<span class='batch'>B3-长尾氛围</span>
+</div>
+<div class='names'>
+<div class='nm old'><span class='k'>原资产名（dsh-pet 语义对照键）</span><b>变鸽子</b></div>
+<div class='arrow'>→</div>
+<div class='nm new'><span class='k'>小星显示名（拟）</span><b>化作星鸽</b></div>
+</div>
+<div class='why'><span class='k'>判定说明（SSOT ownerConfirm 原文）</span><p>**角色专属替换**：鸽子 → 星鸽</p></div>
+<div class='specs'><table>
+<tr><td>placement / kind</td><td>ambient · ONE_SHOT</td></tr>
+<tr><td>actionState</td><td>—（氛围池）</td></tr>
+<tr><td>触发</td><td>ambient_idle · 已接线（氛围空闲链）</td></tr>
+<tr><td>表情 / 视角 / 场景</td><td>俏皮 · 正面 · 草地</td></tr>
+<tr><td>道具</td><td>无</td></tr>
+<tr><td>staging</td><td>身形化作星鸽盘旋再还原（**角色专属替换项**）</td></tr>
+<tr><td>时长 / fps / 权重</td><td>10042 ms · 24 fps · weight 18</td></tr>
+<tr><td>audioPolicy / 冷却 / 可打断</td><td>none · 0 ms · 是</td></tr>
+<tr><td>mirrorAllowed</td><td><b class='warn'>false（禁镜像）</b></td></tr>
+</table></div>
+<div class='acc'><span class='k'>单项验收点</span><ul><li class='dim'>沿用全局验收基线，无额外单项验收点</li></ul></div>
+<div class='decision'>
+<span class='k'>Owner 决定</span>
+<label><input type='radio' name='d53' value='approve' /> 同意</label>
+<label><input type='radio' name='d53' value='rename' /> 需改名</label>
+<label><input type='radio' name='d53' value='reject' /> 驳回</label>
+<textarea rows='2' placeholder='需改名时写新名；驳回时写原因；同意可留空'></textarea>
+</div>
+</article>
+<article class='item' data-key='70' data-index='70' data-action='小幅度原地360度旋转展示' data-name='原地小幅旋转展示裙摆' data-kind='约束'>
+<div class='head'>
+<span class='ord'>#11</span>
+<span class='idx'>清单序号 70</span>
+<span class='kind k-3'>约束</span>
+<span class='batch'>B3-长尾氛围</span>
+</div>
+<div class='names'>
+<div class='nm old'><span class='k'>原资产名（dsh-pet 语义对照键）</span><b>小幅度原地360度旋转展示</b></div>
+<div class='arrow'>→</div>
+<div class='nm new'><span class='k'>小星显示名（拟）</span><b>原地小幅旋转展示裙摆</b></div>
+</div>
+<div class='why'><span class='k'>判定说明（SSOT ownerConfirm 原文）</span><p>**禁镜像**：左右不对称必须保留原样</p></div>
+<div class='specs'><table>
+<tr><td>placement / kind</td><td>ambient · ONE_SHOT</td></tr>
+<tr><td>actionState</td><td>—（氛围池）</td></tr>
+<tr><td>触发</td><td>ambient_idle · 已接线（氛围空闲链）</td></tr>
+<tr><td>表情 / 视角 / 场景</td><td>自信 · 正面 · 星夜室内</td></tr>
+<tr><td>道具</td><td>无</td></tr>
+<tr><td>staging</td><td>小幅旋转展示裙摆与尾迹；**禁镜像故左右不对称必须保留原样**</td></tr>
+<tr><td>时长 / fps / 权重</td><td>10042 ms · 24 fps · weight 10</td></tr>
+<tr><td>audioPolicy / 冷却 / 可打断</td><td>none · 0 ms · 是</td></tr>
+<tr><td>mirrorAllowed</td><td><b class='warn'>false（禁镜像）</b></td></tr>
+</table></div>
+<div class='acc'><span class='k'>单项验收点</span><ul><li>**禁镜像**：左右不对称（发饰在角色左侧）必须保留原样</li></ul></div>
+<div class='decision'>
+<span class='k'>Owner 决定</span>
+<label><input type='radio' name='d70' value='approve' /> 同意</label>
+<label><input type='radio' name='d70' value='rename' /> 需改名</label>
+<label><input type='radio' name='d70' value='reject' /> 驳回</label>
+<textarea rows='2' placeholder='需改名时写新名；驳回时写原因；同意可留空'></textarea>
+</div>
+</article>
+<article class='item' data-key='84' data-index='84' data-action='放孔明灯' data-name='放星愿灯' data-kind='命名'>
+<div class='head'>
+<span class='ord'>#12</span>
+<span class='idx'>清单序号 84</span>
+<span class='kind k-1'>命名</span>
+<span class='batch'>B4-节庆</span>
+</div>
+<div class='names'>
+<div class='nm old'><span class='k'>原资产名（dsh-pet 语义对照键）</span><b>放孔明灯</b></div>
+<div class='arrow'>→</div>
+<div class='nm new'><span class='k'>小星显示名（拟）</span><b>放星愿灯</b></div>
+</div>
+<div class='why'><span class='k'>判定说明（SSOT ownerConfirm 原文）</span><p>**命名**：孔明灯 → 星愿灯（保留「放灯」语义）</p></div>
+<div class='specs'><table>
+<tr><td>placement / kind</td><td>ambient · ONE_SHOT</td></tr>
+<tr><td>actionState</td><td>—（氛围池）</td></tr>
+<tr><td>触发</td><td>ambient_idle · 已接线（氛围空闲链）</td></tr>
+<tr><td>表情 / 视角 / 场景</td><td>祈愿 · 背面 · 夜湖</td></tr>
+<tr><td>道具</td><td>星愿灯</td></tr>
+<tr><td>staging</td><td>**星愿灯**替代孔明灯；升空时星轨拖尾</td></tr>
+<tr><td>时长 / fps / 权重</td><td>10042 ms · 24 fps · weight 12</td></tr>
+<tr><td>audioPolicy / 冷却 / 可打断</td><td>none · 0 ms · 是</td></tr>
+<tr><td>mirrorAllowed</td><td><b class='warn'>false（禁镜像）</b></td></tr>
+</table></div>
+<div class='acc'><span class='k'>单项验收点</span><ul><li class='dim'>沿用全局验收基线，无额外单项验收点</li></ul></div>
+<div class='decision'>
+<span class='k'>Owner 决定</span>
+<label><input type='radio' name='d84' value='approve' /> 同意</label>
+<label><input type='radio' name='d84' value='rename' /> 需改名</label>
+<label><input type='radio' name='d84' value='reject' /> 驳回</label>
+<textarea rows='2' placeholder='需改名时写新名；驳回时写原因；同意可留空'></textarea>
+</div>
+</article>
+<article class='item' data-key='88' data-index='88' data-action='整体换装试色' data-name='整体换装试色' data-kind='约束'>
+<div class='head'>
+<span class='ord'>#13</span>
+<span class='idx'>清单序号 88</span>
+<span class='kind k-3'>约束</span>
+<span class='batch'>B2-高频氛围</span>
+</div>
+<div class='names'>
+<div class='nm old'><span class='k'>原资产名（dsh-pet 语义对照键）</span><b>整体换装试色</b></div>
+<div class='arrow'>→</div>
+<div class='nm new'><span class='k'>小星显示名（拟）</span><b>整体换装试色</b></div>
+</div>
+<div class='why'><span class='k'>判定说明（SSOT ownerConfirm 原文）</span><p>服装切换语义保留；**徽记结构不得变形**</p></div>
+<div class='specs'><table>
+<tr><td>placement / kind</td><td>ambient · ONE_SHOT</td></tr>
+<tr><td>actionState</td><td>—（氛围池）</td></tr>
+<tr><td>触发</td><td>ambient_idle · 已接线（氛围空闲链）</td></tr>
+<tr><td>表情 / 视角 / 场景</td><td>期待 · 正面 · 星夜室内</td></tr>
+<tr><td>道具</td><td>无</td></tr>
+<tr><td>staging</td><td>服装色彩在星屑中切换；**徽记结构不得变形**</td></tr>
+<tr><td>时长 / fps / 权重</td><td>10042 ms · 24 fps · weight 10</td></tr>
+<tr><td>audioPolicy / 冷却 / 可打断</td><td>none · 0 ms · 是</td></tr>
+<tr><td>mirrorAllowed</td><td><b class='warn'>false（禁镜像）</b></td></tr>
+</table></div>
+<div class='acc'><span class='k'>单项验收点</span><ul><li>换装前后**双星交轨徽记结构不得变形**（紫核 + 金核 + 倾斜轨道环）</li></ul></div>
+<div class='decision'>
+<span class='k'>Owner 决定</span>
+<label><input type='radio' name='d88' value='approve' /> 同意</label>
+<label><input type='radio' name='d88' value='rename' /> 需改名</label>
+<label><input type='radio' name='d88' value='reject' /> 驳回</label>
+<textarea rows='2' placeholder='需改名时写新名；驳回时写原因；同意可留空'></textarea>
+</div>
+</article>
+<article class='item' data-key='97' data-index='97' data-action='照镜子' data-name='照镜子' data-kind='约束'>
+<div class='head'>
+<span class='ord'>#14</span>
+<span class='idx'>清单序号 97</span>
+<span class='kind k-3'>约束</span>
+<span class='batch'>B2-高频氛围</span>
+</div>
+<div class='names'>
+<div class='nm old'><span class='k'>原资产名（dsh-pet 语义对照键）</span><b>照镜子</b></div>
+<div class='arrow'>→</div>
+<div class='nm new'><span class='k'>小星显示名（拟）</span><b>照镜子</b></div>
+</div>
+<div class='why'><span class='k'>判定说明（SSOT ownerConfirm 原文）</span><p>镜中形象**不得左右翻转**（异色瞳方向锁）</p></div>
+<div class='specs'><table>
+<tr><td>placement / kind</td><td>ambient · ONE_SHOT</td></tr>
+<tr><td>actionState</td><td>—（氛围池）</td></tr>
+<tr><td>触发</td><td>ambient_idle · 已接线（氛围空闲链）</td></tr>
+<tr><td>表情 / 视角 / 场景</td><td>自恋 · 3/4 侧 · 梳妆台</td></tr>
+<tr><td>道具</td><td>手镜</td></tr>
+<tr><td>staging</td><td>对镜整理发饰；**镜中不得出现左右翻转的异色瞳**</td></tr>
+<tr><td>时长 / fps / 权重</td><td>10042 ms · 24 fps · weight 10</td></tr>
+<tr><td>audioPolicy / 冷却 / 可打断</td><td>none · 0 ms · 是</td></tr>
+<tr><td>mirrorAllowed</td><td><b class='warn'>false（禁镜像）</b></td></tr>
+</table></div>
+<div class='acc'><span class='k'>单项验收点</span><ul><li>镜中形象**不得左右翻转**；异色瞳观察者左紫右金</li></ul></div>
+<div class='decision'>
+<span class='k'>Owner 决定</span>
+<label><input type='radio' name='d97' value='approve' /> 同意</label>
+<label><input type='radio' name='d97' value='rename' /> 需改名</label>
+<label><input type='radio' name='d97' value='reject' /> 驳回</label>
+<textarea rows='2' placeholder='需改名时写新名；驳回时写原因；同意可留空'></textarea>
+</div>
+</article>
+<article class='item' data-key='102' data-index='102' data-action='舞狮头' data-name='舞狮头' data-kind='约束'>
+<div class='head'>
+<span class='ord'>#15</span>
+<span class='idx'>清单序号 102</span>
+<span class='kind k-3'>约束</span>
+<span class='batch'>B3-长尾氛围</span>
+</div>
+<div class='names'>
+<div class='nm old'><span class='k'>原资产名（dsh-pet 语义对照键）</span><b>舞狮头</b></div>
+<div class='arrow'>→</div>
+<div class='nm new'><span class='k'>小星显示名（拟）</span><b>舞狮头</b></div>
+</div>
+<div class='why'><span class='k'>判定说明（SSOT ownerConfirm 原文）</span><p>背面镜头**不得出现正脸元素**</p></div>
+<div class='specs'><table>
+<tr><td>placement / kind</td><td>ambient · ONE_SHOT</td></tr>
+<tr><td>actionState</td><td>—（氛围池）</td></tr>
+<tr><td>触发</td><td>ambient_idle · 已接线（氛围空闲链）</td></tr>
+<tr><td>表情 / 视角 / 场景</td><td>卖力 · 背面 · 节庆广场</td></tr>
+<tr><td>道具</td><td>狮头</td></tr>
+<tr><td>staging</td><td>背身舞狮；**背面不得出现正脸元素**</td></tr>
+<tr><td>时长 / fps / 权重</td><td>10042 ms · 24 fps · weight 18</td></tr>
+<tr><td>audioPolicy / 冷却 / 可打断</td><td>none · 0 ms · 是</td></tr>
+<tr><td>mirrorAllowed</td><td><b class='warn'>false（禁镜像）</b></td></tr>
+</table></div>
+<div class='acc'><span class='k'>单项验收点</span><ul><li>背面镜头**不得出现正脸元素**</li></ul></div>
+<div class='decision'>
+<span class='k'>Owner 决定</span>
+<label><input type='radio' name='d102' value='approve' /> 同意</label>
+<label><input type='radio' name='d102' value='rename' /> 需改名</label>
+<label><input type='radio' name='d102' value='reject' /> 驳回</label>
+<textarea rows='2' placeholder='需改名时写新名；驳回时写原因；同意可留空'></textarea>
+</div>
+</article>
+<article class='item' data-key='105' data-index='105' data-action='蓝鲸现世' data-name='双子星灵现世' data-kind='角色专属替换'>
+<div class='head'>
+<span class='ord'>#16</span>
+<span class='idx'>清单序号 105</span>
+<span class='kind k-2'>角色专属替换</span>
+<span class='batch'>B3-长尾氛围</span>
+</div>
+<div class='names'>
+<div class='nm old'><span class='k'>原资产名（dsh-pet 语义对照键）</span><b>蓝鲸现世</b></div>
+<div class='arrow'>→</div>
+<div class='nm new'><span class='k'>小星显示名（拟）</span><b>双子星灵现世</b></div>
+</div>
+<div class='why'><span class='k'>判定说明（SSOT ownerConfirm 原文）</span><p>**角色专属替换**：大肥鱼 → 双子星灵（双核徽记放大现世）</p></div>
+<div class='specs'><table>
+<tr><td>placement / kind</td><td>ambient · ONE_SHOT</td></tr>
+<tr><td>actionState</td><td>—（氛围池）</td></tr>
+<tr><td>触发</td><td>ambient_idle · 已接线（氛围空闲链）</td></tr>
+<tr><td>表情 / 视角 / 场景</td><td>庄重 · 正面 · 星夜室内</td></tr>
+<tr><td>道具</td><td>无</td></tr>
+<tr><td>staging</td><td>**角色专属替换项**：大肥鱼现世 → 双子星灵现世，徽记放大为双核</td></tr>
+<tr><td>时长 / fps / 权重</td><td>10042 ms · 24 fps · weight 10</td></tr>
+<tr><td>audioPolicy / 冷却 / 可打断</td><td>none · 0 ms · 是</td></tr>
+<tr><td>mirrorAllowed</td><td><b class='warn'>false（禁镜像）</b></td></tr>
+</table></div>
+<div class='acc'><span class='k'>单项验收点</span><ul><li class='dim'>沿用全局验收基线，无额外单项验收点</li></ul></div>
+<div class='decision'>
+<span class='k'>Owner 决定</span>
+<label><input type='radio' name='d105' value='approve' /> 同意</label>
+<label><input type='radio' name='d105' value='rename' /> 需改名</label>
+<label><input type='radio' name='d105' value='reject' /> 驳回</label>
+<textarea rows='2' placeholder='需改名时写新名；驳回时写原因；同意可留空'></textarea>
+</div>
+</article>
+<article class='item' data-key='109' data-index='109' data-action='装点圣诞树' data-name='装点星愿树' data-kind='命名'>
+<div class='head'>
+<span class='ord'>#17</span>
+<span class='idx'>清单序号 109</span>
+<span class='kind k-1'>命名</span>
+<span class='batch'>B4-节庆</span>
+</div>
+<div class='names'>
+<div class='nm old'><span class='k'>原资产名（dsh-pet 语义对照键）</span><b>装点圣诞树</b></div>
+<div class='arrow'>→</div>
+<div class='nm new'><span class='k'>小星显示名（拟）</span><b>装点星愿树</b></div>
+</div>
+<div class='why'><span class='k'>判定说明（SSOT ownerConfirm 原文）</span><p>**命名**：圣诞树 → 星愿树（保留「装点节庆树」语义）</p></div>
+<div class='specs'><table>
+<tr><td>placement / kind</td><td>ambient · ONE_SHOT</td></tr>
+<tr><td>actionState</td><td>—（氛围池）</td></tr>
+<tr><td>触发</td><td>ambient_idle · 已接线（氛围空闲链）</td></tr>
+<tr><td>表情 / 视角 / 场景</td><td>欢快 · 背面 · 节庆客厅</td></tr>
+<tr><td>道具</td><td>星愿树</td></tr>
+<tr><td>staging</td><td>**星愿树**替代圣诞树，顶端双星挂饰</td></tr>
+<tr><td>时长 / fps / 权重</td><td>10042 ms · 24 fps · weight 12</td></tr>
+<tr><td>audioPolicy / 冷却 / 可打断</td><td>none · 0 ms · 是</td></tr>
+<tr><td>mirrorAllowed</td><td><b class='warn'>false（禁镜像）</b></td></tr>
+</table></div>
+<div class='acc'><span class='k'>单项验收点</span><ul><li class='dim'>沿用全局验收基线，无额外单项验收点</li></ul></div>
+<div class='decision'>
+<span class='k'>Owner 决定</span>
+<label><input type='radio' name='d109' value='approve' /> 同意</label>
+<label><input type='radio' name='d109' value='rename' /> 需改名</label>
+<label><input type='radio' name='d109' value='reject' /> 驳回</label>
+<textarea rows='2' placeholder='需改名时写新名；驳回时写原因；同意可留空'></textarea>
+</div>
+</article>
+<article class='item' data-key='113' data-index='113' data-action='骑木马' data-name='骑星木马' data-kind='命名'>
+<div class='head'>
+<span class='ord'>#18</span>
+<span class='idx'>清单序号 113</span>
+<span class='kind k-1'>命名</span>
+<span class='batch'>B3-长尾氛围</span>
+</div>
+<div class='names'>
+<div class='nm old'><span class='k'>原资产名（dsh-pet 语义对照键）</span><b>骑木马</b></div>
+<div class='arrow'>→</div>
+<div class='nm new'><span class='k'>小星显示名（拟）</span><b>骑星木马</b></div>
+</div>
+<div class='why'><span class='k'>判定说明（SSOT ownerConfirm 原文）</span><p>**命名**：木马 → 星木马</p></div>
+<div class='specs'><table>
+<tr><td>placement / kind</td><td>ambient · ONE_SHOT</td></tr>
+<tr><td>actionState</td><td>—（氛围池）</td></tr>
+<tr><td>触发</td><td>ambient_idle · 已接线（氛围空闲链）</td></tr>
+<tr><td>表情 / 视角 / 场景</td><td>开心 · 侧面 · 庭院</td></tr>
+<tr><td>道具</td><td>木马</td></tr>
+<tr><td>staging</td><td>**星木马**；上下起伏与猫尾同相</td></tr>
+<tr><td>时长 / fps / 权重</td><td>10042 ms · 24 fps · weight 18</td></tr>
+<tr><td>audioPolicy / 冷却 / 可打断</td><td>none · 0 ms · 是</td></tr>
+<tr><td>mirrorAllowed</td><td><b class='warn'>false（禁镜像）</b></td></tr>
+</table></div>
+<div class='acc'><span class='k'>单项验收点</span><ul><li class='dim'>沿用全局验收基线，无额外单项验收点</li></ul></div>
+<div class='decision'>
+<span class='k'>Owner 决定</span>
+<label><input type='radio' name='d113' value='approve' /> 同意</label>
+<label><input type='radio' name='d113' value='rename' /> 需改名</label>
+<label><input type='radio' name='d113' value='reject' /> 驳回</label>
+<textarea rows='2' placeholder='需改名时写新名；驳回时写原因；同意可留空'></textarea>
+</div>
+</article>
+<article class='item' data-key='114' data-index='114' data-action='鲸鱼吐泡泡特效' data-name='星辰吐泡泡特效' data-kind='角色专属替换'>
+<div class='head'>
+<span class='ord'>#19</span>
+<span class='idx'>清单序号 114</span>
+<span class='kind k-2'>角色专属替换</span>
+<span class='batch'>B3-长尾氛围</span>
+</div>
+<div class='names'>
+<div class='nm old'><span class='k'>原资产名（dsh-pet 语义对照键）</span><b>鲸鱼吐泡泡特效</b></div>
+<div class='arrow'>→</div>
+<div class='nm new'><span class='k'>小星显示名（拟）</span><b>星辰吐泡泡特效</b></div>
+</div>
+<div class='why'><span class='k'>判定说明（SSOT ownerConfirm 原文）</span><p>**角色专属替换**：鲸鱼吐泡 → 星辰吐泡</p></div>
+<div class='specs'><table>
+<tr><td>placement / kind</td><td>ambient · ONE_SHOT</td></tr>
+<tr><td>actionState</td><td>—（氛围池）</td></tr>
+<tr><td>触发</td><td>ambient_idle · 已接线（氛围空闲链）</td></tr>
+<tr><td>表情 / 视角 / 场景</td><td>欢快 · 正面 · 星夜室内</td></tr>
+<tr><td>道具</td><td>无</td></tr>
+<tr><td>staging</td><td>**角色专属替换项**：吐出的泡泡是星辰不是鲸鱼</td></tr>
+<tr><td>时长 / fps / 权重</td><td>10042 ms · 24 fps · weight 18</td></tr>
+<tr><td>audioPolicy / 冷却 / 可打断</td><td>none · 0 ms · 是</td></tr>
+<tr><td>mirrorAllowed</td><td><b class='warn'>false（禁镜像）</b></td></tr>
+</table></div>
+<div class='acc'><span class='k'>单项验收点</span><ul><li class='dim'>沿用全局验收基线，无额外单项验收点</li></ul></div>
+<div class='decision'>
+<span class='k'>Owner 决定</span>
+<label><input type='radio' name='d114' value='approve' /> 同意</label>
+<label><input type='radio' name='d114' value='rename' /> 需改名</label>
+<label><input type='radio' name='d114' value='reject' /> 驳回</label>
+<textarea rows='2' placeholder='需改名时写新名；驳回时写原因；同意可留空'></textarea>
+</div>
+</article>
+</main>
+
+<section class='notes'>
+<h2>确认之后会发生什么</h2>
+<ol>
+<li>把已确认项的 <code>displayName</code> / <code>staging</code> 写回 SSOT，清空其 <code>ownerConfirm</code>；</li>
+<li>把清单 <code>status</code> 从 <code>DRAFT_AWAITING_OWNER_RATIFICATION</code> 改为已确认，并更新 <code>statusNote</code>；</li>
+<li>重跑 <code>pnpm gen:xiaoxing-action-list</code>（清单 JSON 与评审稿）与 <code>pnpm export:xiaoxing</code>（提示词与参考图导出）；</li>
+<li>重跑 <code>pnpm verify:gate</code>，四道门禁全绿后才允许进入「批量生成」议题。</li>
+</ol>
+<h2>与权利边界的关系</h2>
+<p>本清单只决定<b>动作语义与小星呈现</b>，不解除任何权利限制：dsh-pet 素材仍为 CC BY-NC-SA 4.0（禁商用）、
+权利人授权仍未取得、商用 / 直播 / 再分发三开关仍为 false、「Gemini」名称的商标与授权审查仍未做。</p>
+</section>
+</div>
+<script>
+(function () {
+  var STORE = 'xiaoxing-ratification-v2';
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.item'));
+  var progress = document.getElementById('progress');
+  var flashEl = document.getElementById('flash');
+
+  function readStore() {
+    try {
+      var raw = localStorage.getItem(STORE);
+      var obj = raw ? JSON.parse(raw) : {};
+      return obj && typeof obj === 'object' ? obj : {};
+    } catch (e) { return {}; }
+  }
+  function writeStore(obj) {
+    try { localStorage.setItem(STORE, JSON.stringify(obj)); } catch (e) {}
+  }
+  function labelOf(decision) {
+    if (decision === 'approve') return '同意';
+    if (decision === 'rename') return '需改名';
+    if (decision === 'reject') return '驳回';
+    return '（未决）';
+  }
+  function updateProgress() {
+    var store = readStore();
+    var done = 0;
+    for (var i = 0; i < cards.length; i++) {
+      var entry = store[cards[i].getAttribute('data-key')];
+      if (entry && entry.decision) done++;
+    }
+    progress.textContent = done + ' / ' + cards.length + (done === cards.length ? ' · 可导出' : '');
+  }
+  function applyStore() {
+    var store = readStore();
+    for (var i = 0; i < cards.length; i++) {
+      var card = cards[i];
+      var entry = store[card.getAttribute('data-key')];
+      var radios = card.querySelectorAll('input[type=radio]');
+      for (var j = 0; j < radios.length; j++) {
+        radios[j].checked = !!(entry && entry.decision && radios[j].value === entry.decision);
+      }
+      var note = card.querySelector('textarea');
+      if (note) note.value = entry && entry.note ? entry.note : '';
+    }
+    updateProgress();
+  }
+  function record(card) {
+    var store = readStore();
+    var key = card.getAttribute('data-key');
+    var picked = card.querySelector('input[type=radio]:checked');
+    var noteEl = card.querySelector('textarea');
+    var note = noteEl ? noteEl.value.trim() : '';
+    if (!picked) { delete store[key]; }
+    else { store[key] = { decision: picked.value, note: note }; }
+    writeStore(store);
+    updateProgress();
+  }
+  function buildExport() {
+    var store = readStore();
+    var out = [];
+    out.push('## 小星 114 项动作清单 V2.0 · Owner 逐项确认结果');
+    out.push('');
+    out.push('- 事实源：packages/pet-renderer/assets/gemini-astral/action-list-v2.json');
+    out.push('- 待确认条数：' + cards.length);
+    out.push('');
+    out.push('| # | 清单序号 | 原资产名 | 拟显示名 | 类型 | 决定 | 备注 / 新名 |');
+    out.push('| --- | --- | --- | --- | --- | --- | --- |');
+    for (var i = 0; i < cards.length; i++) {
+      var card = cards[i];
+      var entry = store[card.getAttribute('data-key')] || {};
+      out.push('| ' + (i + 1) + ' | ' + card.getAttribute('data-index') + ' | ' + card.getAttribute('data-action') + ' | ' + card.getAttribute('data-name') + ' | ' + card.getAttribute('data-kind') + ' | ' + labelOf(entry.decision) + ' | ' + (entry.note || '') + ' |');
+    }
+    out.push('');
+    out.push('确认人：Owner（请签名）　确认时间：＿＿＿＿');
+    out.push('');
+    return out.join(String.fromCharCode(10));
+  }
+  function flash(msg) {
+    flashEl.textContent = msg;
+    flashEl.style.opacity = '1';
+    window.clearTimeout(window.__flashTimer);
+    window.__flashTimer = window.setTimeout(function () { flashEl.style.opacity = '0'; }, 5000);
+  }
+  function download() {
+    var blob = new Blob([buildExport()], { type: 'text/markdown;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'xiaoxing-ratification-result.md';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    flash('已下载确认结果，请把该文件贴回会话');
+  }
+  function copyText() {
+    var ta = document.createElement('textarea');
+    ta.value = buildExport();
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    flash(ok ? '已复制确认结果，请粘贴回会话' : '复制失败，请改用「下载确认结果」按钮');
+  }
+  for (var i = 0; i < cards.length; i++) {
+    (function (card) {
+      var radios = card.querySelectorAll('input[type=radio]');
+      for (var j = 0; j < radios.length; j++) {
+        radios[j].addEventListener('change', function () { record(card); });
+      }
+      var note = card.querySelector('textarea');
+      if (note) note.addEventListener('blur', function () { record(card); });
+    })(cards[i]);
+  }
+  document.getElementById('btn-all').addEventListener('click', function () {
+    var store = readStore();
+    for (var i = 0; i < cards.length; i++) {
+      var card = cards[i];
+      var key = card.getAttribute('data-key');
+      var existing = store[key];
+      var noteEl = card.querySelector('textarea');
+      var note = existing && existing.note ? existing.note : (noteEl ? noteEl.value.trim() : '');
+      store[key] = { decision: 'approve', note: note };
+    }
+    writeStore(store);
+    applyStore();
+    flash('已全部标记为「同意」，请逐项复核后再导出');
+  });
+  document.getElementById('btn-export').addEventListener('click', download);
+  document.getElementById('btn-copy').addEventListener('click', copyText);
+  document.getElementById('btn-reset').addEventListener('click', function () {
+    if (!window.confirm('清空本页所有决定？')) return;
+    writeStore({});
+    applyStore();
+  });
+  applyStore();
+})();
+</script>
+</body>
+</html>
