@@ -47,6 +47,22 @@ if (signature === this.stallSignature && state.gameClock === this.stallClock) th
 - `pnpm exec vitest run repeat-guard.spec.ts autodrive.spec.ts`：**81/81 通过**。
 - `pnpm verify:gate`：8 道全过（见提交记录）。
 
-## 5. 仍未验证
+## 5. 真机证据（2026-11-28 18:41，`[REAL-DEVICE]`）
 
-真机上 `take_items(69,16)` 这类「同参数同状态」请求是否就此停下，需要新构建跑够时长后看 `repeatedToolFail` 与当日起床后的动作序列；预期表现是：第一次失败后，若模型仍发同一动作，编排器跳过并在下一次决策里看到「状态一点没变」。
+新构建启动后第 31 个决策周期即命中，日志原文（`scratch/soak-1837-1845.log`）：
+
+```
+[RECEIPT FAILED @ 第1年秋14日 12:00] interact: 失败：跳过重复执行（第 1 次）：
+同样的参数上一次已经失败过（失败：走不到(13,7) 旁边（路上的杂草石头清掉了也过不去）），
+而且状态一点没变（时钟/金钱/体力/地点/背包空位/界面都一样），再发一次结果只会一样
+```
+
+- 被拦的是 `interact(13,7)`——同一坐标当天已多次失败且状态完全相同；
+- 这一次**没有真的发往游戏**，因此没再消耗一次游戏时间与一次往返；
+- 事件流里仍以 `FAILED` 回执出现（不伪装成成功），规划器下一步能读到「状态没变」这个事实。
+
+同段落里 `LOOPS.repeatedToolFail` 从上一轮的 20 降到 1（新进程新计数），`emptyClear` / `EMPTY` / `OVERLAP` / `STACK` / `WATCHDOG` 全 0。
+
+## 6. 仍未验证
+
+`take_items(69,16)` 这类「同参数同状态」请求是否也稳定停止，需要更长时段观察（该箱子四周被围死，属真实不可达，预期第一次失败后即被跳过）。
