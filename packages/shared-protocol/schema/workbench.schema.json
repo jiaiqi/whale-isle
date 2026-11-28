@@ -111,7 +111,8 @@
     "AgentSkillManifest",
     "McpServerConfig",
     "PluginSandboxHealth",
-    "EcosystemComponent"
+    "EcosystemComponent",
+    "CapabilityPackManifest"
   ],
   "properties": {
     "EvidenceLocator": {
@@ -437,6 +438,9 @@
     },
     "EcosystemComponent": {
       "$ref": "#/$defs/EcosystemComponent"
+    },
+    "CapabilityPackManifest": {
+      "$ref": "#/$defs/CapabilityPackManifest"
     }
   },
   "additionalProperties": false,
@@ -12938,6 +12942,139 @@
         "componentType",
         "name",
         "namespace"
+      ],
+      "additionalProperties": false
+    },
+    "CapabilityPackManifest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "default": "",
+          "type": "string"
+        },
+        "publisher": {
+          "default": "whale",
+          "type": "string"
+        },
+        "license": {
+          "default": "original-owned",
+          "type": "string"
+        },
+        "requires": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "componentId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "displayName": {
+                "default": "",
+                "type": "string"
+              },
+              "minVerification": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "simulation",
+                  "e2e-host",
+                  "real-device",
+                  "real-platform"
+                ]
+              },
+              "hint": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "componentId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "optional": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "componentId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "displayName": {
+                "default": "",
+                "type": "string"
+              },
+              "minVerification": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "simulation",
+                  "e2e-host",
+                  "real-device",
+                  "real-platform"
+                ]
+              },
+              "hint": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "componentId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "conflicts": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "entrypoints": {
+          "default": {
+            "skillIds": []
+          },
+          "type": "object",
+          "properties": {
+            "navTab": {
+              "type": "string"
+            },
+            "panel": {
+              "type": "string"
+            },
+            "skillIds": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "version",
+        "requires"
       ],
       "additionalProperties": false
     }

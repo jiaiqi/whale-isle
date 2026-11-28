@@ -4963,6 +4963,61 @@ class EcosystemComponent(BaseModel):
     )
 
 
+class MinVerification(StrEnum):
+    none = 'none'
+    simulation = 'simulation'
+    e2e_host = 'e2e-host'
+    real_device = 'real-device'
+    real_platform = 'real-platform'
+
+
+class Require(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    componentId: Annotated[str, Field(min_length=1)]
+    displayName: str | None = ''
+    minVerification: MinVerification | None = None
+    hint: str | None = None
+
+
+class OptionalItem(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    componentId: Annotated[str, Field(min_length=1)]
+    displayName: str | None = ''
+    minVerification: MinVerification | None = None
+    hint: str | None = None
+
+
+class Entrypoints(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    navTab: str | None = None
+    panel: str | None = None
+    skillIds: list[str] | None = []
+
+
+class CapabilityPackManifest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: Annotated[str, Field(min_length=1)]
+    name: Annotated[str, Field(min_length=1)]
+    version: Annotated[str, Field(min_length=1)]
+    description: str | None = ''
+    publisher: str | None = 'whale'
+    license: str | None = 'original-owned'
+    requires: Annotated[list[Require], Field(min_length=1)]
+    optional: Annotated[list[OptionalItem] | None, Field(validate_default=True)] = []
+    conflicts: list[str] | None = []
+    entrypoints: Annotated[Entrypoints | None, Field(validate_default=True)] = cast(
+        'Entrypoints | None', {'skillIds': []}
+    )
+
+
 class AIWorkbenchContracts(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -5180,4 +5235,7 @@ class AIWorkbenchContracts(BaseModel):
     ]
     EcosystemComponent_1: Annotated[
         EcosystemComponent, Field(alias='EcosystemComponent')
+    ]
+    CapabilityPackManifest_1: Annotated[
+        CapabilityPackManifest, Field(alias='CapabilityPackManifest')
     ]

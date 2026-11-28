@@ -447,3 +447,58 @@ export function projectSongAsset(input: SongAssetInput): EcosystemComponent {
     verification: input.verification ?? { level: 'none' },
   });
 }
+
+/** 能力包（capability-pack）：组合清单的目录投影。包不执行代码，所以 processState 恒为 not-running */
+export interface CapabilityPackInput extends ProjectionBase {
+  id: string;
+  name: string;
+  version?: string;
+  description?: string;
+  /** requires 的 componentId 列表（依赖解析细节在 resolution，这里只记关系） */
+  requires: readonly string[];
+  /** optional 的数量（逐条列出会撑爆目录条目，数量足够 UI 显示「3 项可选」） */
+  optionalCount: number;
+  entrypoints?: { navTab?: string; panel?: string; skillIds?: readonly string[] };
+  /** 解析结论：ready / incomplete */
+  status: 'ready' | 'incomplete';
+}
+
+export function projectCapabilityPack(input: CapabilityPackInput): EcosystemComponent {
+  const { entrypoints } = input;
+  return finalize({
+    componentId: deriveComponentId({
+      componentType: 'capability-pack',
+      namespace: input.namespace,
+      name: normalizeNameSegment(input.id),
+    }),
+    componentType: 'capability-pack',
+    name: input.id,
+    displayName: input.name,
+    namespace: input.namespace,
+    version: input.version ?? '',
+    description: input.description ?? '',
+    sourceType: 'built-in',
+    publisher: 'whale',
+    license: 'original-owned',
+    licenseScope: 'original-owned',
+    licenseScopeSource: 'declared',
+    // requires 全部记为依赖关系；ready 与否由解析器给出，这里不重复判定
+    dependencies: input.requires.map((componentId) => ({
+      componentId,
+      name: componentId,
+      kind: 'required' as const,
+      resolved: true,
+    })),
+    providedCapabilities: [
+      { kind: 'extension', id: `pack:${input.id}` },
+      ...(entrypoints?.skillIds?.length ? [{ kind: 'extension' as const, id: `pack:${input.id}:skills` }] : []),
+    ],
+    installState: input.installState ?? (input.status === 'ready' ? 'installed' : 'not-installed'),
+    enabledScope: 'global',
+    processState: 'not-running',
+    health: input.status === 'ready'
+      ? { status: 'ok', summary: '依赖齐备', restarts: 0 }
+      : { status: 'warn', summary: '存在未满足的依赖（见 gaps）', restarts: 0 },
+    verification: input.verification ?? { level: 'none' },
+  });
+}

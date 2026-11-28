@@ -33,6 +33,7 @@ export {
 export {
   projectAdapter,
   projectAssetPack,
+  projectCapabilityPack,
   projectGameMod,
   projectNative,
   projectPlugin,
@@ -41,6 +42,7 @@ export {
   projectSongAsset,
   type AdapterInput,
   type AssetPackInput,
+  type CapabilityPackInput,
   type GameModInput,
   type NativeCapabilityInput,
   type PluginInput,
@@ -53,3 +55,14 @@ export {
   nativeComponents,
   nativeSource,
 } from './native-registry';
+export {
+  BUILT_IN_PACKS,
+  WHALE_STARDEW_PACK,
+  meetsVerification,
+  minVerification,
+  packComponent,
+  resolveBuiltInPacks,
+  resolveCapabilityPack,
+  type PackRequirementResolution,
+  type PackResolution,
+} from './packs';

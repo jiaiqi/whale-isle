@@ -372,3 +372,59 @@ export const EcosystemComponentSchema = z.object({
 });
 export type EcosystemComponent = z.infer<typeof EcosystemComponentSchema>;
 
+// ───────────────────────────── Capability Pack（ECO-17 / H §6） ─────────────────────────────
+//
+// 定位：**可声明依赖的组合清单，不执行代码，不扩大权限**。一个 pack 只做三件事：
+// ① 列出它需要的组件（带验证等级下限）；② 声明哪些必须、哪些可选；③ 给出入口。
+// 安装时 InstallPlanner 把它展开成对各域权威的一串调用——那是 ECO-10 的事，
+// 本契约只负责「清单长什么样、依赖怎么解析」。
+
+/** 对单个组件的依赖要求 */
+export const PackRequirementSchema = z.object({
+  /** 目录层 componentId（`${type}:${ns}:${name}`） */
+  componentId: z.string().min(1),
+  /** 用户可读名（解析失败时 UI 仍能显示「缺什么」） */
+  displayName: z.string().default(''),
+  /** 该组件的验证等级不得低于此值；缺省不校验 */
+  minVerification: VerificationLevelSchema.optional(),
+  /** 缺失时给用户的补救提示（如「先跑 pnpm sync:pet-packs」） */
+  hint: z.string().optional(),
+});
+export type PackRequirement = z.infer<typeof PackRequirementSchema>;
+
+/** 装好后用户从哪进（H §6.2 entrypoints） */
+export const PackEntrypointsSchema = z.object({
+  /** 中控台导航页签 id（如 'stardew'） */
+  navTab: z.string().optional(),
+  /** 直达面板 id */
+  panel: z.string().optional(),
+  /** 随包启用的 Skill id 列表 */
+  skillIds: z.array(z.string()).default([]),
+});
+export type PackEntrypoints = z.infer<typeof PackEntrypointsSchema>;
+
+/**
+ * 能力包清单。
+ *
+ * **权限不扩大**：pack 安装完成 ≠ 组件权限授予。每个组件的权限仍走各域自己的
+ * 授予流程（插件 PolicyBroker、MCP 工具级授权表）。清单本身没有任何执行语义。
+ */
+export const CapabilityPackManifestSchema = z.object({
+  /** 全局唯一，约定与 componentId 的 name 段一致（`whale-stardew` ↔ `capability-pack:whale:whale-stardew`） */
+  id: z.string().min(1),
+  name: z.string().min(1),
+  version: z.string().min(1),
+  description: z.string().default(''),
+  publisher: z.string().default('whale'),
+  license: z.string().default('original-owned'),
+  /** 缺一不可；pack 能否用由这组决定 */
+  requires: z.array(PackRequirementSchema).min(1),
+  /** 装了更好、缺了不影响 ready 判定（但会在 UI 如实列为「未装」） */
+  optional: z.array(PackRequirementSchema).default([]),
+  /** 与本包互斥的 componentId（如两个实现同一能力的 MCP） */
+  conflicts: z.array(z.string()).default([]),
+  // Zod 4 的 .default() 要求完整输入对象（skillIds 有 .default([]) 也仍要给），ECO-04 已踩过同款
+  entrypoints: PackEntrypointsSchema.default({ skillIds: [] }),
+});
+export type CapabilityPackManifest = z.infer<typeof CapabilityPackManifestSchema>;
+

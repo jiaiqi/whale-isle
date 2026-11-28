@@ -98,6 +98,7 @@ import {
 } from './stardew-launch';
 import {
   AgentSkillManifestSchema,
+  CapabilityPackManifestSchema,
   EcosystemComponentSchema,
   McpServerConfigSchema,
   PluginSandboxHealthSchema,
@@ -224,4 +225,5 @@ export const CONTRACT_SCHEMAS: Record<string, ZodType> = {
   McpServerConfig: McpServerConfigSchema,
   PluginSandboxHealth: PluginSandboxHealthSchema,
   EcosystemComponent: EcosystemComponentSchema,
+  CapabilityPackManifest: CapabilityPackManifestSchema,
 };
