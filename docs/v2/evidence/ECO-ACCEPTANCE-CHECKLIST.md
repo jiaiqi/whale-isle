@@ -30,7 +30,7 @@
 
 | 证据 | 真实数据 |
 | --- | --- |
-| 生态快照（IPC `v2EcosystemSnapshot`，真实 profile） | counts：native **22** / skill **13** / asset-pack **5** / game-mod **4** / adapter **3** / mcp-server **1**；`failures=[]`；三包全 `ready`（stardew `simulation`、knowledge `e2e-host`、companion `simulation`），PACK 01 `missing=[]` |
+| 生态快照（IPC `v2EcosystemSnapshot`，真实 profile） | counts：native **22** / skill **13** / asset-pack **5** / game-mod **4** / adapter **3** / mcp-server **1**（次日 ECO-21 登记后为 2）；`failures=[]`；三包全 `ready`（stardew `simulation`、knowledge `e2e-host`、companion `simulation`），PACK 01 `missing=[]` |
 | 安装预览（IPC `v2EcosystemInstallPlan('whale-stardew')`，真实 profile） | `status=ready`、**18 步 / 0 blocker**，可执行项恰是 **10 个 `activate-skill`**——真实 profile 里 10 个 Skill 在册但**尚未启用**（PACK 01 未安装过） |
 | 游戏 Mod 身份 | `game-mod:stardew:BlindWhaleFarmer`（`sourceType=git-release`，verification `real-device`）、`game-mod:stardew:WhaleIsleAvatar`（`bundled`，`real-device`） |
 | BWF 真实工具面 | `initialize` + `tools/list` 返回 61 KB 工具清单（serverInfo `dsh-stardew-blind-whale-farmer` 1.0.0）；`get_state` 返回真实存档状态（第1年冬5日 06:50，下雪，3787g，体力 270/270） |
@@ -70,7 +70,7 @@
 
 | # | 环节 | 核验点 | 2026-11-28 真机结果 |
 | --- | --- | --- | --- |
-| C1 | 生态中心发现能力包 | A2 三卡可见 | ✅ 真实快照三包全 `ready`（stardew/knowledge/companion），counts 22/13/5/4/3/1、`failures=[]`（运行进程 22:41 启动的旧构建侧栏无该页签；页面观感以 E2E 截图为准） |
+| C1 | 生态中心发现能力包 | A2 三卡可见 | ✅ 真实快照三包全 `ready`（stardew/knowledge/companion），counts 22/13/5/4/3/2（ECO-21 视频 MCP 登记后 mcp-server=2）、`failures=[]`（运行进程 22:41 启动的旧构建侧栏无该页签；页面观感以 E2E 截图为准） |
 | C2 | 检查依赖 | 安装预览的步骤与 blocker 与真实状态一致 | ✅ `ready` / 18 步 / 0 blocker，可执行项恰为 10 个 `activate-skill` —— 与真实 profile 里「Skill 在册未启用」一致 |
 | C3 | 识别游戏 Mod | 组件表 `game-mod:stardew:BlindWhaleFarmer` 与 `WhaleIsleAvatar`，sourceType 正确 | ✅ BWF=`git-release`、Avatar=`bundled`，两者 verification 均 `real-device` |
 | C4 | 显示真实连接 | 游戏共玩页连接态与生态页口径一致（目录层恒 disconnected，实况在共玩页） | ✅ 共玩页连接条「已连接 BWF MCP 在线 · get_state 正常应答」；自驾 `running=true`、真实 `get_state` 有应答（截图 `artifacts/eco-c-live-game.png`） |
