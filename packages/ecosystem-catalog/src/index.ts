@@ -33,6 +33,7 @@ export {
 export {
   projectAdapter,
   projectAssetPack,
+  projectMcpServer,
   projectCapabilityPack,
   projectGameMod,
   projectNative,
@@ -42,6 +43,7 @@ export {
   projectSongAsset,
   type AdapterInput,
   type AssetPackInput,
+  type McpServerInput,
   type CapabilityPackInput,
   type GameModInput,
   type NativeCapabilityInput,

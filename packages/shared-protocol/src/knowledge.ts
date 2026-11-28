@@ -169,3 +169,57 @@ export const GameKnowledgeItemSchema = z.object({
   expiresAt: z.string().min(1).optional(),
 });
 export type GameKnowledgeItem = z.infer<typeof GameKnowledgeItemSchema>;
+
+// ───────────────────────── ECO-13：Stardew Knowledge MCP 查询契约 ─────────────────────────
+//
+// 定位：把 guide-forager 12 专题包装成**结构化查询工具集**——结构化指「目录树 +
+// 关键词检索 + 来源引用」，**不是**把 wiki 自由文本硬解析成表格 JSON（那会脆弱且
+// 误导：解析失败时宁可如实 unknown）。数据源与许可随 guide-forager 归档头部
+// （wiki CC BY-NC-SA 3.0 本地自用缓存 D5）。
+
+/** 三种查询：专题目录 / 专题小节目录 / 关键词检索（可限专题） */
+export const StardewKnowledgeQuerySchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('list_topics') }),
+  z.object({ kind: z.literal('list_sections'), topic: z.string().min(1) }),
+  z.object({
+    kind: z.literal('search'),
+    /** 空格/逗号分隔的关键词；全部命中才算命中（AND），避免长尾噪声 */
+    keywords: z.string().min(1).max(120),
+    topic: z.string().min(1).optional(),
+  }),
+]);
+export type StardewKnowledgeQuery = z.infer<typeof StardewKnowledgeQuerySchema>;
+
+/** 一条检索命中：片段 + 可复核的来源定位（read_guide 可直达） */
+export const StardewKnowledgeHitSchema = z.object({
+  topic: z.string().min(1),
+  sectionId: z.string().min(1),
+  title: z.string().min(1),
+  headingPath: z.string().default(''),
+  /** 命中行前后 120 字的上下文片段 */
+  snippet: z.string().min(1),
+  /** 人读来源定位：`专题#小节` */
+  locator: z.string().min(1),
+});
+export type StardewKnowledgeHit = z.infer<typeof StardewKnowledgeHitSchema>;
+
+/**
+ * 查询答案。`tool` 记录本次实际执行的 MCP 工具名（含快捷封装的真实 kind），
+ * `sources` 是去重后的 `专题#小节` 列表——**每条答案必须带来源**，
+ * 供模型与人类复核（与 PlayReceipt 的真实回执原则一致：不编造来源）。
+ */
+export const StardewKnowledgeAnswerSchema = z.object({
+  ok: z.boolean(),
+  tool: z.string().min(1),
+  query: StardewKnowledgeQuerySchema,
+  /** list_topics：专题清单（小节数降序） */
+  topics: z.array(z.object({ topic: z.string().min(1), sections: z.number().int().nonnegative() })).default([]),
+  /** list_sections：专题的小节目录 */
+  sections: z.array(z.object({ sectionId: z.string().min(1), title: z.string().min(1), summary: z.string().default('') })).default([]),
+  /** search：命中列表（按专题内小节序） */
+  hits: z.array(StardewKnowledgeHitSchema).default([]),
+  /** 去重来源定位 */
+  sources: z.array(z.string().min(1)).default([]),
+  error: z.string().optional(),
+});
+export type StardewKnowledgeAnswer = z.infer<typeof StardewKnowledgeAnswerSchema>;

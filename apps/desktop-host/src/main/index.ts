@@ -395,6 +395,10 @@ if (gotSingleInstanceLock) app.whenReady().then(async () => {
     // ECO-06：随包素材登记（只记元数据与哈希，不复制 2GB）
     petPacksRoot,
     repoRoot: join(here, '../../../..'),
+    // ECO-13：随包攻略目录（Stardew Knowledge MCP 数据源，与游戏共玩页同一份）
+    guidesDir: app.isPackaged
+      ? join(process.resourcesPath, 'guide-forager')
+      : join(here, '../../../..', 'guide-forager'),
   });
   bindCharacterCorePrompt(() => v2KernelHost.characterCore.buildRuntimeContextPrompt());
   app.on('will-quit', () => {

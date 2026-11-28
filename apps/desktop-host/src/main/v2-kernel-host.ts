@@ -369,6 +369,8 @@ export async function createV2KernelHost(options: {
   petPacksRoot?: string;
   /** ECO-06：仓库根（解析 blue-whale-maid / voice 两处非 pet-packs 路径）；缺省时跳过素材登记 */
   repoRoot?: string;
+  /** ECO-13：随包攻略目录（Stardew Knowledge MCP 数据源）；缺省时 mcp-server 域如实 skipped */
+  guidesDir?: string;
 }): Promise<V2KernelHost> {
   const configStore = new JsonFileConfigStore(
     join(options.userDataDir, 'v2-runtime-config.json'),
@@ -2173,6 +2175,7 @@ export async function createV2KernelHost(options: {
     skillHost,
     assetRegistry,
     repoRoot: options.repoRoot ?? options.userDataDir,
+    ...(options.guidesDir === undefined ? {} : { guidesDir: options.guidesDir }),
     // ECO-10：安装 journal 落 workbench.db（按需打开用完即关，与宿主既有模式一致）
     openStore: () => openSqliteStoreWithRecovery(join(options.userDataDir, 'workbench.db')).store,
   });

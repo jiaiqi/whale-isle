@@ -30,6 +30,14 @@
             "EVENT"
           ]
         },
+        "segmentRole": {
+          "type": "string",
+          "enum": [
+            "start",
+            "loop",
+            "end"
+          ]
+        },
         "semantic": {
           "type": "string",
           "minLength": 1

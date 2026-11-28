@@ -131,7 +131,9 @@
     "McpServerConfig",
     "PluginSandboxHealth",
     "EcosystemComponent",
-    "CapabilityPackManifest"
+    "CapabilityPackManifest",
+    "StardewKnowledgeQuery",
+    "StardewKnowledgeAnswer"
   ],
   "properties": {
     "EvidenceLocator": {
@@ -517,6 +519,12 @@
     },
     "CapabilityPackManifest": {
       "$ref": "#/$defs/CapabilityPackManifest"
+    },
+    "StardewKnowledgeQuery": {
+      "$ref": "#/$defs/StardewKnowledgeQuery"
+    },
+    "StardewKnowledgeAnswer": {
+      "$ref": "#/$defs/StardewKnowledgeAnswer"
     }
   },
   "additionalProperties": false,
@@ -5367,6 +5375,14 @@
                   "EXIT",
                   "DIRECTIONAL",
                   "EVENT"
+                ]
+              },
+              "segmentRole": {
+                "type": "string",
+                "enum": [
+                  "start",
+                  "loop",
+                  "end"
                 ]
               },
               "semantic": {
@@ -13432,6 +13448,14 @@
             "EVENT"
           ]
         },
+        "segmentRole": {
+          "type": "string",
+          "enum": [
+            "start",
+            "loop",
+            "end"
+          ]
+        },
         "semantic": {
           "type": "string",
           "minLength": 1
@@ -14850,6 +14874,240 @@
         "name",
         "version",
         "requires"
+      ],
+      "additionalProperties": false
+    },
+    "StardewKnowledgeQuery": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "list_topics"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "list_sections"
+            },
+            "topic": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "topic"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "search"
+            },
+            "keywords": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "topic": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "keywords"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "StardewKnowledgeAnswer": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 1
+        },
+        "query": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "list_topics"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "list_sections"
+                },
+                "topic": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "kind",
+                "topic"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "search"
+                },
+                "keywords": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "topic": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "kind",
+                "keywords"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "topics": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "topic": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sections": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "topic",
+              "sections"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "sections": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sectionId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "summary": {
+                "default": "",
+                "type": "string"
+              }
+            },
+            "required": [
+              "sectionId",
+              "title"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "hits": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "topic": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sectionId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "headingPath": {
+                "default": "",
+                "type": "string"
+              },
+              "snippet": {
+                "type": "string",
+                "minLength": 1
+              },
+              "locator": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "topic",
+              "sectionId",
+              "title",
+              "snippet",
+              "locator"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "sources": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ok",
+        "tool",
+        "query"
       ],
       "additionalProperties": false
     }

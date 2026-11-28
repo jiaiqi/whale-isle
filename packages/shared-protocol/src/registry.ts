@@ -1,6 +1,7 @@
 import type { ZodType } from 'zod';
 import {
   EvidenceLocatorSchema, EvidenceRefSchema, GameKnowledgeItemSchema,
+  StardewKnowledgeAnswerSchema, StardewKnowledgeQuerySchema,
 } from './knowledge';
 import {
   KnowledgeMaterialSchema, MaterialChunkSchema, EvidencePackSchema,
@@ -269,4 +270,6 @@ export const CONTRACT_SCHEMAS: Record<string, ZodType> = {
   PluginSandboxHealth: PluginSandboxHealthSchema,
   EcosystemComponent: EcosystemComponentSchema,
   CapabilityPackManifest: CapabilityPackManifestSchema,
+  StardewKnowledgeQuery: StardewKnowledgeQuerySchema,
+  StardewKnowledgeAnswer: StardewKnowledgeAnswerSchema,
 };

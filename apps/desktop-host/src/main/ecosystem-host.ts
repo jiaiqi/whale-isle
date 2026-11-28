@@ -13,7 +13,7 @@
  * Mod 域 v1 用代码内清单（与 native-registry 同一先例）：四个随包 Mod 的
  * 加载态需要 SMAPI `/settings` 探测，v1 不探测，health 如实标 unknown。
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { gameAdapters } from '@workbench/game-bridge-mcp';
 import {
@@ -24,6 +24,7 @@ import {
   planPackUninstall,
   planRecovery,
   projectAdapter,
+  projectMcpServer,
   projectAssetPack,
   projectGameMod,
   projectSkill,
@@ -32,6 +33,8 @@ import {
   type InstallPlan,
 } from '@workbench/ecosystem-catalog';
 import type { EcosystemComponent } from '@workbench/shared-protocol';
+import { StardewKnowledgeServer, STARDEW_KNOWLEDGE_TOOLS } from '@workbench/game-bridge-mcp';
+import { GuideLibrary } from '@workbench/game-bridge-mcp';
 import type { SqliteStore } from '@workbench/local-store';
 import type { AssetRegistryV2 } from './asset-registry-v2';
 import type { SkillHost } from './skill-host';
@@ -92,6 +95,8 @@ export interface EcosystemHostOptions {
    * 缺省时不落 journal（安装执行入口会拒绝——journal 是回滚与崩溃恢复的唯一依据）。
    */
   openStore?: () => SqliteStore;
+  /** ECO-13：随包攻略目录（与游戏共玩页同一数据源）；缺省时 mcp-server 域如实 skipped */
+  guidesDir?: string;
   now?: () => Date;
 }
 
@@ -122,7 +127,8 @@ export class EcosystemHost {
       .register(this.skillSource())
       .register(this.assetSource())
       .register(this.modSource())
-      .register(this.adapterSource());
+      .register(this.adapterSource())
+      .register(this.mcpServerSource());
   }
 
   /** 全量只读快照：六域投影 + pack 解析 + 类型计数 + 失败域留档 */
@@ -504,6 +510,50 @@ export class EcosystemHost {
     };
   }
 
+  /**
+   * MCP 服务端域 v1（ECO-13）：Stardew Knowledge 进程内工具面。
+   * GuideLibrary 从随包攻略目录加载（与游戏共玩页同一数据源，复用不复制）；
+   * 加载失败（目录缺失）时如实 skipped——mcp-server 组件不出现，PACK 01 的
+   * optional 项继续显示 missing，绝不伪造。
+   */
+  private mcpServerSource(): EcosystemSource {
+    const guidesDir = this.options.guidesDir;
+    const toolNames = STARDEW_KNOWLEDGE_TOOLS.map((t) => t.name);
+    const project = (server: StardewKnowledgeServer | null, note: string) => projectMcpServer({
+      namespace: 'whale',
+      serverId: 'stardew-knowledge',
+      displayName: '星露谷知识 MCP（12 专题结构化查询）',
+      version: '1.0.0',
+      description: 'guide-forager 12 专题的目录树 + 关键词检索 + 来源引用；每条答案带 专题#小节 定位',
+      toolCount: STARDEW_KNOWLEDGE_TOOLS.length,
+      toolNames,
+      enabled: server !== null,
+      connectionState: server === null ? 'disconnected' : 'connected',
+      health: server === null
+        ? { status: 'warn', summary: note, restarts: 0 }
+        : { status: 'ok', restarts: 0 },
+      verification: { level: 'simulation', at: '2026-11-28', note: 'stardew-knowledge-server.spec 12/12；真实 MCP 传输未接' },
+    });
+    if (guidesDir === undefined || !existsSync(guidesDir)) {
+      const fallback = [project(null, `攻略目录不可用（${guidesDir ?? '未配置'}）——本工具面未加载`)];
+      return { domain: 'mcp-server', snapshot: () => fallback };
+    }
+    try {
+      const guides: Record<string, string> = {};
+      for (const file of readdirSync(guidesDir)) {
+        if (!file.endsWith('.md')) continue;
+        const topic = file.replace(/\.md$/, '');
+        guides[topic] = readdirSyncSafeRead(join(guidesDir, file));
+      }
+      const library = new GuideLibrary(guides);
+      const server = new StardewKnowledgeServer(library);
+      return { domain: 'mcp-server', snapshot: () => [project(server, '已加载')] };
+    } catch (error) {
+      const note = error instanceof Error ? error.message : String(error);
+      return { domain: 'mcp-server', snapshot: () => [project(null, `攻略加载失败：${note}`)] };
+    }
+  }
+
   /** Adapter 域：GameAdapterRegistry 三泳道；连接态由游戏面板展示实况，这里恒 disconnected */
   private adapterSource(): EcosystemSource {
     return {
@@ -525,6 +575,11 @@ export class EcosystemHost {
       }),
     };
   }
+}
+
+/** 读单个攻略文件（mcpServerSource 专用的小助手，读失败抛错由调用方捕获） */
+function readdirSyncSafeRead(path: string): string {
+  return readFileSync(path, 'utf8');
 }
 
 /** 供启动诊断：pet-packs 根目录在不在（不在时资产域的五个包会如实报缺失） */

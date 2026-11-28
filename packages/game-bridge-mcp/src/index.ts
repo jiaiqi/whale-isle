@@ -9,6 +9,7 @@ export * from './metrics';
 export * from './autodrive';
 export * from './llm-planner';
 export * from './skill-tool';
+export * from './stardew-knowledge-server';
 export * from './state-cache';
 export * from './state-hints';
 export * from './team-blackboard';

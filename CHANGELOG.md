@@ -150,6 +150,14 @@
 
 ## [Unreleased] — 2026-11-28
 
+### Added（`ECO-13` Stardew Knowledge MCP 结构化查询工具集，`[SIMULATION]`）
+
+- **进程内 MCP 工具面**：六工具 `knowledge_{list_topics,list_sections,search,query_festivals,query_bundles,query_income}`（tools/list + execute 语义），数据源复用 GuideLibrary 12 专题切块（与 read_guide 同一份，复用不复制）；不走 stdio——唯一消费方是本地目录与规划器，独立进程是纯开销。
+- **契约** `StardewKnowledgeQuery/Answer` 进 shared-protocol（130 契约）；每条答案必带 `sources`（`专题#小节`，与 PlayReceipt 真实回执原则一致）。
+- **诚实口径**：数据源是英文 wiki 自由文本，「结构化」= 目录树 + AND 检索 + 来源定位——**不硬解析表格 JSON**（解析失败宁可 ok:false，绝不编造行数据）；无命中如实 ok:false 带关键词回显；攻略目录缺失时 mcp-server 组件如实不出现（PACK 01 optional 继续 missing，绝不伪造）。
+- **三个不可达分支删除**：SHORTCUTS 类型收紧（全带 topic）、GuideSection.summary 必有字段删 `?? ''`、snippet 恒非空删兜底——删分支比写凑数用例诚实。
+- **验证**：`stardew-knowledge-server.spec` **17/17**（真实 12 专题端到端，用词取自真实归档）；server 分支 **95.23%**；catalog 126/126 零破坏；`gen:contracts` 130 契约；`verify:gate` **8 过 / 0 跳过**。**未验证**：真实客户端 PACK 01 卡 optional 转 present；read_guide 切工具面留下一小单。证据见 [ECO-13-stardew-knowledge-mcp.md](docs/v2/evidence/ECO-13-stardew-knowledge-mcp.md)。
+
 ### Added（`ECO-12` 卸载执行与崩溃恢复的宿主接线，`[SIMULATION]`）
 
 - **`EcosystemHost.uninstallPack`**：Skill 停用可执行（journal kind=uninstall，逆操作 enable）；Mod 需重启 / 内置能力 / 素材随包三步如实记 skipped 原因；**素材文件永不删除**；component_state 置 not-installed。

@@ -459,6 +459,48 @@ export function projectSongAsset(input: SongAssetInput): EcosystemComponent {
   });
 }
 
+/** MCP 服务端（mcp-server）：进程内工具面或外部进程；connectionState 由装配层给实况 */
+export interface McpServerInput extends ProjectionBase {
+  serverId: string;
+  displayName: string;
+  version?: string;
+  description?: string;
+  /** 对外工具数（tools/list 语义） */
+  toolCount: number;
+  enabled: boolean;
+  connectionState?: EcosystemComponent['connectionState'];
+  health?: EcosystemComponent['health'];
+  /** 工具名清单（providedCapabilities: mcp-tool） */
+  toolNames?: readonly string[];
+}
+
+export function projectMcpServer(input: McpServerInput): EcosystemComponent {
+  return finalize({
+    componentId: deriveComponentId({
+      componentType: 'mcp-server',
+      namespace: input.namespace,
+      name: normalizeNameSegment(input.serverId),
+    }),
+    componentType: 'mcp-server',
+    name: input.serverId,
+    displayName: input.displayName,
+    namespace: input.namespace,
+    version: input.version ?? '',
+    description: input.description ?? '',
+    sourceType: 'built-in',
+    publisher: 'whale',
+    license: 'original-owned',
+    licenseScope: 'original-owned',
+    licenseScopeSource: 'declared',
+    providedCapabilities: (input.toolNames ?? []).map((id) => ({ kind: 'mcp-tool' as const, id })),
+    installState: input.installState ?? 'installed',
+    enabledScope: input.enabled ? 'global' : 'disabled',
+    connectionState: input.connectionState ?? 'connected',
+    health: input.health ?? { status: 'ok', restarts: 0 },
+    verification: input.verification ?? { level: 'none' },
+  });
+}
+
 /** 能力包（capability-pack）：组合清单的目录投影。包不执行代码，所以 processState 恒为 not-running */
 export interface CapabilityPackInput extends ProjectionBase {
   id: string;

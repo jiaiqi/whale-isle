@@ -2005,6 +2005,7 @@ class Script(BaseModel):
     characterId: Annotated[str, Field(min_length=1)]
     actionState: Annotated[str, Field(min_length=1)]
     kind: Kind1
+    segmentRole: SegmentRole | None = None
     semantic: Annotated[str, Field(min_length=1)]
     trigger: Trigger
     timeline: Timeline
@@ -5061,6 +5062,7 @@ class PetActionScript(BaseModel):
     characterId: Annotated[str, Field(min_length=1)]
     actionState: Annotated[str, Field(min_length=1)]
     kind: Kind10
+    segmentRole: SegmentRole | None = None
     semantic: Annotated[str, Field(min_length=1)]
     trigger: Trigger2
     timeline: Timeline1
@@ -5647,6 +5649,107 @@ class CapabilityPackManifest(BaseModel):
     )
 
 
+class StardewKnowledgeQuery1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    kind: Literal['list_topics']
+
+
+class StardewKnowledgeQuery2(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    kind: Literal['list_sections']
+    topic: Annotated[str, Field(min_length=1)]
+
+
+class StardewKnowledgeQuery3(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    kind: Literal['search']
+    keywords: Annotated[str, Field(max_length=120, min_length=1)]
+    topic: Annotated[str | None, Field(min_length=1)] = None
+
+
+class StardewKnowledgeQuery(
+    RootModel[StardewKnowledgeQuery1 | StardewKnowledgeQuery2 | StardewKnowledgeQuery3]
+):
+    root: StardewKnowledgeQuery1 | StardewKnowledgeQuery2 | StardewKnowledgeQuery3
+
+
+class Query(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    kind: Literal['list_topics']
+
+
+class Query1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    kind: Literal['list_sections']
+    topic: Annotated[str, Field(min_length=1)]
+
+
+class Query2(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    kind: Literal['search']
+    keywords: Annotated[str, Field(max_length=120, min_length=1)]
+    topic: Annotated[str | None, Field(min_length=1)] = None
+
+
+class Topic(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    topic: Annotated[str, Field(min_length=1)]
+    sections: Annotated[int, Field(ge=0)]
+
+
+class Section(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    sectionId: Annotated[str, Field(min_length=1)]
+    title: Annotated[str, Field(min_length=1)]
+    summary: str | None = ''
+
+
+class Hit(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    topic: Annotated[str, Field(min_length=1)]
+    sectionId: Annotated[str, Field(min_length=1)]
+    title: Annotated[str, Field(min_length=1)]
+    headingPath: str | None = ''
+    snippet: Annotated[str, Field(min_length=1)]
+    locator: Annotated[str, Field(min_length=1)]
+
+
+class Source8(RootModel[str]):
+    root: Annotated[str, Field(min_length=1)]
+
+
+class StardewKnowledgeAnswer(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    ok: bool
+    tool: Annotated[str, Field(min_length=1)]
+    query: Query | Query1 | Query2
+    topics: Annotated[list[Topic] | None, Field(validate_default=True)] = []
+    sections: Annotated[list[Section] | None, Field(validate_default=True)] = []
+    hits: Annotated[list[Hit] | None, Field(validate_default=True)] = []
+    sources: Annotated[list[Source8] | None, Field(validate_default=True)] = []
+    error: str | None = None
+
+
 class AIWorkbenchContracts(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -5912,4 +6015,10 @@ class AIWorkbenchContracts(BaseModel):
     ]
     CapabilityPackManifest_1: Annotated[
         CapabilityPackManifest, Field(alias='CapabilityPackManifest')
+    ]
+    StardewKnowledgeQuery_1: Annotated[
+        StardewKnowledgeQuery, Field(alias='StardewKnowledgeQuery')
+    ]
+    StardewKnowledgeAnswer_1: Annotated[
+        StardewKnowledgeAnswer, Field(alias='StardewKnowledgeAnswer')
     ]

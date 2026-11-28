@@ -1,0 +1,66 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "StardewKnowledgeQuery",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/StardewKnowledgeQuery",
+  "$defs": {
+    "StardewKnowledgeQuery": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "list_topics"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "list_sections"
+            },
+            "topic": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "topic"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "search"
+            },
+            "keywords": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "topic": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "keywords"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}
