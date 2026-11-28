@@ -91,3 +91,33 @@
 2. **生成服务条款留档**：需记录本轮所用生图服务的当期条款与输出权利归属。
 3. **相似性复审**：若 Owner 选择某套候选并做人工修改，须对新图重跑整体相似性审查，不得仅凭「重新生成」或「哈希不同」判定为商业授权完整的原创资产。
 4. **批量生产闸门**：**Owner 确认正式定妆之前，不进行三视图/表情/姿态/WebM/VRM 等大批量资源生产**。
+
+## 9. 锚点服装修订提示词（rev1 / rev2 / rev3）
+
+锚点服装修订一律用 `codex-imagegen edit --image gemini-astral-anchor.png`，**以已批准的锚点图为内容参考**做局部重绘，而非纯文本重生成——最大程度锁住候选 B 的脸、发型、猫耳猫尾、异色瞳与构图。提示词逐字留存于 `packages/pet-renderer/assets/gemini-astral/prompt-anchor-revision-*.txt`。
+
+| 版本 | 提示词文件 | Owner 要求 | 结果 |
+| --- | --- | --- | --- |
+| rev1 | `prompt-anchor-revision-crop-top.txt` | 上装改为露大部分颈部的胸衣；腹部与肚脐露出大部分 | 徽记被简化为单紫星 ✗ |
+| rev2 | `prompt-anchor-revision-crop-top-emblem.txt` | 同上（针对 rev1 缺陷复评） | 徽记完整，但露肤偏多 △ |
+| rev3 | `prompt-anchor-revision-v3.txt` | 胸只要露出皮肤不要露出线条；腹部不要露那么下，到肚脐眼下面一点点就可以 | 三项全达成 ✓ |
+
+### 9.1 修订提示词骨架
+
+每版都由三段构成：
+
+1. **只改什么**：「Redesign only the character's upper garment and waistline, and keep everything else in the picture identical.」
+2. **CHANGE 段落**：逐条列出具体改动，每条都要说清**保留什么**、**不得出现什么**。
+3. **KEEP 段落**：把角色锁原样重述（脸、发型、双丸子头、呆毛、猫耳、猫尾、**观察者左紫右金**异色瞳、发饰在角色左侧／观察者右侧、披肩、泡袖、双星环腰扣、裙袜靴、配色、暖白背景、2:3 全身构图、日系萌系画风）。
+
+### 9.2 rev3 的三条 CHANGE（当前最新）
+
+- **CHANGE 1 · 胸衣完整包覆**：`The bodice must fully cover and contain the chest: ... NO breast contour, NO cleavage line, NO shadow line or NO outline of the chest is drawn anywhere on the bodice. Only a small area of plain smooth skin is visible above the bodice ... that exposed skin must be a completely flat, featureless skin surface.` 保留深开口露颈露锁骨，去除颈部高领。
+- **CHANGE 2 · 裸露带收短**：`lower the exposed skin area only down to just a little below her navel. The skirt waistband must sit just below the navel ... no more. Do not expose the stomach down to the hips.`
+- **CHANGE 3 · 徽记完整复刻**：`Reproduce that same twin-star orbital emblem in full ... Do not reduce it to a single star and do not drop the gold star core.`
+
+### 9.3 修订链纪律
+
+- **rev3 从原锚点重新编辑，不在 rev2 上叠加**：连续编辑会让每次偏差累积，最终偏离 Owner 已批准的锚点身份。
+- **徽记被简化时另出一版，而不是放宽契约禁改项**：rev1 违反「不得移除双星交轨徽记」，处理方式是 rev2 明确复刻要求，不是改契约。
+- **修订版未获确认前不替换锚点文件**：`gemini-astral-anchor.png` 的 sha256 保持 `a90ed5b1…eb9b` 不变；待 Owner 选定后才替换锚点、更新契约 `GEMINI_ASTRAL_ANCHOR` 服装描述、重生成 Character Bible v2。

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Gemini 娘 · 上装修订版并排对比</title>
+<title>Gemini 娘 · 上装修订版并排对比（rev3）</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f7f5f0;--card:#fff;--line:#e9e3d6;--line-soft:#f0ece3;--ink:#14171e;--ink2:#3a4256;--muted:#7c7a72;--violet-deep:#414c99;--gold:#c08b3a;--shadow:0 2px 8px rgba(0,0,0,.04);--shadow-lg:0 8px 28px -8px rgba(20,23,30,.14)}
@@ -24,7 +24,7 @@ section{margin-bottom:48px}
 .sec-num{font-family:'DM Serif Display',serif;font-size:15px;color:#fff;background:var(--violet-deep);width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;transform:translateY(2px)}
 h2{font-family:'DM Serif Display',serif;font-weight:400;font-size:24px}
 .sec-note{color:var(--muted);font-size:13.5px;margin-left:auto;max-width:46ch;text-align:right}
-.three{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.two{display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
 .cand{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column}
 .cand.rec{border-color:var(--violet-deep);box-shadow:0 0 0 2px rgba(65,76,153,.14),var(--shadow-lg)}
 .cand-head{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line-soft)}
@@ -33,8 +33,10 @@ h2{font-family:'DM Serif Display',serif;font-weight:400;font-size:24px}
 .cand h3{font-size:15px;font-weight:600;flex:1}
 .flag{font-size:10.5px;font-weight:600;letter-spacing:.05em;color:#fff;background:var(--gold);padding:3px 8px;border-radius:999px;white-space:nowrap}
 .tag{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
-.figure{background:#fdfcfa;padding:10px}
-.figure img{width:100%;display:block;border-radius:10px}
+.figure{background:#fdfcfa;padding:10px;display:flex;justify-content:center}
+.figure img{width:100%;max-width:340px;display:block;border-radius:10px}
+.zoom{background:#fdfcfa;padding:10px}
+.zoom img{width:100%;display:block;border-radius:10px}
 .specs{padding:12px 16px;border-top:1px solid var(--line-soft);display:grid;gap:8px}
 .srow{display:flex;gap:9px;font-size:12.5px;color:var(--ink2);align-items:flex-start}
 .sic{width:18px;height:18px;border-radius:50%;flex:none;display:grid;place-items:center;margin-top:1px;font-size:11px;font-weight:600}
@@ -44,40 +46,67 @@ h2{font-family:'DM Serif Display',serif;font-weight:400;font-size:24px}
 .foot{padding:10px 16px 14px;font-size:11.5px;color:var(--muted);font-family:'JetBrains Mono',monospace;word-break:break-all;line-height:1.5}
 .note{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:var(--shadow);font-size:13.5px;color:var(--ink2)}
 .note b{color:var(--ink)}
+.note p + p{margin-top:10px}
+.note p{line-height:1.7}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:var(--shadow);font-size:13px}
+th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line-soft);vertical-align:top}
+th{background:#fbfaf7;font-weight:600;color:var(--ink);font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+tr:last-child td{border-bottom:none}
+td.k{color:var(--ink);font-weight:600;white-space:nowrap}
+.yes{color:#2f6f5e;font-weight:600}
+.part{color:#b4553a;font-weight:600}
+.hit{background:rgba(192,139,58,.10)}
 footer{border-top:1px solid var(--line);padding-top:20px;color:var(--muted);font-size:12.5px;display:flex;flex-wrap:wrap;gap:8px 24px}
-@media (max-width:980px){.three{grid-template-columns:1fr}.sec-note{margin-left:0;text-align:left;max-width:none;margin-top:6px}h1{font-size:27px}.wrap{padding:0 16px 60px}}
+.mono{font-family:'JetBrains Mono',monospace}
+@media (max-width:980px){.two{grid-template-columns:1fr}.sec-note{margin-left:0;text-align:left;max-width:none;margin-top:6px}h1{font-size:27px}.wrap{padding:0 16px 60px}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
-<div class="eyebrow">Whale Isle · V2-P2-10 · 锚点服装修订</div>
-<h1>上装改为<em>露颈露腹胸衣</em>——两版修订并排对比</h1>
+<div class="eyebrow">Whale Isle · V2-P2-10 · 锚点服装修订 rev3</div>
+<h1>收紧露肤范围——<em>四版修订</em>并排对比</h1>
 <p class="lede">
 以已批准的候选 B 锚点图为内容参考做局部修订，只改上装与腰线，其余（脸、发型、双丸子头、猫耳、猫尾、异色瞳、披肩、泡袖、裙袜靴、配色、构图）全部保持不变。
-两版均达成「胸衣 + 颈部大面积裸露 + 腹部与肚脐露出」；区别在于<b>胸前双星交轨徽记是否完整保留</b>。
+<strong>rev3 依 Owner 最新要求收紧</strong>：胸部由胸衣<b>完整包覆</b>、不画任何轮廓线；腹部裸露带<b>收到肚脐下方一点点</b>。
 </p>
 <div class="meta">
 <span class="chip">修订方式 <b>codex-imagegen edit</b>（锚点图作参考）</span>
-<span class="chip">输出 <b>1024×1536 PNG ×2</b></span>
+<span class="chip">输出 <b>1024×1536 PNG ×4</b></span>
 <span class="chip">基线锚点 <b>a90ed5b1…eb9b</b></span>
+<span class="chip">rev3 <b>f9b03735…b2e4</b></span>
 <span class="chip">原锚点<b>未改动</b>，待确认后再替换</span>
 </div>
 </header>
+
 <section>
-<div class="sec-head"><div class="sec-num">1</div><h2>并排对比</h2>
+<div class="sec-head"><div class="sec-num">1</div><h2>四版并排</h2>
 <div class="sec-note">绿勾＝该要求达成，红叉＝未达成或被简化</div></div>
-<div class="three" id="grid"></div>
+<div class="two" id="grid"></div>
 </section>
+
 <section>
-<div class="sec-head"><div class="sec-num">2</div><h2>两版差异</h2>
-<div class="sec-note">rev2 是建议采用的一版</div></div>
+<div class="sec-head"><div class="sec-num">2</div><h2>胸口 / 腹部特写</h2>
+<div class="sec-note">rev2 与 rev3 的露肤范围逐项对照</div></div>
+<div class="two" id="zooms"></div>
+</section>
+
+<section>
+<div class="sec-head"><div class="sec-num">3</div><h2>逐条核对表</h2>
+<div class="sec-note">金色行为 rev3 相对 rev2 的新增要求</div></div>
+<table id="matrix"></table>
+</section>
+
+<section>
+<div class="sec-head"><div class="sec-num">4</div><h2>四版差异</h2>
+<div class="sec-note">rev3 为当前建议采用的一版</div></div>
 <div class="note" id="diff"></div>
 </section>
+
 <footer>
 <span>提示词真源 · docs/v2/prompts/gemini-character-sheet.md</span>
 <span>证据 · docs/v2/evidence/V2-P2-10-gemini-costume-candidates.md</span>
-<span class="mono">base a90ed5b1 · rev1 d105157a · rev2 c69cb1cb</span>
+<span class="mono">base a90ed5b1 · rev1 d105157a · rev2 c69cb1cb · rev3 f9b03735</span>
 </footer>
 </div>
 <script>
@@ -85,20 +114,24 @@ const IMG = {
   base: "gemini-astral-anchor.png",
   rev1: "gemini-astral-anchor-rev1.png",
   rev2: "gemini-astral-anchor-rev2.png",
+  rev3: "gemini-astral-anchor-rev3.png",
 };
 const ROWS = {
   base: [['no','✕','上装为短袖魔法上衣，<b>不露腹</b>'],['no','✕','高领深空蓝星图领口，<b>颈部全遮</b>'],['ok','✓','胸前<b>双星交轨徽记</b>完整（紫星+金星+轨道环）'],['ok','✓','裙腰偏高，<b>遮住肚脐</b>'],['ok','✓','异色瞳左紫右金 / 双丸子头 / 猫耳 / 猫尾 / 披肩全对']],
   rev1: [['ok','✓','已改为<b>露胸式胸衣</b>'],['ok','✓','<b>颈部与锁骨大面积裸露</b>'],['no','✕','胸前徽记被简化为<b>单颗紫星+金线束带</b>，金星核与轨道环丢失'],['ok','✓','裙腰下移，<b>腹部大面积裸露、肚脐可见</b>'],['ok','✓','异色瞳左紫右金 / 双丸子头 / 猫耳 / 猫尾 / 披肩全对']],
-  rev2: [['ok','✓','已改为<b>露胸式胸衣</b>'],['ok','✓','<b>颈部与锁骨大面积裸露</b>'],['ok','✓','胸前<b>双星交轨徽记完整保留</b>（紫星+金星+倾斜轨道环）'],['ok','✓','裙腰下移，<b>腹部大面积裸露、肚脐可见</b>'],['ok','✓','异色瞳左紫右金 / 双丸子头 / 猫耳 / 猫尾 / 披肩全对']],
+  rev2: [['ok','✓','已改为<b>露胸式胸衣</b>，但<b>画出乳房轮廓与乳沟阴影线</b>'],['ok','✓','<b>颈部与锁骨大面积裸露</b>'],['ok','✓','胸前<b>双星交轨徽记完整保留</b>（紫星+金星+倾斜轨道环）'],['part','△','裙腰下移，<b>裸露带过长</b>，腹部露出至胯部'],['ok','✓','异色瞳左紫右金 / 双丸子头 / 猫耳 / 猫尾 / 披肩全对']],
+  rev3: [['ok','✓','<b>胸衣完整包覆胸部</b>，无轮廓线/乳沟/阴影线；上胸仅露<b>平坦无特征皮肤</b>'],['ok','✓','<b>颈部与锁骨大面积裸露</b>，高领已去除'],['ok','✓','胸前<b>双星交轨徽记完整保留</b>（紫星+金星+倾斜轨道环）'],['ok','✓','裙腰上移至<b>肚脐正下方一点点</b>，裸露带收短'],['ok','✓','异色瞳左紫右金 / 双丸子头 / 猫耳 / 猫尾 / 披肩全对']],
 };
 const CARDS = [
   {k:'base', title:'原锚点（基线）', badge:'基', tag:'v0 · 未改动', rec:false},
   {k:'rev1', title:'修订版 ①', badge:'1', tag:'rev1 · 徽记简化', rec:false},
-  {k:'rev2', title:'修订版 ②', badge:'2', tag:'rev2 · 徽记完整', rec:true},
+  {k:'rev2', title:'修订版 ②', badge:'2', tag:'rev2 · 徽记完整 / 露肤偏多', rec:false},
+  {k:'rev3', title:'修订版 ③', badge:'3', tag:'rev3 · 收紧露肤', rec:true},
 ];
 const SHA = {base:"a90ed5b1b166667505a46a193e456f900c927e12a1a3ea990597d8fc8b81eb9b",
              rev1:"d105157a365e48eed4d5ce9defac3ff6cb3b82629edd67fa36e32a2cbffb5cec",
-             rev2:"c69cb1cb44aef81abb7ca96422dca8ec62cb1595856170d43ce404560100cc96"};
+             rev2:"c69cb1cb44aef81abb7ca96422dca8ec62cb1595856170d43ce404560100cc96",
+             rev3:"f9b03735ca5acd6f5ce282189cd5546820a92bc05bbff555488bcae08429b2e4"};
 document.getElementById("grid").innerHTML = CARDS.map(c =>
   "<article class=\"cand " + (c.rec?"rec":"") + "\">" +
     "<div class=\"cand-head\"><div class=\"cand-badge\">" + c.badge + "</div>" +
@@ -109,10 +142,42 @@ document.getElementById("grid").innerHTML = CARDS.map(c =>
       "<div class=\"srow\"><span class=\"sic " + r[0] + "\">" + r[1] + "</span><span>" + r[2] + "</span></div>").join("") + "</div>" +
     "<div class=\"foot\">sha256 " + SHA[c.k] + "</div>" +
   "</article>").join("");
+
+const ZOOM = [
+  {k:'rev2', title:'修订版 ②（rev2）', sub:'旧：胸衣画出乳房轮廓与乳沟阴影线；裸露带延伸至胯部'},
+  {k:'rev3', title:'修订版 ③（rev3）', sub:'新：胸衣完整包覆无任何轮廓线；裙腰上移至肚脐正下方一点点'},
+];
+document.getElementById("zooms").innerHTML = ZOOM.map(z =>
+  "<article class=\"cand\">" +
+    "<div class=\"cand-head\"><div class=\"cand-badge\">" + (z.k === 'rev3' ? '3' : '2') + "</div>" +
+    "<h3>" + z.title + "</h3><span class=\"tag\">胸口 + 腹部特写</span></div>" +
+    "<div class=\"zoom\"><img src=\"crop-anchor-" + z.k + "-chest.png\" alt=\"" + z.title + " 特写\"></div>" +
+    "<div class=\"specs\"><div class=\"srow\"><span class=\"sic ok\">·</span><span>" + z.sub + "</span></div></div>" +
+  "</article>").join("");
+
+const MATRIX = [
+  ['露出颈部', '✓', '✓', '✓', '✓', '高领已去除，锁骨与颈侧裸露'],
+  ['胸衣改为贴身胸衣', '✕', '✓', '✓', '✓', 'rev1 起达成'],
+  ['胸前双星交轨徽记完整', '✓', '✕', '✓', '✓', 'rev1 徽记被简化，rev2 起恢复'],
+  ['腹部裸露、肚脐可见', '✕', '✓', '✓', '✓', 'rev1 起达成'],
+  ['胸部只露皮肤、不画轮廓线', '—', '—', '✕', '✓', 'rev2 画出乳沟与阴影线，rev3 改为完整包覆'],
+  ['裸露带到肚脐下一点为止', '—', '—', '✕', '✓', 'rev2 裸露带过长，rev3 收短'],
+];
+document.getElementById("matrix").innerHTML =
+  "<thead><tr><th>要求</th><th>原锚点</th><th>rev1</th><th>rev2</th><th>rev3</th><th>说明</th></tr></thead><tbody>" +
+  MATRIX.map(r => "<tr>" + r.map((c, i) => {
+    let cls = "";
+    if (i >= 1 && i <= 4) cls = c === '✓' ? "yes" : (c === '✕' ? "part" : "");
+    if (i === 4) cls += " hit";
+    return "<td" + (i === 0 ? ' class="k"' : "") + ">" + c + "</td>";
+  }).join("") + "</tr>").join("") + "</tbody>";
+
 document.getElementById("diff").innerHTML =
-  "<p style=\"margin-bottom:10px\"><b>修订版 ①（rev1）</b>：露胸胸衣、露颈、露腹肚脐三项都达成，异色瞳与发型猫耳猫尾全部保住；但胸前双星交轨徽记被简化成单颗紫星＋金色束带——<b>违反了契约禁改项「不得移除双星交轨徽记」</b>。</p>" +
-  "<p><b>修订版 ②（rev2）</b>：在 rev1 基础上明确要求复刻原图的双星交轨徽记（紫四芒星＋金四芒星＋倾斜金椭圆轨道环），三项服装要求达成的同时<b>徽记完整保留</b>，其余元素同样未漂移。<b>建议采用 rev2</b>，直接满足既有契约，无需放宽禁改项。</p>" +
-  "<p style=\"margin-top:10px;color:var(--muted)\">两版均<b>未改动</b>已批准的锚点文件。</p>";
+  "<p><b>原锚点（base）</b>：白底魔法短袖上衣 + 深空蓝高领星图领口，颈部与腹部全遮。这是 Owner 要求改掉的部分。</p>" +
+  "<p><b>修订版 ①（rev1）</b>：露胸胸衣、露颈、露腹肚脐三项都达成，异色瞳与发型猫耳猫尾全部保住；但胸前双星交轨徽记被简化成单颗紫星＋金色束带——<b>违反了契约禁改项「不得移除双星交轨徽记」</b>。</p>" +
+  "<p><b>修订版 ②（rev2）</b>：明确要求复刻原图的双星交轨徽记（紫四芒星＋金四芒星＋倾斜金椭圆轨道环），徽记<b>完整保留</b>。但按 Owner 复评，<b>胸衣仍画出乳房轮廓与乳沟阴影线</b>，腹部裸露带也<b>延伸过长</b>。</p>" +
+  "<p><b>修订版 ③（rev3）</b>：从<b>原锚点</b>重新编辑（非在 rev2 上叠加，避免编辑链累积漂移），三条 CHANGE 分别要求：①胸衣完整包覆胸部、不画任何乳房轮廓/乳沟/阴影线，仅上胸留一小片平坦无特征皮肤；②裙腰上移至肚脐正下方一点点，裸露带收短；③完整复刻双星交轨徽记。三项均已达成，徽记、异色瞳方向、双丸子头、猫耳猫尾、披肩泡袖、裙袜靴、配色构图全部未漂移。<b>建议采用 rev3。</b></p>" +
+  "<p style=\"color:var(--muted)\">四版<b>均未改动</b>已批准的锚点文件 <span class=\"mono\">gemini-astral-anchor.png</span>（sha256 a90ed5b1…eb9b 保持不变），待 Owner 确认后再替换并同步契约与 Character Bible。</p>";
 </script>
 </body>
 </html>

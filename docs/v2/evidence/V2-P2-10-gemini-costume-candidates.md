@@ -218,3 +218,62 @@ pnpm exec tsx tools/scripts/make-gemini-astral-bible.mjs
 | 生成服务条款留档 | ⏳ 需记录 `codex-imagegen` 当期条款与输出权利归属 |
 | 权利人授权（crosspet / aboutme-pets 素材） | ⏳ 未取得；`allowCommercial=false`，禁止商用 |
 
+## 10. 锚点服装修订系列（rev1 / rev2 / rev3）
+
+### 10.1 需求演进
+
+| 版本 | Owner 要求 | 产出 | 结论 |
+| --- | --- | --- | --- |
+| rev1 | 上装改为露大部分颈部的胸衣；腹部与肚脐露出大部分 | `gemini-astral-anchor-rev1.png`（sha256 `d105157a…f5cec`） | 徽记被简化 ✗ |
+| rev2 | 同上（针对 rev1 缺陷复评） | `gemini-astral-anchor-rev2.png`（sha256 `c69cb1cb…cc96`） | 徽记完整，但露肤偏多 △ |
+| rev3 | 胸只要露出皮肤不要露出线条；腹部不要露那么下，到肚脐眼下面一点点就可以 | `gemini-astral-anchor-rev3.png`（sha256 `f9b03735…b2e4`） | 三项全部达成 ✓ |
+
+### 10.2 生成方式
+
+三版均以 **原锚点图为内容参考**做局部修订（`codex-imagegen edit --image gemini-astral-anchor.png`），而非纯文本重生成——最大程度锁住候选 B 的脸、发型、猫耳猫尾、异色瞳与构图。
+
+**rev3 从原锚点重新编辑，不在 rev2 上叠加**：修订链叠加会让每次编辑的偏差累积，最终偏离 Owner 已批准的锚点身份。
+
+```
+codex-imagegen edit --image gemini-astral-anchor.png \
+  --prompt-file prompt-anchor-revision-v3.txt \
+  --out gemini-astral-anchor-rev3.png --size 1024x1536 --size-policy warn \
+  --quality high --output-format png --input-max-edge 0 --timeout 180
+→ 1024×1536 PNG，耗时 37.7s
+```
+
+rev3 提示词（`prompt-anchor-revision-v3.txt`，逐字留存）含三条 CHANGE：
+
+1. 胸衣**完整包覆**胸部——不画任何乳房轮廓、乳沟线、阴影线或胸部外形轮廓；仅上胸留一小片**平坦无特征**的皮肤面；保留深开口露颈露锁骨；去除颈部高领。
+2. 裙腰**上移至肚脐正下方一点点**，裸露带收短，肚脐清晰可见但不再向下延伸到胯部。
+3. **完整复刻**胸前双星交轨徽记（紫四芒星核＋金四芒星核＋倾斜金椭圆轨道环），不得简化为单星。
+
+另注明保留：短款离肩泡袖＋星紫袖口、脸、发型、双丸子头、金星环发绳、呆毛、猫耳、猫尾、**观察者左紫右金**异色瞳、发饰（角色左侧／观察者右侧）、不对称星图披肩、双星环腰扣＋极光青宝石、双层扇贝裙、蓝紫袜、魔法短靴、配色、暖白背景、2:3 全身构图、日系萌系画风。
+
+### 10.3 逐项目视核验（rev3）
+
+| 项 | 结果 |
+| --- | --- |
+| 胸部 | 胸衣完整包覆，无乳房轮廓线、无乳沟、无阴影线 ✓ |
+| 上胸裸露面 | 平坦无特征皮肤 ✓ |
+| 颈部 / 锁骨 | 大面积裸露，高领已去除 ✓ |
+| 腹部裸露带 | 收短至肚脐正下方一点点 ✓ |
+| 胸前双星交轨徽记 | 紫星＋金星＋倾斜轨道环完整 ✓ |
+| 异色瞳方向 | 观察者左紫、右金 ✓ |
+| 发饰位置 | 角色左侧（观察者右侧）✓ |
+| 双丸子头 / 猫耳 / 猫尾 / 披肩 / 泡袖 / 裙袜靴 / 配色 / 构图 | 均未漂移 ✓ |
+
+对照裁切图：`crop-anchor-rev2-chest.png`、`crop-anchor-rev3-chest.png`（840×600，由 1024×1536 原图裁切胸口腹部区 560×400 后缩放）。
+
+### 10.4 对比页
+
+`packages/pet-renderer/assets/gemini-astral/anchor-revision-comparison.html`（相对路径引用，可离线打开）。浏览器实测：6 张图片 `naturalWidth` 全部 > 0（4 张整图 1024、2 张特写 840），4 卡并排 + 特写对照 + 6 行逐条核对表渲染正常，唯一 404 为 `favicon.ico`（与内容无关）。
+
+### 10.5 锚点文件状态
+
+**原锚点 `gemini-astral-anchor.png` 未被改动**（sha256 仍为 `a90ed5b1…eb9b`）。rev3 的溯源记录写入 `asset-provenance.json` 的 `revisions` 数组，`anchor.revisionStatus = "pending_owner_selection"`。待 Owner 在 rev2 / rev3 之间选定后，才替换锚点文件、更新契约 `GEMINI_ASTRAL_ANCHOR` 服装描述并重生成 Character Bible v2。
+
+### 10.6 证据等级
+
+`[REAL-DEVICE]`（本机真实生图产出，非仿真、非占位图）；「是否符合 Owner 审美预期」属人工验收，由 Owner 目视判定。
+

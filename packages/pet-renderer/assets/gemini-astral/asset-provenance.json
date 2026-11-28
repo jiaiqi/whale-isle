@@ -113,14 +113,79 @@
     "width": 1024,
     "height": 1536,
     "mimeType": "image/png",
-    "note": "候选 B 的副本，作为唯一角色身份锚点；原候选文件保留作审查留痕。"
+    "note": "候选 B 的副本，作为唯一角色身份锚点；原候选文件保留作审查留痕。",
+    "revisionStatus": "pending_owner_selection",
+    "revisionNote": "Owner 2026-11-28 18:48 要求收紧露肤范围后已产出 rev3；锚点文件在 Owner 选定修订版前保持不变（sha256 a90ed5b1...eb9b 未动）。"
   },
+  "revisions": [
+    {
+      "revisionId": "gemini-astral-anchor-rev1",
+      "filePath": "packages/pet-renderer/assets/gemini-astral/gemini-astral-anchor-rev1.png",
+      "sha256": "d105157a365e48eed4d5ce9defac3ff6cb3b82629edd67fa36e32a2cbffb5cec",
+      "width": 1024,
+      "height": 1536,
+      "mimeType": "image/png",
+      "promptPath": "packages/pet-renderer/assets/gemini-astral/prompt-anchor-revision-crop-top.txt",
+      "generationCommand": "codex-imagegen edit --image gemini-astral-anchor.png --prompt-file <prompt>.txt --out gemini-astral-anchor-rev1.png --size 1024x1536 --quality high --output-format png --input-max-edge 0",
+      "status": "rejected",
+      "checks": {
+        "exposesNeck": true,
+        "exposesMidriff": true,
+        "chestEmblemIntact": false
+      },
+      "notes": "露胸胸衣 / 露颈 / 露腹肚脐三项达成，但胸前双星交轨徽记被简化为单颗紫星 + 金线束带，违反契约禁改项。"
+    },
+    {
+      "revisionId": "gemini-astral-anchor-rev2",
+      "filePath": "packages/pet-renderer/assets/gemini-astral/gemini-astral-anchor-rev2.png",
+      "sha256": "c69cb1cb44aef81abb7ca96422dca8ec62cb1595856170d43ce404560100cc96",
+      "width": 1024,
+      "height": 1536,
+      "mimeType": "image/png",
+      "promptPath": "packages/pet-renderer/assets/gemini-astral/prompt-anchor-revision-crop-top-emblem.txt",
+      "generationCommand": "codex-imagegen edit --image gemini-astral-anchor.png --prompt-file <prompt>.txt --out gemini-astral-anchor-rev2.png --size 1024x1536 --quality high --output-format png --input-max-edge 0",
+      "status": "superseded",
+      "checks": {
+        "exposesNeck": true,
+        "exposesMidriff": true,
+        "chestEmblemIntact": true,
+        "chestFullyCovered": false,
+        "midriffShortened": false
+      },
+      "notes": "徽记完整保留，但胸衣仍画出乳房轮廓与乳沟阴影线，腹部裸露带延伸过长；Owner 复评后要求收紧。"
+    },
+    {
+      "revisionId": "gemini-astral-anchor-rev3",
+      "filePath": "packages/pet-renderer/assets/gemini-astral/gemini-astral-anchor-rev3.png",
+      "sha256": "f9b03735ca5acd6f5ce282189cd5546820a92bc05bbff555488bcae08429b2e4",
+      "width": 1024,
+      "height": 1536,
+      "mimeType": "image/png",
+      "promptPath": "packages/pet-renderer/assets/gemini-astral/prompt-anchor-revision-v3.txt",
+      "generationCommand": "codex-imagegen edit --image gemini-astral-anchor.png --prompt-file prompt-anchor-revision-v3.txt --out gemini-astral-anchor-rev3.png --size 1024x1536 --quality high --output-format png --input-max-edge 0",
+      "status": "pending_owner_selection",
+      "checks": {
+        "exposesNeck": true,
+        "exposesMidriff": true,
+        "chestEmblemIntact": true,
+        "chestFullyCovered": true,
+        "midriffShortened": true
+      },
+      "notes": "从原锚点重新编辑（非在 rev2 上叠加，避免编辑链累积漂移）。三条 CHANGE：胸衣完整包覆胸部、不画任何轮廓线，仅上胸留平坦无特征皮肤；裙腰上移至肚脐正下方一点点；完整复刻双星交轨徽记。三项均已达成。"
+    }
+  ],
   "ownerDecisions": [
     {
       "date": "2026-11-28",
       "topic": "正式定妆锚点",
       "decision": "选定候选 B",
       "note": "B 套在脸型开合度、编发体积与剪裁结构上最平衡；Owner 确认后本图成为唯一身份锚点，后续禁止重新设计角色。"
+    },
+    {
+      "date": "2026-11-28",
+      "topic": "锚点服装修订（露肤范围收紧）",
+      "decision": "要求收紧：胸部只露皮肤不画轮廓线，腹部裸露到肚脐下方一点点为止",
+      "note": "已产出 rev3（sha256 f9b03735...b2e4）并通过逐项目视核验，等待 Owner 在 rev2 / rev3 之间做最终选择；选定后替换锚点文件、更新契约 GEMINI_ASTRAL_ANCHOR 的服装描述并重生成 Character Bible v2。"
     }
   ]
 }
