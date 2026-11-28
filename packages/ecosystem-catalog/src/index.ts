@@ -80,3 +80,20 @@ export {
   type StagedWriteResult,
   type WriteFsLike,
 } from './install-planner';
+export {
+  diffUpdate,
+  evaluateUpdate,
+  resolvePinnedSource,
+  type FileDiff,
+  type PermissionDiff,
+  type UpdateDiff,
+} from './update-diff';
+export {
+  planPackUninstall,
+  planRecovery,
+  type RecoveryChoice,
+  type RecoveryJournalRow,
+  type RecoveryPlan,
+  type UninstallComponentPlan,
+  type UninstallPlan,
+} from './recovery';
