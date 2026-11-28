@@ -112,6 +112,7 @@ import {
   type StageSceneTheme,
 } from './asset-registry-v2';
 import { resolvePetPacksDir } from './pet-packs';
+import { registerBundledAssets } from './bundled-assets';
 import { SkillHost } from './skill-host';
 import { CoopRuntimeV1, evaluateCoopModsCompatibility } from '@workbench/game-bridge-mcp';
 import { guessModsDirs, scanModsDir } from '@workbench/stardew-mods';
@@ -363,6 +364,10 @@ export async function createV2KernelHost(options: {
   packsRoot?: string;
   /** ECO-05：随包 skills 目录（打包后 `process.resourcesPath/skills`）；缺省时只扫用户目录 */
   bundledSkillsDir?: string;
+  /** ECO-06：随包素材根（打包后 `process.resourcesPath/pet-packs`）；缺省时跳过素材登记 */
+  petPacksRoot?: string;
+  /** ECO-06：仓库根（解析 blue-whale-maid / voice 两处非 pet-packs 路径）；缺省时跳过素材登记 */
+  repoRoot?: string;
 }): Promise<V2KernelHost> {
   const configStore = new JsonFileConfigStore(
     join(options.userDataDir, 'v2-runtime-config.json'),
@@ -2131,6 +2136,18 @@ export async function createV2KernelHost(options: {
   );
   // V2-P2-07：十态 AssetRegistry、舞台/场景/声音资产创作、商业清源与版本回滚 IPC
   const assetRegistry = new AssetRegistryV2({ userDataDir: options.userDataDir });
+  // ECO-06：随包素材进登记。五个包（aboutme / crosspet / fonts / blue-whale-maid / voice）
+  // 只记元数据与包级归并哈希，不复制 2GB 进 snapshots。幂等：内容没变不新增版本。
+  // 缺包不阻断启动——开发机上没跑过 sync:pet-packs 是常态，如实报告即可。
+  if (options.petPacksRoot !== undefined && options.repoRoot !== undefined) {
+    const registered = registerBundledAssets(assetRegistry, {
+      petPacksRoot: options.petPacksRoot, repoRoot: options.repoRoot,
+    });
+    const failed = registered.filter((r) => !r.ok);
+    if (failed.length > 0) {
+      console.warn(`[bundled-assets] ${failed.length} 个随包包未登记：${failed.map((r) => `${r.assetId}（${r.error}）`).join('；')}`);
+    }
+  }
   // ECO-05：Skills 接线。两处发现根：用户目录（可装）+ 随包 Resources/skills（内置）。
   // 启动即发现一次，让 UI 一打开就有内容；scope/enabled 落 <userData>/skill-state.json。
   const skillHost = new SkillHost({

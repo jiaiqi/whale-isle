@@ -396,7 +396,8 @@ export class AssetRegistryV2 {
     category: AssetRegistryCategory;
     sourceFilePath: string;
     initialStatus?: Extract<AssetPipelineStatus, 'draft' | 'candidate' | 'review_required'>;
-    provenance: Omit<AssetProvenance, 'sha256' | 'generatedAt'> & { generatedAt?: string };
+    provenance: Omit<AssetProvenance, 'sha256' | 'generatedAt' | 'inputRefPaths' | 'reviewNotes'>
+      & { generatedAt?: string; inputRefPaths?: string[]; reviewNotes?: string[] };
     note?: string;
   }): { entry: AssetRegistryEntry; version: AssetRegistryEntry['versions'][number]; qaErrors: string[] } {
     const assetId = assertSafeSegment(input.assetId, 'assetId');
@@ -464,6 +465,153 @@ export class AssetRegistryV2 {
     this.entries.set(assetId, nextEntry);
     this.persist();
     return { entry: nextEntry, version: versionRecord, qaErrors };
+  }
+
+  /**
+   * 引用式登记（ECO-06）：只登记元数据与哈希，**不复制文件**。
+   *
+   * 为什么需要它：随包素材共 ~2GB（aboutme 1.9G / crosspet 89M / fonts 3.9M /
+   * blue-whale-maid webm 55M / voice）。`registerVersion` 会 `copyFileSync` 到
+   * `snapshots/`——对随包素材意味着每台机器多占 2GB 且与安装包内容重复。
+   *
+   * 折中方案：`snapshotPath` 直接指向**原始随包路径**。`verifyIntegrity` 本来就
+   * 按 `snapshotPath` 读文件算哈希，所以篡改检测照常工作；代价是这份登记不能
+   * 回滚到「历史版本」（随包素材本来也没有历史版本，它跟着安装包走）。
+   *
+   * 幂等：同一 assetId + 同一哈希再次登记时直接返回已有版本，不产生 v2/v3 噪音
+   * （启动时每次都会调一次，不能每次启动都新增一个版本）。
+   */
+  registerReferenced(input: {
+    assetId: string;
+    characterId: string;
+    displayName: string;
+    category: AssetRegistryCategory;
+    /** 随包素材的绝对路径；不复制，只记路径与哈希 */
+    filePath: string;
+    provenance: Omit<AssetProvenance, 'sha256' | 'generatedAt' | 'inputRefPaths' | 'reviewNotes'>
+      & { generatedAt?: string; inputRefPaths?: string[]; reviewNotes?: string[] };
+    note?: string;
+  }): { entry: AssetRegistryEntry; version: AssetRegistryEntry['versions'][number]; created: boolean } {
+    const assetId = assertSafeSegment(input.assetId, 'assetId');
+    const category = AssetRegistryCategorySchema.parse(input.category);
+    if (!existsSync(input.filePath)) {
+      throw new Error(`随包素材不存在：${input.filePath}`);
+    }
+
+    const buf = readFileSync(input.filePath);
+    const sha256 = sha256Buffer(buf);
+    const existing = this.entries.get(assetId);
+
+    // 幂等：同哈希的版本已存在就不再新增
+    const same = existing?.versions.find((v) => v.sha256 === sha256);
+    if (existing !== undefined && same !== undefined) {
+      return { entry: existing, version: same, created: false };
+    }
+
+    const now = new Date().toISOString();
+    const nextNum = existing ? existing.versions.length + 1 : 1;
+    const provenance = AssetProvenanceSchema.parse({
+      ...input.provenance,
+      generatedAt: input.provenance.generatedAt ?? now,
+      sha256,
+    });
+    const versionRecord = {
+      versionId: `v${nextNum}`,
+      versionNumber: nextNum,
+      status: 'approved' as AssetPipelineStatus,
+      // 指向原始随包文件——不复制，`verifyIntegrity` 直接校验这份文件
+      snapshotPath: resolve(input.filePath),
+      fileName: basename(input.filePath),
+      sizeBytes: buf.length,
+      sha256,
+      provenance,
+      ...(input.note ? { note: input.note } : {}),
+      createdAt: now,
+      updatedAt: now,
+    };
+    const nextEntry = AssetRegistryEntrySchema.parse({
+      assetId,
+      characterId: input.characterId,
+      displayName: input.displayName,
+      category,
+      activeVersionId: existing?.activeVersionId ?? `v${nextNum}`,
+      previousActiveVersionId: existing?.previousActiveVersionId ?? null,
+      versions: [...(existing?.versions ?? []), versionRecord],
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    });
+    this.entries.set(assetId, nextEntry);
+    this.persist();
+    return { entry: nextEntry, version: versionRecord, created: true };
+  }
+
+  /**
+   * 包级引用式登记（ECO-06）：一个目录当一个资产，哈希是包内所有文件的有序归并哈希。
+   *
+   * 与 `registerReferenced` 的区别：那个登记单个文件，这个登记整个目录。
+   * aboutme 有 2624 个文件，逐个登记会让 registry.json 膨胀到几十 MB；
+   * 而用户关心的是「这个包能不能用、什么许可」，不是「第 1402 个 webp 的哈希」。
+   *
+   * `snapshotPath` 记目录路径；`verifyIntegrity` 对目录会走不通（它按文件读），
+   * 所以包级完整性校验由 `bundled-assets.ts` 的 `verifyBundledAssets` 负责重算归并哈希。
+   */
+  registerPackReference(input: {
+    assetId: string;
+    characterId: string;
+    displayName: string;
+    category: AssetRegistryCategory;
+    packPath: string;
+    sha256: string;
+    fileCount: number;
+    bytes: number;
+    provenance: Omit<AssetProvenance, 'sha256' | 'generatedAt' | 'inputRefPaths' | 'reviewNotes'>
+      & { generatedAt?: string; inputRefPaths?: string[]; reviewNotes?: string[] };
+    note?: string;
+  }): { entry: AssetRegistryEntry; version: AssetRegistryEntry['versions'][number]; created: boolean } {
+    const assetId = assertSafeSegment(input.assetId, 'assetId');
+    const category = AssetRegistryCategorySchema.parse(input.category);
+    if (!existsSync(input.packPath)) throw new Error(`随包目录不存在：${input.packPath}`);
+
+    const existing = this.entries.get(assetId);
+    const same = existing?.versions.find((v) => v.sha256 === input.sha256);
+    if (existing !== undefined && same !== undefined) {
+      return { entry: existing, version: same, created: false };
+    }
+
+    const now = new Date().toISOString();
+    const nextNum = existing ? existing.versions.length + 1 : 1;
+    const provenance = AssetProvenanceSchema.parse({
+      ...input.provenance,
+      generatedAt: input.provenance.generatedAt ?? now,
+      sha256: input.sha256,
+    });
+    const versionRecord = {
+      versionId: `v${nextNum}`,
+      versionNumber: nextNum,
+      status: 'approved' as AssetPipelineStatus,
+      snapshotPath: resolve(input.packPath),
+      fileName: `${basename(input.packPath)}/（${input.fileCount} 个文件）`,
+      sizeBytes: input.bytes,
+      sha256: input.sha256,
+      provenance,
+      ...(input.note ? { note: input.note } : {}),
+      createdAt: now,
+      updatedAt: now,
+    };
+    const nextEntry = AssetRegistryEntrySchema.parse({
+      assetId,
+      characterId: input.characterId,
+      displayName: input.displayName,
+      category,
+      activeVersionId: existing?.activeVersionId ?? `v${nextNum}`,
+      previousActiveVersionId: existing?.previousActiveVersionId ?? null,
+      versions: [...(existing?.versions ?? []), versionRecord],
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    });
+    this.entries.set(assetId, nextEntry);
+    this.persist();
+    return { entry: nextEntry, version: versionRecord, created: true };
   }
 
   /** 校验快照文件 SHA-256 完整性（防丢失与防篡改） */
@@ -620,6 +768,31 @@ export class AssetRegistryV2 {
         continue;
       }
       const ver = entry.versions.find((v) => v.versionId === entry.activeVersionId)!;
+      // ECO-06：包级条目（snapshotPath 是目录）不能走文件级 verifyIntegrity 与 copyFileSync。
+      // 目录的完整性由 bundled-assets.ts 重算归并哈希；导出只写清单条目，不复制 2GB。
+      const isPack = existsSync(ver.snapshotPath) && statSync(ver.snapshotPath).isDirectory();
+      if (isPack) {
+        const policy = evaluateAssetDistributionPolicy(ver.provenance, channel);
+        if (!policy.allowed) {
+          blockedAssets.push({
+            assetId: entry.assetId,
+            versionId: ver.versionId,
+            license: ver.provenance.license,
+            reason: policy.reason,
+          });
+          continue;
+        }
+        // 允许的包：记入清单，但**不复制目录**（随包素材随安装包分发，重复复制无意义）
+        exportedAssets.push({
+          assetId: entry.assetId,
+          versionId: ver.versionId,
+          category: entry.category,
+          fileName: `${entry.assetId}/（随包目录，未复制）`,
+          sha256: ver.sha256,
+          license: ver.provenance.license,
+        });
+        continue;
+      }
       const integrity = this.verifyIntegrity(entry.assetId, ver.versionId);
       if (!integrity.ok) {
         blockedAssets.push({

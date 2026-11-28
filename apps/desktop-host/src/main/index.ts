@@ -392,6 +392,9 @@ if (gotSingleInstanceLock) app.whenReady().then(async () => {
     bundledSkillsDir: app.isPackaged
       ? join(process.resourcesPath, 'skills')
       : join(dirname(fileURLToPath(import.meta.url)), '../../resources/skills'),
+    // ECO-06：随包素材登记（只记元数据与哈希，不复制 2GB）
+    petPacksRoot,
+    repoRoot: join(here, '../../../..'),
   });
   bindCharacterCorePrompt(() => v2KernelHost.characterCore.buildRuntimeContextPrompt());
   app.on('will-quit', () => {

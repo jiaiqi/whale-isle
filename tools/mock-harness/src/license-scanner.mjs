@@ -23,11 +23,18 @@ const SKIP_DIR_NAMES = new Set([
   'bin', 'obj', '.ruff_cache', '.mypy_cache', 'out', 'test-fixtures',
 ]);
 /**
- * T-M6-45：`assets/pet-packs/` 是二进制素材（webp/m4a/woff2/ttf），由 `pnpm sync:pet-packs`
- * 从上游仓库同步，许可证见 docs/THIRD_PARTY_NOTICES.md §3；按源码特征扫描它们只会误报，整树跳过。
- * 根目录其它 assets 仍按源码扫描。
+ * T-M6-45 → ECO-06：`assets/pet-packs/` 是二进制素材（webp/m4a/woff2/ttf/webm），
+ * 由 `pnpm sync:pet-packs` 从上游仓库同步，许可证见 docs/THIRD_PARTY_NOTICES.md §3。
+ *
+ * 原先整树跳过，导致 2GB 素材完全在 Gate 2 管辖外。现在改为**按扩展名收窄**：
+ * 二进制不按源码特征扫（只会误报），但 `SYNC-MANIFEST.json` 与包内 JSON/MD 元数据
+ * 仍要扫——那正是可能夹带来源信息或凭据的地方。
  */
-const SKIP_RELATIVE_PREFIXES = ['assets/pet-packs'];
+const BINARY_ASSET_EXT = new Set([
+  '.webp', '.png', '.jpg', '.jpeg', '.gif', '.m4a', '.mp3', '.wav', '.ogg',
+  '.woff2', '.woff', '.ttf', '.otf', '.webm', '.mp4', '.zip',
+]);
+const ASSET_ROOT_PREFIX = 'assets/pet-packs';
 const CODE_EXT = new Set(['.ts', '.tsx', '.js', '.mjs', '.cjs', '.py', '.cs']);
 
 const SECRET_RULES = [
@@ -47,7 +54,8 @@ function* walk(dir) {
   for (const entry of readdirSync(dir)) {
     const abs = join(dir, entry);
     const rel = relative(ROOT, abs).replace(/\\/g, '/');
-    if (SKIP_RELATIVE_PREFIXES.some((prefix) => rel === prefix || rel.startsWith(`${prefix}/`))) continue;
+    const ext = extname(entry).toLowerCase();
+    const inAssetRoot = rel === ASSET_ROOT_PREFIX || rel.startsWith(`${ASSET_ROOT_PREFIX}/`);
     let st;
     try {
       st = statSync(abs);
@@ -57,9 +65,17 @@ function* walk(dir) {
     if (st.isDirectory()) {
       if (SKIP_DIR_NAMES.has(entry)) continue;
       yield* walk(abs);
-    } else if (CODE_EXT.has(extname(entry).toLowerCase())) {
-      yield abs;
+      continue;
     }
+    // ECO-06：素材目录只扫文本类（清单/元数据），二进制按源码特征扫只会误报
+    if (inAssetRoot) {
+      if (BINARY_ASSET_EXT.has(ext)) continue;
+      if (ext === '.json' || ext === '.md' || ext === '.txt' || ext === '.yml' || ext === '.yaml') {
+        yield abs;
+      }
+      continue;
+    }
+    if (CODE_EXT.has(ext)) yield abs;
   }
 }
 
