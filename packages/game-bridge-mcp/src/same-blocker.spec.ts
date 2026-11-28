@@ -202,6 +202,16 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     expect(section).toContain('也一样过不去');
   });
 
+  it('节日还没开场就调 festival enter → 归成「节日未开始」（秋27 20:00）', () => {
+    const line = '失败：万灵节 22:00 才开始，先去做别的，到点再来';
+    const hit = detectBlocker('festival', line);
+    expect(hit?.kind).toBe('节日未开始');
+    expect(hit?.key).toContain('22:00');
+    const section = buildSameBlockerSection([`FAILED festival: ${line}`, `FAILED festival: ${line}`]);
+    expect(section).toContain('节日未开始');
+    expect(section).toContain('还没到开场时间');
+  });
+
   it('设备空格提示没有坐标时 key 退回 machine', () => {
     const hit = detectBlocker('interact', '失败：熔炉是空的：要放材料就用 interact 带上 item');
     expect(hit?.kind).toBe('设备未带投料参数');

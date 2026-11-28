@@ -142,6 +142,13 @@ export function detectBlocker(tool: string, summary: string): BlockerHit | null 
     return { kind: '节日封路', key: place, tool, line };
   }
 
+  // 节日还没开始就调 festival enter（真机 2026-11-28 秋27 20:00）：
+  // 回执「万灵节 22:00 才开始，先去做别的，到点再来」。
+  const festNotYet = /([^\s，,。]{1,12})\s*(\d{1,2}:\d{2})\s*才开始/.exec(first);
+  if (festNotYet !== null && /festival|节日|才开始/.test(first)) {
+    return { kind: '节日未开始', key: `${festNotYet[1] ?? ''} ${festNotYet[2] ?? ''}`.trim(), tool, line };
+  }
+
   return null;
 }
 
@@ -208,7 +215,9 @@ export function buildSameBlockerSection(recentReceipts: readonly string[]): stri
                   ? '\n  回执说箱子里没有，但你背包里本来就有——不用再翻箱子，直接用背包里的那份（出货/交任务/投料都只认背包）。'
                   : a.kind === '节日封路'
                     ? '\n  节日当天这个地点整天在布置、进不去；只要路线要经过它也一样过不去。换成不经过该地点的安排，到回执写的开场时间再去（入场用 festival enter）。'
-                    : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
+                    : a.kind === '节日未开始'
+                      ? '\n  节日还没到开场时间：早调 festival enter 不会生效，先做别的事，到回执写的时间再去。'
+                      : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
     return `- ${a.kind}${who} 已在最近 ${a.count} 次失败里反复挡路（用过 ${a.tools.join(' / ')}），最近一次：${a.lastLine}${extra}`;
   });
   return `\n\n## 同一门槛被反复撞（真实回执事实）\n${lines.join('\n')}`;
