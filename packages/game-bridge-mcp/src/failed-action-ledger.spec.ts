@@ -51,6 +51,25 @@ describe('跨日失败动作账本（V2-P4-01 秋5 真机）', () => {
     expect(section).toContain('首次见于1-夏28');
   });
 
+  it('今天正在犯的错必须优先显示，不被历史大数字挤出前 5（真机秋11 账本 60 条）', () => {
+    // 造 6 条历史遗留的大数字（昨天以前），都会排在「按总次数」的前面
+    const history: FailedActionRecord[] = [
+      { signature: 'interact|DialogueBox', tool: 'interact', subject: 'DialogueBox', count: 22, lastClock: '第1年秋9日 10:00', lastDayKey: '1-秋9', todayCount: 1, lastSummary: '失败：移动被打断：有界面打开了（DialogueBox）', lastTs: '', firstDayKey: '1-秋2' },
+      { signature: 'interact|(13,7)', tool: 'interact', subject: '(13,7)', count: 11, lastClock: '第1年秋9日 11:00', lastDayKey: '1-秋9', todayCount: 1, lastSummary: '失败：走不到(13,7) 旁边', lastTs: '', firstDayKey: '1-秋8' },
+      { signature: 'till_area|杂物', tool: 'till_area', subject: '杂物', count: 11, lastClock: '第1年秋11日 10:00', lastDayKey: '1-秋11', todayCount: 1, lastSummary: '失败：先清理了区域里的杂物', lastTs: '', firstDayKey: '1-秋11' },
+      { signature: 'open_shop|(4,18)', tool: 'open_shop', subject: '(4,18)', count: 8, lastClock: '第1年秋11日 09:00', lastDayKey: '1-秋11', todayCount: 2, lastSummary: '失败：SeedShop没开', lastTs: '', firstDayKey: '1-秋11' },
+      { signature: 'interact|(114,17)', tool: 'interact', subject: '(114,17)', count: 6, lastClock: '第1年秋5日 10:00', lastDayKey: '1-秋5', todayCount: 1, lastSummary: '失败：走不到(114,17) 旁边', lastTs: '', firstDayKey: '1-秋4' },
+      { signature: 'move_to|DialogueBox', tool: 'move_to', subject: 'DialogueBox', count: 6, lastClock: '第1年秋9日 12:00', lastDayKey: '1-秋9', todayCount: 1, lastSummary: '失败：移动被打断：有界面打开了', lastTs: '', firstDayKey: '1-秋3' },
+      // 今天又踩了一次的低次数签名（总次数只有 2，按总次数永远进不了前 5）
+      { signature: 'take_items|(69,16)', tool: 'take_items', subject: '(69,16)', count: 2, lastClock: '第1年秋11日 14:30', lastDayKey: '1-秋11', todayCount: 2, lastSummary: '失败：(69,16) 四周没有可以站的地方', lastTs: '', firstDayKey: '1-秋11' },
+    ];
+    const section = buildFailedActionLedgerSection({ records: history }, '1-秋11');
+    // 今天的 take_items(69,16) 必须在，且写明「今天已 2 次」
+    expect(section).toContain('take_items');
+    expect(section).toContain('(69,16)');
+    expect(section).toContain('今天已 2 次');
+  });
+
   it('不同签名互不干扰', () => {
     let ledger = createFailedActionLedger();
     ledger = recordFailedAction(ledger, rec('FAILED take_items: 失败：(69,16) 四周没有可以站的地方')!);

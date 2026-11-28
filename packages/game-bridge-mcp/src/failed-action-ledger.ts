@@ -31,6 +31,10 @@ export interface FailedActionRecord {
   count: number;
   /** 最近一次失败的游戏时钟 */
   lastClock: string;
+  /** 最近一次失败所在的游戏日期键，如 "1-秋11"（用来区分「今天还在犯」与「历史遗留」） */
+  lastDayKey?: string;
+  /** 今天（lastDayKey 当天）已经失败几次。跨日重置为 1 */
+  todayCount?: number;
   /** 最近一次失败原文（首行） */
   lastSummary: string;
   /** 最近一次失败时间戳 */
@@ -71,6 +75,8 @@ export function parseFailedActionRecord(receipt: string, clock: string, dayKey: 
     subject,
     count: 1,
     lastClock: clock,
+    lastDayKey: dayKey,
+    todayCount: 1,
     lastSummary: detail.split('\n')[0]?.slice(0, 160) ?? '',
     lastTs: ts,
     firstDayKey: dayKey,
@@ -93,7 +99,20 @@ export function recordFailedAction(ledger: FailedActionLedger, record: FailedAct
   const records = existing === undefined
     ? [...ledger.records, record]
     : ledger.records.map((r) => (r.signature === record.signature
-      ? { ...r, count: r.count + 1, lastClock: record.lastClock, lastSummary: record.lastSummary, lastTs: record.lastTs }
+      ? {
+        ...r,
+        count: r.count + 1,
+        lastClock: record.lastClock,
+        lastSummary: record.lastSummary,
+        lastTs: record.lastTs,
+        ...(record.lastDayKey === undefined
+          ? {}
+          : {
+            lastDayKey: record.lastDayKey,
+            // 同一天继续累加，跨日重置为 1（这样「今天已 N 次」才是当天的真实次数）
+            todayCount: r.lastDayKey === record.lastDayKey ? (r.todayCount ?? 0) + 1 : 1,
+          }),
+      }
       : r));
   const trimmed = records.length > FAILED_ACTION_LEDGER_LIMIT
     ? records.slice(records.length - FAILED_ACTION_LEDGER_LIMIT)
@@ -120,21 +139,35 @@ export function concreteHintForFailure(summary: string): string {
 /**
  * 生成事实提示段：只列出「累计失败 ≥ 阈值」的签名，写明次数、参数与最近原文。
  * 跨日也保留（这正是「夏28 学过、秋5 又踩」要治的病）。
+ *
+ * 选哪几条：不能只按累计次数排序。
+ * 真机 2026-11-28 秋11：账本累计 60 条，`take_items(69,16)` 当天又失败 5 次，
+ * 但按次数排前 5 永远被历史遗留的大数字占住（interact DialogueBox 22 次、
+ * interact(13,7) 11 次、till_area 11 次、open_shop 8 次）——**今天正在犯的错
+ * 一条都显示不出来**。改成两段：① 今天失败过的签名（按今天次数排）；
+ * ② 历史累计（按总次数排，补足到 5 条）。今天的永远优先占位。
  */
 export function buildFailedActionLedgerSection(ledger: FailedActionLedger, currentDayKey?: string): string {
   const repeated = ledger.records.filter((r) => r.count >= FAILED_ACTION_ALERT_THRESHOLD);
   if (repeated.length === 0) return '';
-  const lines = repeated
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 5)
-    .map((r) => {
-      const crossDay = currentDayKey !== undefined && r.firstDayKey !== currentDayKey
-        ? `（首次见于${r.firstDayKey}，跨日重复）`
-        : '';
-      const hint = concreteHintForFailure(r.lastSummary);
-      const hintText = hint === '' ? '' : ` → ${hint}`;
-      return `- ${r.tool} 在「${r.subject}」已累计失败${r.count}次${crossDay}，最近一次（${r.lastClock}）：${r.lastSummary.slice(0, 120)}${hintText}`;
-    });
+
+  const isToday = (r: FailedActionRecord): boolean =>
+    currentDayKey !== undefined && r.lastDayKey === currentDayKey;
+  const today = repeated.filter(isToday).sort((a, b) => b.count - a.count);
+  const older = repeated.filter((r) => !isToday(r)).sort((a, b) => b.count - a.count);
+  const picked = [...today.slice(0, 4), ...older].slice(0, 5);
+
+  const lines = picked.map((r) => {
+    const todayTally = isToday(r) && r.todayCount !== undefined && r.todayCount > 0
+      ? `，今天已 ${r.todayCount} 次`
+      : '';
+    const crossDay = currentDayKey !== undefined && r.firstDayKey !== currentDayKey
+      ? `（首次见于${r.firstDayKey}，跨日重复）`
+      : '';
+    const hint = concreteHintForFailure(r.lastSummary);
+    const hintText = hint === '' ? '' : ` → ${hint}`;
+    return `- ${r.tool} 在「${r.subject}」已累计失败${r.count}次${todayTally}${crossDay}，最近一次（${r.lastClock}）：${r.lastSummary.slice(0, 120)}${hintText}`;
+  });
   return '\n\n## 跨日累计失败动作（真实回执事实）\n'
     + lines.join('\n')
     + '\n以上失败在之前的日子里也发生过，通常对应未改变的物理或前置限制。请先对照当前状态核对回执点名的限制是否仍然存在：'
@@ -166,6 +199,10 @@ export function parseFailedActionLedgerFile(raw: unknown): FailedActionLedger {
       subject: typeof r.subject === 'string' ? r.subject : '',
       count: Math.floor(r.count),
       lastClock: typeof r.lastClock === 'string' ? r.lastClock : '',
+      ...(typeof r.lastDayKey === 'string' ? { lastDayKey: r.lastDayKey } : {}),
+      ...(typeof r.todayCount === 'number' && Number.isFinite(r.todayCount) && r.todayCount > 0
+        ? { todayCount: Math.floor(r.todayCount) }
+        : {}),
       lastSummary: typeof r.lastSummary === 'string' ? r.lastSummary : '',
       lastTs: typeof r.lastTs === 'string' ? r.lastTs : '',
       firstDayKey: typeof r.firstDayKey === 'string' ? r.firstDayKey : '未知',
