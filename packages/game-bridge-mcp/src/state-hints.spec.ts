@@ -67,6 +67,16 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('没有能回血的食物');
   });
 
+  it('镐子在升级时即时提示别去箱子找（冬18 11:00 下矿失败 → 11:40 白跑箱子）', () => {
+    const stateRaw = '时间：第1年冬18日 11:40（Wed）\n## 位置\n地点：Farm';
+    const hints = extractEnvironmentHints(stateRaw, 11 * 60 + 40, [
+      'FAILED explore_mine: 失败：没有镐子，没法在矿洞里敲石头',
+    ]);
+    expect(hints).toContain('镐子现在不在你手上');
+    expect(hints).toContain('别去箱子里找');
+    expect(hints).toContain('领回来');
+  });
+
   it('请求「花椰菜」实际送出「花椰菜种子」→ 点明子串匹配（真机 2026-11-28 冬15 08:00）', () => {
     const stateRaw = [
       '时间：第1年冬15日 08:50（Mon）',
