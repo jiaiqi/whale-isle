@@ -194,6 +194,16 @@ export function detectBlocker(tool: string, summary: string): BlockerHit | null 
     return { kind: '送礼次数上限', key: who, tool, line };
   }
 
+  // 合成材料不足（真机 2026-11-28 冬14 12:40）：craft({"recipe":"Chest"}) 回执
+  // 「材料不够，宝箱 需要：木材 x50；木材 还差 50（要 50，有 0）」。
+  // ⚠️ 而同一次 travel_to 的回执刚说「顺手把战利品收进了箱子：树液x3、木材x26」——
+  // **回农场会自动把战利品存进箱子**，背包当场清零；craft 只认背包，
+  // 于是「明明刚捡到 26 木材」却报「有 0」。模型容易以为木材丢了或再去砍树。
+  const noMaterial = /材料不够[，,]\s*([^\n]{0,40}?)需要[：:]\s*([^\n]{1,120}?)[；;]\s*([^\s（(]{1,16})\s*还差\s*(\d+)\s*（要\s*(\d+)[，,]\s*有\s*(\d+)）/.exec(first);
+  if (noMaterial !== null) {
+    return { kind: '合成材料不足', key: noMaterial[3] ?? '', tool, line };
+  }
+
   return null;
 }
 
@@ -275,6 +285,8 @@ export function buildSameBlockerSection(recentReceipts: readonly string[]): stri
                           ? '\n  回执已经把开门时间、路程和「到了还要干等多久」都算给你了：在开门之前再出发结果只会一样。先做别的事，到回执写的时间再出发。'
                           : a.kind === '送礼次数上限'
                           ? '\n  这是游戏的硬规则（每人每天 1 次、每周 2 次）：当天/当周内再送、换物品、加 force=true 都不会成功。回执写的「生日当天不受限制」是唯一例外。'
+                          : a.kind === '合成材料不足'
+                          ? '\n  craft 只认**背包**里的材料。而回到农场时回执会写「顺手把战利品收进了箱子」——东西被自动存进箱子后背包就是 0，所以「刚捡到」的材料不在手上。要合成先 take_items 从箱子取出来，或先别回农场就近合成；别以为材料丢了又去砍树。'
                           : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
     return `- ${a.kind}${who} 已在最近 ${a.count} 次失败里反复挡路（用过 ${a.tools.join(' / ')}），最近一次：${a.lastLine}${extra}`;
   });

@@ -61,6 +61,19 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     expect(section).not.toContain('回执每次括号里都列了');
   });
 
+  it('认得出合成材料不足（冬14 12:40 木材刚被自动存箱，craft 报有 0）', () => {
+    const hit = detectBlocker('craft', '失败：材料不够，宝箱 需要：木材 x50；木材 还差 50（要 50，有 0）。标了【留着】的材料制作时照样能用，不是它拦的');
+    expect(hit?.kind).toBe('合成材料不足');
+    expect(hit?.key).toBe('木材');
+    const section = buildSameBlockerSection([
+      'FAILED craft: 失败：材料不够，宝箱 需要：木材 x50；木材 还差 50（要 50，有 0）',
+      'FAILED craft: 失败：材料不够，宝箱 需要：木材 x50；木材 还差 50（要 50，有 0）',
+    ]);
+    expect(section).toContain('合成材料不足');
+    expect(section).toContain('craft 只认**背包**');
+    expect(section).toContain('take_items');
+  });
+
   it('认得出送礼次数上限（冬12 每日 / 冬13 每周）', () => {
     const daily = detectBlocker('give_gift', '失败：今天已经给 乔迪 送过礼了，每人每天只能送一次');
     expect(daily?.kind).toBe('送礼次数上限');
