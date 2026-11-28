@@ -291,6 +291,8 @@ export function extractEnvironmentHints(
    */
   const mustFacts: string[] = [];
   const bag = backpackSection(stateRaw);
+  /** 状态里的背包段是否有这件东西（有＝当下确实拿到了）。技能提示与「拿不到」判断共用。 */
+  const inBag = (item: string): boolean => bag !== null && bag.includes(item);
   const chest = latestChestSummary(recentReceipts);
   const free = /背包空位：(\d+)/.exec(stateRaw);
   const staminaM = /体力：(\d+)\/(\d+)/.exec(stateRaw);
@@ -949,6 +951,20 @@ export function extractEnvironmentHints(
       break;
     }
   }
+
+  // ── 「回执说不在背包」+ **状态里的背包段也没它** = 单次即可成立的确定性事实 ──
+  // 真机 2026-11-29 第2年春5 06:00：soak 重启后回执窗口清零，上面那条「≥2 次累积」
+  // 需要重新撞两次才成立，而计划里「带花椰菜交给乔迪」当天第一条就在跑 —— 又空跑一次。
+  // 关键认识：**累积计数是脆弱的（重启/跨日就断），状态是当下事实**。
+  // 只要（a）回执说过这件东西不在背包，（b）当前状态里的背包段确实没有它，
+  // 这条就是确定性事实，不必等第二次。
+  // ⚠️ 必须有背包段才算「确实没有」：bag === null 表示**未知**，不能用「没找到」冒充「没有」。
+  for (const [item, times] of bagMissHits) {
+    if (times === 1 && bag !== null && !inBag(item)) {
+      mustFacts.push(`回执说「${item}」不在背包，状态里的背包段也确实没有它：这件东西现在拿不到。计划里如果挂着它，先 planUpdate.remove 或标「本周做不到」并写 why；要用得先去箱子/商店/种植拿到`);
+      break;
+    }
+  }
   if (/(?:箱子里没有符合的东西|哪个箱子里都没有)/.test(last3Receipts)) {
     normal.push('多箱查找先 list_chests({}) 看全览坐标；1.6工具名 喷壶/十字镐/竹鱼竿');
   }
@@ -972,8 +988,6 @@ export function extractEnvironmentHints(
   //   ② 工具名只认**中文**（axe ≠ 斧头）——BWF 的 tool 参数比对的是本地化名。
   // 这两条都在回执里摆明，但模型下一轮仍直接 use_tool，可见它没读那段对照表。
   const TOOL_WORDS = ['斧头', '十字镐', '镐子', '锄头', '喷壶', '鱼竿', '镰刀', '剑'];
-  /** 状态里背包段是否真有这件中文名工具（有＝已取回，别再劝） */
-  const inBag = (tool: string): boolean => bag !== null && bag.includes(tool);
   const stashM = /tidy_backpack[\s\S]{0,600}?存起来了[：:]([\s\S]{0,600})/.exec(recentReceipts.slice(-10).join('\n'));
   const stashedTools: string[] = [];
   if (stashM !== null) {

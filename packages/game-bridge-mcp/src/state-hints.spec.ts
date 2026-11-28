@@ -581,6 +581,28 @@ describe('extractEnvironmentHints', () => {
     ]);
     expect(tool).not.toContain('确认不在背包里');
   });
+
+  it('单次「背包里没有」+ 状态背包段也没它 → 一次就成立（重启后窗口清零不再空跑）', () => {
+    // 真机 第2年春5 06:00：soak 重启后只撞了 1 次花椰菜，累积计数断了
+    const noCauli = '时间：第2年春5日 06:00\n金钱：722g  体力：270/270  生命：120/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 石头\n2: 蝙蝠翅膀\n背包空位：13 个（共 24 格）';
+    const hints = extractEnvironmentHints(noCauli, 6 * 60, [
+      'FAILED give_gift: 失败：背包里没有可以送人的“花椰菜”',
+    ]);
+    expect(hints).toContain('状态里的背包段也确实没有它');
+    expect(hints).toContain('planUpdate.remove');
+    // 状态里有这件东西 → 不许说「拿不到」（状态优先，避免误导）
+    const hasCauli = noCauli.replace('1: 石头', '1: 花椰菜\n2: 石头');
+    const withCauli = extractEnvironmentHints(hasCauli, 6 * 60, [
+      'FAILED give_gift: 失败：背包里没有可以送人的“花椰菜”',
+    ]);
+    expect(withCauli).not.toContain('状态里的背包段也确实没有它');
+    // 没有背包段（未知）时不硬断言「拿不到」
+    const noBag = '时间：第2年春5日 06:00\n金钱：722g  体力：270/270  生命：120/120\n## 位置\n地点：Farm';
+    const unknown = extractEnvironmentHints(noBag, 6 * 60, [
+      'FAILED give_gift: 失败：背包里没有可以送人的“花椰菜”',
+    ]);
+    expect(unknown).not.toContain('状态里的背包段也确实没有它');
+  });
 });
 
 describe('T-M6-69 规则日程解析器', () => {
