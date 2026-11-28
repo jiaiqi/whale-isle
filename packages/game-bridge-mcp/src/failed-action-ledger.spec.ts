@@ -181,6 +181,44 @@ describe('跨日失败动作账本（V2-P4-01 秋5 真机）', () => {
     expect(concreteHintForFailure(first?.lastSummary ?? '')).toContain('卖了交不了');
   });
 
+  it('「走不到」按邻近坐标聚类（秋22：牧场门被拆成 (13,7)13 次 + (12,7)/(13,8)/(13,9) 各 1 次）', () => {
+    const records: FailedActionRecord[] = [
+      { signature: 'interact|(13,7)', tool: 'interact', subject: '(13,7)', count: 5, lastClock: '第1年秋22日 15:20', lastDayKey: '1-秋22', todayCount: 2, lastSummary: '失败：走不到(13,7) 旁边（路上的杂草石头清掉了也过不去）', lastTs: '', firstDayKey: '1-秋12' },
+      { signature: 'interact|(12,7)', tool: 'interact', subject: '(12,7)', count: 1, lastClock: '第1年秋22日 15:20', lastDayKey: '1-秋22', todayCount: 1, lastSummary: '失败：走不到(12,7) 旁边（路上的杂草石头清掉了也过不去）', lastTs: '', firstDayKey: '1-秋22' },
+      { signature: 'move_to|(13,8)', tool: 'move_to', subject: '(13,8)', count: 1, lastClock: '第1年秋22日 15:20', lastDayKey: '1-秋22', todayCount: 1, lastSummary: '失败：走不到(13,8) 旁边（路上的杂草石头清掉了也过不去）', lastTs: '', firstDayKey: '1-秋22' },
+    ];
+    const brief = buildUnreachableBrief({ records });
+    // 三个邻近坐标聚成一处，累计 7 次 → 过阈值 4，进速查
+    expect(brief).toContain('一带');
+    expect(brief).toContain('已失败 7 次');
+    // 不应再出现分开的三条（只有聚合后的一条 + 末尾总述里提到一次）
+    expect(brief.split('\n').filter((l) => l.startsWith('- interact 在')).length).toBe(1);
+    // 距离远的不该被并进来（曼哈顿 > 3）
+    const far = [
+      ...records,
+      { signature: 'interact|(30,30)', tool: 'interact', subject: '(30,30)', count: 6, lastClock: '第1年秋22日 15:20', lastDayKey: '1-秋22', todayCount: 1, lastSummary: '失败：走不到(30,30) 旁边（路上的杂草石头清掉了也过不去）', lastTs: '', firstDayKey: '1-秋22' },
+    ];
+    expect(buildUnreachableBrief({ records: far })).toContain('(30,30)');
+  });
+
+  it('邻近聚类的边界：坐标缺失/非法时不聚类，SUMMARY 取更强的那条而不是最新的', () => {
+    // 「找不到通往」形态也要能取到坐标；坐标缺一个就退回原签名累计（不崩）
+    const noCoord = [
+      { signature: 'interact|走不到未知处', tool: 'interact', subject: '走不到未知处', count: 5, lastClock: 'x', lastDayKey: '1-秋22', todayCount: 1, lastSummary: '失败：走不到一个说不清的地方', lastTs: '', firstDayKey: '1-秋22' },
+    ];
+    expect(buildUnreachableBrief({ records: noCoord as FailedActionRecord[] })).toBe('');
+
+    // 更强判据优先：先来「清掉了也过不去」（强），后来「被挡住了」（弱）→ 保留强的那条
+    const stronger = [
+      { signature: 'interact|(40,40)', tool: 'interact', subject: '(40,40)', count: 5, lastClock: '第1年秋22日 10:00', lastDayKey: '1-秋22', todayCount: 1, lastSummary: '失败：走不到(40,40) 旁边（路上的杂草石头清掉了也过不去）', lastTs: '2026-11-28T02:00:00.000Z', firstDayKey: '1-秋22' },
+      { signature: 'move_to|(40,41)', tool: 'move_to', subject: '(40,41)', count: 1, lastClock: '第1年秋22日 15:00', lastDayKey: '1-秋22', todayCount: 1, lastSummary: '失败：找不到通往(40,41)的路（被挡住了）', lastTs: '2026-11-28T07:00:00.000Z', firstDayKey: '1-秋22' },
+    ];
+    const out = buildUnreachableBrief({ records: stronger as FailedActionRecord[] });
+    // 聚成一簇、累计 6 次；summary 应保留「清掉了也过不去」这条强判据 → 才能进速查
+    expect(out).toContain('已失败 6 次');
+    expect(out).toContain('清掉了也过不去');
+  });
+
   it('好感门被拆成多个坐标时按 npc 合并计数（秋17 玛妮卧室 6 条各 1-2 次）', () => {    const coords = ['(13,7)', '(14,8)', '(12,7)', '(13,9)', '(13,8)', '(11,8)'];
     const records: FailedActionRecord[] = coords.map((c, i) => ({
       signature: `move_to|${c}`, tool: 'move_to', subject: c, count: i < 2 ? 2 : 1,

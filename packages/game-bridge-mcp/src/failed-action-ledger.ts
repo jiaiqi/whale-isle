@@ -278,27 +278,63 @@ export function buildUnreachableBrief(ledger: FailedActionLedger): string {
 function mergeByBlockerSubject(records: readonly FailedActionRecord[]): FailedActionRecord[] {
   const groups = new Map<string, FailedActionRecord>();
   // 合并时保留 todayCount：账本段的「今天这一段」按它排序（真机秋14 修过）。
+  // 另外：若新来的 summary 比已存的更「能说明不可达」，就换成它 ——
+  // 真机 2026-11-28 秋22：(13,7) 一带聚了 14 次，但最后一条是「找不到通往(13,10)…被挡住了」，
+  // 把「清掉了也过不去」这条更强的判据覆盖掉了，于是整簇被踢出速查。
+  const STRONGER = /清掉了也过不去|四周没有可以站|哪个箱子里都没有/;
   const merge = (prev: FailedActionRecord | undefined, r: FailedActionRecord, subject: string, key: string): FailedActionRecord => {
     if (prev === undefined) return { ...r, subject, signature: key };
+    const prevStrong = STRONGER.test(prev.lastSummary);
+    const nextStrong = STRONGER.test(r.lastSummary);
+    // 更强的 summary 优先；同等强度才用较新的
+    const useNext = nextStrong || !prevStrong;
     return {
       ...prev,
       count: prev.count + r.count,
       todayCount: (prev.todayCount ?? 0) + (r.todayCount ?? 0),
+      // 时间字段永远取最新（它表示「最近一次」）；
+      // summary 取更能说明不可达的那条（见上面 STRONGER 注释）
       lastClock: r.lastClock,
       lastDayKey: r.lastDayKey,
-      lastSummary: r.lastSummary,
       lastTs: r.lastTs,
+      ...(useNext ? { lastSummary: r.lastSummary } : {}),
     };
   };
   for (const r of records) {
     const summary = r.lastSummary;
-    // 好感/剧情门：按 npc 名归并（坐标不同也算同一扇门）
+    // 好感/剧情门优先级最高：它讲的是「怎么都进不去」的根因（要 N 心好感），
+    // 比「走不到某个坐标」更有信息量。必须先判，否则会被下面的邻近聚类抢走。
     const favor = /得先和\s*([^\s，。]{1,12})\s*有\s*\d+\s*心好感|只有\s*([^\s，。]{1,12})\s*的(?:好朋友|朋友)/.exec(summary);
     if (favor !== null) {
       const who = favor[1] ?? favor[2] ?? '';
       const key = `favor\u0000${who}`;
       groups.set(key, merge(groups.get(key), r, `${who}的好感门`, key));
       continue;
+    }
+    // 「走不到/找不到通往」类：按**邻近坐标**归并（真机 2026-11-28 秋22）。
+    // 现象：牧场的门被拆成 interact(13,7) 13 次 + interact(12,7) 1 次 +
+    // move_to(12,7)/(13,9)/(13,8) 各 1 次；单条只有 (13,7) 到得了阈值，
+    // 而模型换到 (12,7) 后又一次都不知道自己在撞同一扇门。
+    // 这里只按「物理邻近」聚类（坐标距离 ≤ 3 视为同一处），不需要知道那是什么东西，
+    // 不猜语义、不写死任何玩法规则。
+    const unreachable = /走不到\s*\((\d{1,3})\s*,\s*(\d{1,3})\)|找不到通往\s*\((\d{1,3})\s*,\s*(\d{1,3})\)/.exec(summary);
+    if (unreachable !== null) {
+      const x = Number(unreachable[1] ?? unreachable[3]);
+      const y = Number(unreachable[2] ?? unreachable[4]);
+      if (Number.isFinite(x) && Number.isFinite(y)) {
+        // 找已存在的近似簇（曼哈顿距离 ≤ 3）
+        let hitKey: string | null = null;
+        for (const key of groups.keys()) {
+          if (!key.startsWith('near\u0000')) continue;
+          const [, cx, cy] = key.split('\u0000');
+          if (cx === undefined || cy === undefined) continue;
+          if (Math.abs(Number(cx) - x) + Math.abs(Number(cy) - y) <= 3) { hitKey = key; break; }
+        }
+        const key = hitKey ?? `near\u0000${x}\u0000${y}`;
+        const anchor = key.split('\u0000').slice(1).join(',');
+        groups.set(key, merge(groups.get(key), r, `(${anchor}) 一带`, key));
+        continue;
+      }
     }
     // 「要交任务/收集包的东西不能卖」：同一门槛按物品名被拆成多条
     // （真机 2026-11-28 秋20：ship_items|建筑 / ship_items|冒险家的 / ship_items|冬季采集），
