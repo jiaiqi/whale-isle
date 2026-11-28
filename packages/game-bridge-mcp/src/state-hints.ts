@@ -358,6 +358,14 @@ export function extractEnvironmentHints(
     urgent.push('大圆石当前镐等级敲不开、clear_area 也清不动：立刻放弃圆石/矮人路线，改做别的');
   }
 
+  // 真机 2026-11-28 秋26–秋27：熔炉连回「(69,15) 的熔炉是空的：要放材料就用 interact
+  // 带上 item」，模型下一次才补上 item。只要最近一条回执点名这条，就把正确的调用形状
+  // 直接摊出来（只陈述回执要求，不替模型选材料）。回执没给坐标时不提示，不编造坐标。
+  const emptyMachine = /\((\d{1,3})\s*,\s*(\d{1,3})\)\s*的[^\n：:]{1,8}是空的[\s\S]{0,30}带上\s*item/.exec(last3Receipts);
+  if (emptyMachine !== null) {
+    urgent.push(`设备是空的不是缺料：interact 要带 item，如 {"x":${emptyMachine[1]},"y":${emptyMachine[2]},"item":"铜矿石"}（熔炉还需背包里有煤炭）；不带 item 再按多少次都是同一句`);
+  }
+
   if (/地点：Farm\b/.test(stateRaw)) {
     const farm = parseFarmSummary(stateRaw);
     const hasDeadCrops = /枯死作物\s*[1-9]\d*\s*株/.test(stateRaw);

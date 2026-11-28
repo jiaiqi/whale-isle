@@ -163,6 +163,11 @@ export function concreteHintForFailure(summary: string): string {
     return '先走到回执提到的可站坐标或换另一侧接近';
   }
   if (/得先和.*有\s*\d+\s*心好感|需要.*好感/.test(summary)) return '当天再试不会变，先做别的、改日再来';
+  // 真机 2026-11-28 秋26–秋27：(69,15) 熔炉累计失败 38 次，绝大多数是「设备是空的：
+  // 要放材料就用 interact 带上 item」。账本只给通用方向时它照样重试，这里直接给调用形状。
+  if (/是空的[^\n]{0,40}带上\s*item/.test(summary)) {
+    return '设备是空的不是缺料：interact 必须带 item（熔炉还要背包里有煤炭），不带 item 按多少次都是同一句';
+  }
   if (/还没开门|营业\s*\d{2}:\d{2}-\d{2}:\d{2}/.test(summary)) return '先做别的，等营业时间再出发';
   if (/哪个箱子里都没有|箱子里没有符合的东西/.test(summary)) return '先 list_chests({}) 看全览再决定去哪找';
   if (/是宝箱|是出货箱|不用\s*interact/.test(summary)) return '箱子走 take_items / store_items / ship_items，不用 interact';

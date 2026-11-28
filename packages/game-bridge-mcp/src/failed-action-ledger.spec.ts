@@ -279,6 +279,10 @@ describe('跨日失败动作账本（V2-P4-01 秋5 真机）', () => {
     expect(concreteHintForFailure('失败：走不到(13,7) 旁边（路上的杂草石头清掉了也过不去）')).toContain('放弃');
     expect(concreteHintForFailure('失败：走不到(13,7) 旁边（路上的杂草石头清掉了也过不去）')).not.toContain('换另一侧');
     expect(concreteHintForFailure('失败：要穿过玛妮的房门，得先和玛妮有 2 心好感才能进')).toContain('改日');
+    // 真机 2026-11-28 秋26–秋27：(69,15) 熔炉累计失败 38 次，几乎全是这条「设备是空的…带上 item」
+    expect(concreteHintForFailure('失败：(69,15) 的熔炉是空的：要放材料就用 interact 带上 item（比如熔炉放 5 个矿石，背包里还要有煤炭）')).toContain('必须带 item');
+    // 「需要 1 块煤炭」是缺料，不该被这条抢走
+    expect(concreteHintForFailure('失败：铁矿石 没有放进 (69,15) 的熔炉：游戏提示：需要 1 块煤炭')).not.toContain('必须带 item');
     expect(concreteHintForFailure('失败：玛妮的牧场（AnimalShop）还没开门（营业 09:00-18:00）')).toContain('营业时间');
     expect(concreteHintForFailure('失败：哪个箱子里都没有“花椰菜”')).toContain('list_chests');
     expect(concreteHintForFailure('失败：(68,18) 是宝箱')).toContain('take_items');

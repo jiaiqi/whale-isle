@@ -71,6 +71,17 @@ describe('extractEnvironmentHints', () => {
     expect(extractEnvironmentHints(STATE, 10 * 60, [roomy])).not.toContain('已满');
   });
 
+  it('加工设备回执说「是空的…带上 item」时，直接把正确调用形状摊出来（秋26-27）', () => {
+    const receipt = 'FAILED interact: 失败：(69,15) 的熔炉是空的：要放材料就用 interact 带上 item（比如熔炉放 5 个矿石，背包里还要有煤炭）';
+    const hints = extractEnvironmentHints(STATE, 10 * 60, [receipt]);
+    expect(hints).toContain('设备是空的不是缺料');
+    expect(hints).toContain('"x":69');
+    expect(hints).toContain('"y":15');
+    // 不带坐标时只给通用形态，不编造坐标
+    const generic = extractEnvironmentHints(STATE, 10 * 60, ['FAILED interact: 失败：熔炉是空的：要放材料就用 interact 带上 item']);
+    expect(generic).not.toContain('设备是空的不是缺料');
+  });
+
   it('总长 ≤240 字（注入预算硬上限）', () => {
     const huge = `${STATE}\n${'COMPLETED list_chests: ' + '箱子：' + '物品'.repeat(200)}`;
     const hints = extractEnvironmentHints(huge, 18 * 60, [huge.split('\n').pop() ?? '']);
