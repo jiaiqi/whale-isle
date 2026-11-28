@@ -97,7 +97,7 @@ MediaPlatformLedgerEntrySchema     // 台账条目 = 平台身份 + 授权结论
 | --- | --- |
 | 契约单测 `packages/shared-protocol/src/media.spec.ts` | **7 / 7 通过**（新增 5 例：三开关默认 false / reviewed 必带时刻 / source 恒为人工观察 / 额度可空 / 窗口复用既有形状） |
 | 模型单测 `platform-ledger-model.spec.ts` | **9 / 9 通过**（窗口状态推导 / 窗口落契约形状 / 种子不预填额度 / 授权摘要不美化） |
-| 11J/11K/11L 既有单测 | **11 + 4 + 6 = 21 / 21 通过**（未回归） |
+| 11J/11K/11L 既有单测 | **11 + 4 + 9 = 24 / 24 通过**（未回归） |
 | `[E2E-HOST]` `pet-action-studio.e2e.spec.ts` | **4 / 4 通过**（新增台账一例） |
 | `pnpm typecheck` / `pnpm lint:deps` | 零错误 / 零违规（1275 modules / 3097 dependencies） |
 | `pnpm --filter @workbench/desktop-host build` | 通过（四入口） |

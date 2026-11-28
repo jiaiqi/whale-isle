@@ -137,7 +137,9 @@ describe.skipIf(!HAS_FFMPEG)('手动导入：真实 ffmpeg 端到端（本机无
     rmSync(workDir, { recursive: true, force: true });
   });
 
-  it('色键抠像后转码出 640×360 / vp9 / yuva420p 的 WebM', async () => {
+  // ★ 真实 ffmpeg 端到端要 spawn 子进程并编码 240 帧；满负载并行时单例可超过 vitest 默认 5s
+  //   → 这里给显式超时，**不是放宽断言**，断言本身没动。
+  it('色键抠像后转码出 640×360 / vp9 / yuva420p 的 WebM', { timeout: 60_000 }, async () => {
     const host = new ManualMediaHost();
     const outDir = join(workDir, 'out-chroma');
     const result = await host.importVideo({
@@ -180,7 +182,7 @@ describe.skipIf(!HAS_FFMPEG)('手动导入：真实 ffmpeg 端到端（本机无
   });
 
 
-  it('抽帧器失败时诚实降级（不整单失败），失败原因写进告警', async () => {
+  it('抽帧器失败时诚实降级（不整单失败），失败原因写进告警', { timeout: 60_000 }, async () => {
     const host = new ManualMediaHost({
       measurer: {
         measure: async (): Promise<never> => {
@@ -202,7 +204,7 @@ describe.skipIf(!HAS_FFMPEG)('手动导入：真实 ffmpeg 端到端（本机无
     expect(result.report.alphaSource).not.toBe('chromium-frame');
     expect(result.report.warnings.some((w) => w.includes('产出物像素级 alpha 实测失败'))).toBe(true);
   });
-  it('人工抠像（静态遮罩）也能产出带 alpha 的 WebM', async () => {
+  it('人工抠像（静态遮罩）也能产出带 alpha 的 WebM', { timeout: 60_000 }, async () => {
     const host = new ManualMediaHost();
     const outDir = join(workDir, 'out-matte');
     const result = await host.importVideo({

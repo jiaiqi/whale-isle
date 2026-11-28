@@ -22,6 +22,7 @@ import { toast } from 'sonner';
 import type { PetActionCatalogItem, PetActionCatalogResponse } from '../../../main/pet-action-host';
 import type { MediaPlatformLedgerEntry } from '@workbench/shared-protocol';
 import { summarizeAuthorization } from './platform-ledger-model';
+import { ActionPromptPanel } from './action-prompt-panel';
 
 /** 候选池视图（主进程 media gateway 的 job/candidate 投影）。 */
 interface CandidateView {
@@ -304,6 +305,11 @@ export function MediaCandidatePanel(props: {
               ))}
             </select>
           </label>
+
+          {/* V2-P2-11N：选中动作后直接给出该动作的提示词包（复制到外部平台生成） */}
+          <div className="mb-2">
+            <ActionPromptPanel actionId={actionId} />
+          </div>
 
           <div className="mb-2 grid grid-cols-2 gap-2">
             <label className="block text-[11.5px]" style={{ color: 'var(--text-2)' }}>

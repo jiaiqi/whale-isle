@@ -85,7 +85,7 @@ approved
 
 | 项 | 结果 |
 | --- | --- |
-| 单测 `manual-media-host.spec.ts` | **6 / 6 通过**（含**真实 ffmpeg 端到端 4 例**，缺 ffmpeg 自动 skip；含新增的「抽帧器失败时诚实降级」例） |
+| 单测 `manual-media-host.spec.ts` | **9 / 9 通过**（含**真实 ffmpeg 端到端 4 例**，缺 ffmpeg 自动 skip；含新增的「抽帧器失败时诚实降级」例） |
 | 单测 `pet-action-host.spec.ts`（11K） | **4 / 4 通过** |
 | 单测 `pet-action-registration.spec.ts`（11J） | **11 / 11 通过** |
 | `[E2E-HOST]` `pet-action-studio.e2e.spec.ts` | **3 / 3 通过** |

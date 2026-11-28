@@ -345,4 +345,38 @@ describe.skipIf(!HAS_FFMPEG)('[E2E-HOST] V2-P2-11K/L 工坊视频动作注册（
     const evidence = await page.locator('[data-media-ledger-evidence]').innerText();
     expect(evidence).toContain('台账旁证');
     expect(evidence).toContain('权利三开关仍以人工填写的');
+  });
+
+  it('按动作出提示词：选中动作即给出主提示词 / 负面词 / 规格 / 参考图，并如实标未冻结', { timeout: 180_000 }, async () => {
+    const electronApp = app;
+    if (electronApp === null) throw new Error('Electron 未启动');
+    const page = await waitForWindow(electronApp, 'director');
+    await openVideoTab(page);
+
+    // ① 选中动作 → 提示词面板出现（同一份 11I 纯函数编译出来的）
+    await page.selectOption('[data-media-action]', '螃蟹走路');
+    await page.waitForSelector('[data-action-prompt-item="螃蟹走路"]', { timeout: 30_000 });
+
+    // ② 主提示词四段齐全，且异色瞳禁互换在负面词里
+    const promptText = await page.locator('[data-action-prompt-text]').innerText();
+    expect(promptText).toContain('【外观锁定 · 不得漂移】');
+    expect(promptText).toContain('【本镜头】');
+    expect(promptText).toContain('【镜头与规格】');
+    expect(promptText).toContain('【输入纪律】');
+    // 负面词在折叠的 details 里 → 读 textContent（仍读真实 DOM，不读内部状态）
+    const negative = (await page.locator('[data-action-prompt-negative]').textContent()) ?? '';
+    expect(negative).toContain('紫瞳与金瞳左右互换');
+
+    // ③ 清单状态如实上屏（未冻结就写未冻结）
+    const status = await page.locator('[data-action-prompt-status]').innerText();
+    expect(status).toContain('未冻结');
+
+    // ④ 参考图只收已批准的，且给的是可显示的本机 file:// URL
+    const refCount = await page.locator('[data-action-prompt-ref]').count();
+    expect(refCount).toBeGreaterThan(0);
+    const refSrc = await page.locator('[data-action-prompt-ref]').first().getAttribute('src');
+    expect(refSrc?.startsWith('file://')).toBe(true);
+
+    // ⑤ 复制按钮在（正文可读，复制动作在渲染层）
+    expect(await page.locator('[data-action-prompt-copy]').count()).toBe(1);
   });});

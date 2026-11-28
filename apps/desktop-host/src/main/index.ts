@@ -20,6 +20,7 @@ import { createPetPrefsStore } from './pet-prefs';
 import { PetWindowManager, type ManagedPetWindow, type PetWindowCreateInput, type WindowBounds } from './pet-window-manager';
 import { createCharacterRegistry } from './character-registry';
 import { registerPetActionIpc } from './pet-action-host';
+import { registerXiaoxingPromptIpc } from './xiaoxing-prompt-host';
 import { bindCharacterCorePrompt, characterPokeLine, setCurrentPersonaCharacter, setCurrentPersonaPrompt } from './character-persona';
 import { createCoopHost } from './coop-host';
 import { createProviderImportHost } from './provider-import-host';
@@ -513,6 +514,13 @@ if (gotSingleInstanceLock) app.whenReady().then(async () => {
   registerPetActionIpc({
     userDataDir: app.getPath('userData'),
     actionListPath: join(here, '../renderer/pet-stage/assets/gemini-astral/action-list-v2.json'),
+  });
+
+  // 动作提示词宿主（V2-P2-11N）：把 11I 的提示词编译搬进软件——**同一份纯函数**，零平台调用、零费用。
+  registerXiaoxingPromptIpc({
+    actionListPath: join(here, '../renderer/pet-stage/assets/gemini-astral/action-list-v2.json'),
+    provenancePath: join(here, '../renderer/pet-stage/assets/gemini-astral/asset-provenance.json'),
+    petAssetsRoot: join(here, '../renderer/pet-stage/assets'),
   });
 
   // T-M6-65：DeepSeek/GLM 峰谷自动换装（仅跨时段边界触发一次，不覆盖同时段手动皮肤）

@@ -792,7 +792,7 @@
 | V2-P2-11L 处理段接入真实抽帧器 | `[E2E-HOST]` | 媒体网关注入**惰性** `ChromiumFrameMeasurer`（隐藏窗口在第一次真正测量时才创建，不给每次启动加窗口开销）→ 产出物 alpha 真值由**应用真实解码器**实测，`alphaSource=chromium-frame`；单测断言**无 Chromium 时如实降级**为 `intermediate-frame` 并带告警 | 2026-11-29 |
 | V2-P2-11L 抽帧失败诚实降级 | `[SIMULATION]` | 单测新例「抽帧器失败时诚实降级（不整单失败）」：产出物**照样落地**，但 `alphaSource` **不得**继续标 `chromium-frame`，失败原因必须写进告警（`产出物像素级 alpha 实测失败`）——降级不降级由报告自己说了算 | 2026-11-29 |
 | V2-P2-11L 处理段 → 候选 → 审核 → 注册 全链路 | `[E2E-HOST]` | `apps/desktop-host/e2e/pet-action-studio.e2e.spec.ts` **3/3 全绿**（**真实 app**，非模拟）：① 清单目录 **114 项** + 槽位 ≥11 + 状态 `DRAFT_AWAITING_OWNER_RATINATION` + 内置角色提交**确实 disabled**；② 直接注册已处理好的 WebM → 面板出现该片段且显示「1 版」→ **从主进程读回** `placement=slot` / `versionCount=1` / `activeVersionId=v1`（面板不是假数据）；③ **★ 处理段全链路**：外部 **mp4**（绿幕 + 中央红方块）→ 选动作 + 填平台/模型/参数 + 抠像 `chroma` → 处理并入库 → 候选 **alpha 证据等级 = `chromium-frame`（真实解码器实测）**、**实测透明占比 > 0.3**（确有透明像素，**不是标签推断**）→ 未审核时「注册为动作」**disabled** → 点通过后状态变 `approved` → 一键注册 → 桌宠清单出现该动作且 `versionCount=1` / `activeVersionId=v1` | 2026-11-29 |
-| V2-P2-11L 契约收紧与面板复用 | `[SIMULATION]` | `PetActionCatalogItem.actionState` 由 `string` **收紧为契约类型 `PetActionState`**（非法槽位名在主进程读取清单时即被丢弃）；**114 项清单只拉一份**（注册面板与候选池面板共用 `pet-studio/index.tsx` 统一拉取的结果，避免同屏两次 IPC）；单测 `manual-media-host.spec.ts` **6/6**（含真实 ffmpeg 端到端 4 例）、11K **4/4**、11J **11/11** | 2026-11-29 |
+| V2-P2-11L 契约收紧与面板复用 | `[SIMULATION]` | `PetActionCatalogItem.actionState` 由 `string` **收紧为契约类型 `PetActionState`**（非法槽位名在主进程读取清单时即被丢弃）；**114 项清单只拉一份**（注册面板与候选池面板共用 `pet-studio/index.tsx` 统一拉取的结果，避免同屏两次 IPC）；单测 `manual-media-host.spec.ts` **9/9**（含真实 ffmpeg 端到端 4 例）、11K **4/4**、11J **11/11** | 2026-11-29 |
 | V2-P2-11L 类型与边界 | `[SIMULATION]` | 顶层 `pnpm typecheck`（strict + `noUncheckedIndexedAccess`）零错误；`pnpm lint:deps`（dependency-cruiser）零违规（**1268 modules / 3084 dependencies**）；`pnpm --filter @workbench/desktop-host build` 四入口打包通过；**`pnpm verify:gate` 8 过 / 0 跳过 / 0 待接线** | 2026-11-29 |
 
 ### 待人类宿主真机验收项
@@ -815,7 +815,7 @@
 | V2-P2-11M 契约：授权结论与额度快照 | `[SIMULATION]` | 新增 3 条契约并登记（`pnpm gen:contracts` **133 → 136 契约 / 136 $defs**，已核验 schema 变更**只含本切片 3 条**）：授权三开关**默认全 false**、状态默认 `pending`、`status='reviewed'` **必带人工审核时刻**（缺时刻契约直接拒绝）、额度快照 `source` **恒为 `manual_observation`**（冒充 `official_api` 直接判非法）、台账条目额度**可为空**（尚未观察）、额度窗口**复用 REQ-MOD-01 既有形状**（daily/weekly/monthly/total，百分比与 Token 口径**留空不推算**）；契约单测 **7/7**（新增 5 例） | 2026-11-29 |
 | V2-P2-11M 台账模型纯函数 | `[SIMULATION]` | 模型单测 **9/9**：窗口状态推导（没填=未知／剩余 0=用尽／已用+剩余=0 也判用尽）／人工录入落既有额度窗口形状（百分比与 Token 留空不编造）／**新建条目三开关全 false + pending + 额度未观察**／**种子台账序列化后不含 `usedRequests`/`remainingRequests`/`windows`/`balance`**（不得预填任何额度数字）／`pending` 状态下摘要**只说「尚未核对」**且不含任何 `商用=`/`直播=`/`再分发=` 结论 | 2026-11-29 |
 | V2-P2-11M 工坊「平台台账」页签 | `[E2E-HOST]` | `apps/desktop-host/e2e/pet-action-studio.e2e.spec.ts` **4/4 全绿**（**真实 app**，非模拟）：① 种子平台（豆包 / Google Flow / 即梦 / PixVerse）徽标为**「未核对」**，四个额度窗口的「已用/剩余」输入框**全空**（**不预填任何额度数字**）；② 勾选「允许直播」+ 状态改「已核对条款」→ 摘要如实变成「直播=允许 / 商用=不允许」；③ **★ 留档真的落盘**：**重载中控台页面**后再进台账 → 开关仍勾选、摘要仍在（落在**渲染层 IndexedDB** 而非内存假象）；④ 切到视频页填平台标识 `doubao` → 候选面板出现「台账旁证（人工核对）…直播=允许」并写明「权利三开关仍以人工填写的『权利声明』为准，台账只作旁证」 | 2026-11-29 |
-| V2-P2-11M 类型与边界 | `[SIMULATION]` | 顶层 `pnpm typecheck`（strict + `noUncheckedIndexedAccess`）零错误；`pnpm lint:deps`（dependency-cruiser）零违规（**1275 modules / 3097 dependencies**）；`pnpm --filter @workbench/desktop-host build` 四入口打包通过；**`pnpm verify:gate` 8 过 / 0 跳过 / 0 待接线**；11J/11K/11L 既有单测 **21/21** 未回归 | 2026-11-29 |
+| V2-P2-11M 类型与边界 | `[SIMULATION]` | 顶层 `pnpm typecheck`（strict + `noUncheckedIndexedAccess`）零错误；`pnpm lint:deps`（dependency-cruiser）零违规（**1275 modules / 3097 dependencies**）；`pnpm --filter @workbench/desktop-host build` 四入口打包通过；**`pnpm verify:gate` 8 过 / 0 跳过 / 0 待接线**；11J/11K/11L 既有单测 **24/24** 未回归 | 2026-11-29 |
 
 ### 待人类宿主真机验收项
 
@@ -825,4 +825,26 @@
 | V2-P2-11M 免费额度人工观察 | `[REAL-DEVICE]` | ⏳ 未做——**本仓从未查过任何平台的免费额度**；额度**以账号实际页面为准**，须由 Owner 在各平台账号页面看到后手工录入（**不得批量注册账号 / 绕过限流 / 验证码 / 非授权接口**） |
 | V2-P2-11M 面板人眼验收（版式/文案/交互） | `[REAL-DEVICE]` | ⏳ 未做——本轮只验「能走通、留档真的落盘、旁证接得上」，**没人眼看**这屏好不好用 |
 | V2-P2-11M 台账跨进程读取 | — | ⏳ 未做且**本轮刻意不做**——台账存**渲染层 IndexedDB**，主进程与 CLI **读不到**；若要接批量生成器（生成前先查额度/授权）需另立工单迁到主进程 SQLite |
+| V2-P2-11 视频生成 Provider 指定 | — | 🔴 **未指定**，需已授权 API / 凭据状态 / 首期预算上限；**在指定前不得批量消耗付费额度** |
+
+## 2026-11-29 批次（V2-P2-11N 工坊「按动作出提示词」）
+
+### Mock/沙盒/宿主 E2E 已通过项
+
+| 项 | 等级 | 证据 | 日期 |
+| --- | --- | --- | --- |
+| V2-P2-11N 提示词宿主（复用 11I 纯函数） | `[SIMULATION]` | 新增 `xiaoxing-prompt-host.ts`（独立宿主 + 一条 IPC `pet:action-prompt`）+ 单测 **6/6**：清单缺失 → **如实报错**（不返回空提示词）／清单损坏 → 如实报错／主提示词四段齐全（`【外观锁定 · 不得漂移】`/`【本镜头】`/`【镜头与规格】`/`【输入纪律】`）且负面词含**「紫瞳与金瞳左右互换」**、规格含 `footlineRatio`／参考图**只含已批准的**（被否决的 `baseline-neutral-front-v1-textonly` 不在内）且给的是本机 `file://` URL／未知动作 → 如实报错／素材路径**越界与非仓内前缀一律拒绝**。★ **不重写提示词**：编译全部复用 11I 的 `buildPromptContext`/`compileActionPrompt`/`compileNegativePrompt`/`buildActionSpec`/`selectReferences`——软件里看到的与 CLI 导出的**是同一份输出** | 2026-11-29 |
+| V2-P2-11N 工坊「按动作出提示词」面板 | `[E2E-HOST]` | `apps/desktop-host/e2e/pet-action-studio.e2e.spec.ts` **5/5 全绿**（**真实 app**，非模拟）：① 选中动作「螃蟹走路」→ `[data-action-prompt-item="螃蟹走路"]` 出现；② 主提示词四段齐全；③ 负面词含「紫瞳与金瞳左右互换」；④ **清单状态如实上屏**：徽标含「未冻结」；⑤ 参考图只含已批准的且 `src` 为 `file://` URL；⑥ 复制按钮在位。相关既有单测 **29/29** 未回归 | 2026-11-29 |
+| V2-P2-11N 类型与边界 | `[SIMULATION]` | 顶层 `pnpm typecheck`（strict + `noUncheckedIndexedAccess`）零错误；`pnpm lint:deps`（dependency-cruiser）零违规；`pnpm --filter @workbench/desktop-host build` 四入口打包通过；**`pnpm verify:gate` 8 过 / 0 跳过 / 0 待接线**（首次因**并发会话在改的** `same-blocker.spec.ts` 语法错失败，**重跑即全绿**，非本切片改动） | 2026-11-29 |
+| V2-P2-11N 本地生成路线只读探测 | `[SIMULATION]`（环境探测，非生成实测） | 需求链第 14 项第三件的**只读**可行性探测：硬件 **Apple M4 / 32 GB**、磁盘可用 **1.3 TiB**、Python **3.13.14** + uv **0.11.17** ✅；但 **MLX 未安装**、**torch/diffusers/transformers 均未安装**、**本机无 ComfyUI / stable-diffusion-webui**、**HuggingFace 缓存 11 GB 里只有 TTS/LLM 模型（CosyVoice3 / Qwen3.8-27B / laya / Bocchi），零视频生成模型** → **硬件可行**，但需 Owner 承担「装环境 + 下载 GB 级权重 + 10.042s×24fps 长视频在 32 GB 上时长/画质未知」三项成本决策；**本仓不擅自安装、不擅自下载、不擅自烧带宽**；契约侧 `local-video-local` 仍只有占位、**零适配器** | 2026-11-29 |
+
+### 待人类宿主真机验收项
+
+| 项 | 等级 | 状态 |
+| --- | --- | --- |
+| V2-P2-11N 提示词在真实外部平台的出图效果 | `[REAL-DEVICE]` | ⏳ 未做——豆包 / Google Flow / 即梦 / PixVerse 账号仅 Owner 有；本轮只保证**「编译得对」**，**出图效果未实测** |
+| V2-P2-11N 参考图「只锁身份不锁动作」的平台支持度 | `[REAL-DEVICE]` | ⏳ 未做——各平台对参考图的处理方式**未实测** |
+| V2-P2-11N 复制到剪贴板 | `[REAL-DEVICE]` | ⏳ 未做——E2E 只断言按钮在位与正文可读，**剪贴板内容需人眼确认** |
+| V2-P2-11N 面板人眼验收（版式/文案/交互） | `[REAL-DEVICE]` | ⏳ 未做——本轮只验「编译得对、显示得全、状态如实」，**没人眼看**这屏好不好用 |
+| V2-P2-11N 本地生成适配器 | — | ⏳ 未做且**待 Owner 拍板**——契约与闸门已就位（`local-video-local` / `MediaVideoProviderCapability`），**适配器零**；届时须如实标注 `verifiedStatus`，**不得把「装上了」当成「能出片」** |
 | V2-P2-11 视频生成 Provider 指定 | — | 🔴 **未指定**，需已授权 API / 凭据状态 / 首期预算上限；**在指定前不得批量消耗付费额度** |

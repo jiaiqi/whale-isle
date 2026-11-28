@@ -621,6 +621,11 @@ export interface DirectorBridge {
   petActionClipRollback(input: { characterId: string; clipId: string }): Promise<import('../../main/pet-action-host').PetActionMutationResponse>;
   petActionPickVideo(): Promise<{ ok: boolean; path?: string }>;
   /**
+   * V2-P2-11N：按动作取提示词包——主提示词 / 负面词 / 生成规格 / 适用参考图（**只含已批准的**）。
+   * 主进程复用 11I 的既有纯函数编译，**不发起任何生成调用**。
+   */
+  petActionPrompt(actionId: string): Promise<import('../../main/xiaoxing-prompt-host').XiaoxingActionPromptResponse>;
+  /**
    * V2-P2-11L：手动导入视频（处理段）——探测 → 抠像 → 归一化 → 转码 → **像素级 alpha 实测**
    * → 落成候选资产（带实测报告），复用人工审核链路。
    * **不发起任何生成调用**：只处理用户从外部平台带回的产物。
