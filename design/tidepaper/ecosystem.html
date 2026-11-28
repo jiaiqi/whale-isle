@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-zcode-design>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生态与能力中心 · 鲸屿 Whale Isle</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  /* ===== 仅页面布局与页面专属小组件；颜色一律走 var(--token) ===== */
+  .eco-stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
+  .eco-stat { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+  .eco-stat .v { font-family: var(--font-display); font-size: 30px; font-weight: 600; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .eco-stat .v small { font-family: var(--font-ui); font-size: 12px; color: var(--ink-2); font-weight: 500; margin-left: 3px; }
+  .eco-stat.warn .v { color: var(--sun); } .eco-stat.err .v { color: var(--rose); }
+  .eco-stat.kelp .v { color: var(--kelp); }
+  .eco-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .eco-toolbar .search { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid var(--line-2); background: var(--surface-2); min-width: 260px; color: var(--ink-3); font-size: 12.5px; }
+  .eco-toolbar .search input { border: 0; outline: 0; background: transparent; color: var(--ink-1); font: inherit; width: 100%; }
+  .eco-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .type-ico { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--sunken); color: var(--ink-2); flex-shrink: 0; }
+  tr.hidden, .card.hidden, .pack.hidden { display: none; }
+  .empty-row td { padding: 28px 12px; text-align: center; color: var(--ink-3); font-size: 12.5px; }
+  .pack-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .pack { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; cursor: pointer; }
+  .pack .deps { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; }
+  .pack .deps span { display: flex; align-items: center; gap: 7px; color: var(--ink-2); }
+  .pack .deps .miss { color: var(--rose); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .gap-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; border-left: 3px solid var(--rose); }
+  .gap-card.sun { border-left-color: var(--sun); }
+  .gap-card .n { font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 1; }
+  .gap-card p { font-size: 12.5px; color: var(--ink-2); margin: 0; }
+  .tabs .cnt.alert { color: var(--rose); }
+  .status-cell { display: flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; }
+  .status-cell.sep { color: var(--ink-4); }
+  .status-cell .t-kelp { color: var(--kelp); } .status-cell .t-sea { color: var(--sea); } .status-cell .t-sun { color: var(--sun); } .status-cell .t-rose { color: var(--rose); } .status-cell .t- { color: var(--ink-2); }
+  .effect { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 4px; font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .04em; border: 1px solid transparent; white-space: nowrap; }
+  .effect.verified { color: var(--kelp); background: var(--kelp-soft); border-color: var(--kelp-line); }
+  .effect.satisfied { color: var(--sea); background: var(--sea-soft); border-color: var(--sea-line); }
+  .effect.none, .effect.unknown { color: var(--sun); background: var(--sun-soft); border-color: var(--sun-line); }
+  .drawer-b section + section { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .drawer-b .h { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+  .timeline.compact .tl-item { padding: 7px 0 7px 22px; }
+  .note-strip { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-radius: var(--r-md); background: var(--sunken); font-size: 12.5px; color: var(--ink-2); margin-bottom: 14px; }
+  .note-strip b { color: var(--ink-1); }
+  @media (max-width: 1200px) { .eco-stats { grid-template-columns: repeat(3, 1fr); } .pack-grid, .three { grid-template-columns: 1fr; } .two { grid-template-columns: 1fr; } }
+
+  /* ===== 本页可读性（只作用于本页，不改 tokens.css） =====
+     这是信息密度高的管理页：辅助字号统一抬到 ≥12px，弱化文字保持 ≥4.5:1。 */
+  .page .tiny { font-size: 12px; }
+  .page .faint, .page .muted { color: var(--ink-2); }
+  .eco-stat .k, .eco-stat .d { font-size: 12px; color: var(--ink-2); }
+  /* 与 tokens.css:436 的 `.tabs button .cnt` 同权重，否则覆盖不生效 */
+  .tabs button .cnt { color: var(--ink-2); background: var(--line); font-size: 11.5px; }
+  .tabs button .cnt.alert { color: var(--rose); background: var(--rose-soft); }
+  /* 统计卡的大数字统一用墨色：这几张卡只陈述事实，不用警示色当主色（--sun 在晨雾底上仅 2.80:1） */
+  .eco-stat .v { color: var(--ink-1); }
+  .eco-stat.kelp .v { color: var(--kelp); }
+  .eco-stat.warn .v, .eco-stat.err .v { color: var(--ink-1); }
+  .eco-stat.warn .k::before, .eco-stat.err .k::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--sun); display: inline-block; }
+  .eco-stat.err .k::before { background: var(--rose); }
+  .evi.pending { color: var(--ink-2); border-color: var(--line-3); }
+  .chip.sm { font-size: 11.5px; }
+  .drawer-b .kv dt { color: var(--ink-2); }
+  .empty span { color: var(--ink-2); }
+  .gap-card p { color: var(--ink-2); }
+</style>
+</head>
+<body data-page="ecosystem" data-crumb="能力 / 生态与能力中心">
+<main class="page wide">
+
+  <div class="page-head rise">
+    <div class="t">
+      <div class="eyebrow"><i data-lucide="layout-grid" class="ic-xs"></i>Ecosystem Catalog · Capability Packs · Provenance</div>
+      <h1>鲸屿已经拥有什么，它从哪里来，现在能不能用</h1>
+      <p>跨插件、MCP、技能、游戏 Mod、供应商、适配器与资产包的统一目录。目录只读投影各领域的真实状态，不另存一份；安装、停用与回滚都回到各自的权威执行。</p>
+    </div>
+    <div class="actions">
+      <button class="btn" data-toast="目录已按各领域权威重新取数" data-icon="refresh-cw"><i data-lucide="refresh-cw" class="ic-sm"></i>重新扫描</button>
+      <button class="btn primary" data-open="installModal"><i data-lucide="package-plus" class="ic-sm"></i>安装组件</button>
+    </div>
+  </div>
+
+  <div class="note-strip rise rise-1">
+    <i data-lucide="info" class="ic-sm faint"></i>
+    <span><b>本页所有数字取自 2026-11-28 对 <span class="mono">ab2fa22</span> 的只读审计</b>与本机实盘，不是占位值。带 <span class="evi pending">未接线</span> 的区块表示产品里目前为零，原型如实留空而非填充演示数据。</span>
+  </div>
+
+  <!-- ================= 总览 ================= -->
+  <div class="tabs rise rise-1" data-group="eco">
+    <button class="on" data-tab="overview">总览</button>
+    <button data-tab="catalog">能力库 <span class="cnt" id="cntCatalog">—</span></button>
+    <button data-tab="installed">已安装 <span class="cnt" id="cntInstalled">—</span></button>
+    <button data-tab="assets">资产 <span class="cnt" id="cntAssets">—</span></button>
+    <button data-tab="audit">权限与审计 <span class="cnt alert">0</span></button>
+    <button data-tab="updates">更新与恢复 <span class="cnt alert">0</span></button>
+    <button data-tab="dev">开发与实验 <span class="cnt" id="cntDev">—</span></button>
+  </div>
+
+  <div class="tab-panel on" data-panel="overview" data-group="eco">
+
+    <div class="eco-stats rise rise-2">
+      <div class="card eco-stat"><div class="k tiny faint">已登记组件</div><div class="v" id="sTotal">—</div><div class="d tiny faint">跨 10 类</div></div>
+      <div class="card eco-stat kelp"><div class="k tiny faint">真机已验证</div><div class="v" id="sReal">—</div><div class="d tiny faint">REAL-DEVICE</div></div>
+      <div class="card eco-stat"><div class="k tiny faint">仅仿真 / E2E</div><div class="v" id="sSim">—</div><div class="d tiny faint">不得当作已验证</div></div>
+      <div class="card eco-stat warn"><div class="k tiny faint">运行中</div><div class="v" id="sRunning">—</div><div class="d tiny faint">此刻有进程 / 连接</div></div>
+      <div class="card eco-stat warn"><div class="k tiny faint">仅开发可用</div><div class="v" id="sDev">—</div><div class="d tiny faint">素材不可商用</div></div>
+      <div class="card eco-stat err"><div class="k tiny faint">有库无产品</div><div class="v">3</div><div class="d tiny faint">Skill · MCP Server · 扩展点</div></div>
+    </div>
+
+    <div class="sec rise rise-2"><h2>能力包</h2><span class="line"></span><span class="aside">组合清单，不执行代码，不扩大权限</span></div>
+    <div class="pack-grid">
+      <article class="card hover pack" data-pack="stardew" data-open="packDrawer">
+        <div class="row between"><div class="row gap-8"><div class="tile sm kelp"><i data-lucide="wheat" class="ic-sm"></i></div><div><b>Whale Stardew Pack</b><div class="tiny faint mono">whale-stardew · 草案</div></div></div><span class="evi pending">缺口 5</span></div>
+        <p class="small muted" style="margin:0">星露谷自主游玩：游戏 Mod、适配器、LLM 规划、知识查询、9 个技能与像素形象。</p>
+        <div class="deps">
+          <span><i data-lucide="check" class="ic-xs"></i>adapter · stardew <span class="faint">已存在</span></span>
+          <span><i data-lucide="check" class="ic-xs"></i>game-mod · BlindWhaleFarmer + 3 份补丁 <span class="faint">已存在</span></span>
+          <span><i data-lucide="check" class="ic-xs"></i>game-mod · WhaleIsleAvatar 0.4.0-dev.1 <span class="faint">已存在</span></span>
+          <span class="miss"><i data-lucide="x" class="ic-xs"></i>效果语义回执 <span class="faint">ECO-01</span></span>
+          <span class="miss"><i data-lucide="x" class="ic-xs"></i>游戏线程取消 + 睡眠核验 <span class="faint">ECO-02/03</span></span>
+          <span class="miss"><i data-lucide="x" class="ic-xs"></i>Stardew Knowledge MCP <span class="faint">ECO-13</span></span>
+          <span class="miss"><i data-lucide="x" class="ic-xs"></i>9 个游戏技能 <span class="faint">ECO-14</span></span>
+          <span class="miss"><i data-lucide="x" class="ic-xs"></i>BWF 补丁版本钉死 <span class="faint">T-M6-66 SKIPPED</span></span>
+        </div>
+        <div class="row between" style="margin-top:auto"><span class="tiny faint">包验证等级 = 所需组件最低者</span><span class="receipt failed">不可安装 · 缺 5 项</span></div>
+      </article>
+
+      <article class="card hover pack" data-pack="knowledge" data-open="packDrawer">
+        <div class="row between"><div class="row gap-8"><div class="tile sm sea"><i data-lucide="book-open" class="ic-sm"></i></div><div><b>Whale Knowledge Pack</b><div class="tiny faint mono">whale-knowledge · 草案</div></div></div><span class="evi pending">缺口 3</span></div>
+        <p class="small muted" style="margin:0">证据化学习：外部材料 → 证据包 → 知识单元 → 实践回执。</p>
+        <div class="deps">
+          <span><i data-lucide="check" class="ic-xs"></i>native · KnowledgeHost <span class="evi sim">SIMULATION</span></span>
+          <span><i data-lucide="check" class="ic-xs"></i>native · KnowledgeEvidence（四态）<span class="evi sim">SIMULATION</span></span>
+          <span><i data-lucide="check" class="ic-xs"></i>mcp-server · Envoy（外部进程）<span class="evi pending">本机未安装</span></span>
+          <span class="miss"><i data-lucide="x" class="ic-xs"></i>知识页 UI <span class="faint">V2-P4-04E</span></span>
+          <span class="miss"><i data-lucide="x" class="ic-xs"></i>Video Understanding MCP <span class="faint">需立单</span></span>
+          <span class="miss"><i data-lucide="x" class="ic-xs"></i>3 个学习技能 <span class="faint">ECO-14</span></span>
+        </div>
+        <div class="row between" style="margin-top:auto"><span class="tiny faint">Envoy 真实读取两次 digest 复现未验证</span><span class="receipt failed">不可安装 · 缺 3 项</span></div>
+      </article>
+
+      <article class="card hover pack" data-pack="companion" data-open="packDrawer">
+        <div class="row between"><div class="row gap-8"><div class="tile sm coral"><i data-lucide="cat" class="ic-sm"></i></div><div><b>Whale Companion Pack</b><div class="tiny faint mono">whale-companion · 草案</div></div></div><span class="evi pending">缺口 3</span></div>
+        <p class="small muted" style="margin:0">桌宠动作、情绪、互动与陪伴：114 个动作、三种渲染器、MiMo 声线。</p>
+        <div class="deps">
+          <span><i data-lucide="check" class="ic-xs"></i>asset-pack · blue-whale-maid（114 webm）<span class="lic devonly">DEV_ONLY</span></span>
+          <span><i data-lucide="check" class="ic-xs"></i>native · WebmVideoRenderer <span class="evi host">E2E-HOST</span></span>
+          <span><i data-lucide="check" class="ic-xs"></i>provider · mimo-tts ×3 <span class="evi real">REAL-DEVICE</span></span>
+          <span class="miss"><i data-lucide="x" class="ic-xs"></i>氛围动作放行（75 条恒 idle）<span class="faint">ECO-15</span></span>
+          <span class="miss"><i data-lucide="x" class="ic-xs"></i>Agent 活动监控 <span class="faint">需立单</span></span>
+          <span class="miss"><i data-lucide="x" class="ic-xs"></i>Sprite / WebM 转换工具 <span class="faint">需立单</span></span>
+        </div>
+        <div class="row between" style="margin-top:auto"><span class="tiny faint">素材仅开发可用，商用前须整包替换</span><span class="receipt failed">不可安装 · 缺 3 项</span></div>
+      </article>
+    </div>
+
+    <div class="sec rise rise-3"><h2>此刻需要你知道的</h2><span class="line"></span><span class="aside">审计发现，按影响排序</span></div>
+    <div class="three">
+      <div class="card gap-card">
+        <div class="n">8 → 0</div>
+        <b>修复一直在提示层</b>
+        <p><span class="mono">ab2fa22</span> 之后 13 个提交里 10 个是提示层 / 渲染层；空结果一律 <span class="mono">COMPLETED</span> 的执行层兜底始终未动。</p>
+        <span class="chip sm rose">ECO-01</span>
+      </div>
+      <div class="card gap-card">
+        <div class="n">114 → 37</div>
+        <b>动作只有三分之一会播</b>
+        <p>75 条氛围动作在 webm 渲染器下恒回落 idle；睡眠三段未实现；walk 无触发器。</p>
+        <span class="chip sm rose">ECO-15</span>
+      </div>
+      <div class="card gap-card sun">
+        <div class="n">0</div>
+        <b>资产注册表登记数</b>
+        <p>实现完整、分支覆盖 90%+，但 2GB 随包素材从未进入；回滚与导出在 UI 无入口。</p>
+        <span class="chip sm sun">ECO-06</span>
+      </div>
+    </div>
+
+    <div class="two rise rise-4" style="margin-top:14px">
+      <section class="card">
+        <div class="card-h"><h3><i data-lucide="puzzle"></i>按类型</h3><span class="sub">已登记 / 仅仿真 / 真机</span></div>
+        <table class="table"><tbody id="byType"></tbody></table>
+      </section>
+      <section class="card">
+        <div class="card-h"><h3><i data-lucide="shield-check"></i>安全边界（如实版）</h3><span class="sub">当前可承接的信任级别</span></div>
+        <div class="card-b stack-12">
+          <div class="callout warn" style="margin:0"><i data-lucide="shield-alert" class="ic-sm"></i><div><b>第三方插件当前不具备承接条件。</b>Worker 隔离剥离了环境变量并限制堆，但插件代码仍可 <span class="mono">import 'node:fs'</span> 与 <span class="mono">'node:child_process'</span>。<span class="mono">REQ-SEC-01</span> 的「已不可随意写文件」口径需复核。</div></div>
+          <dl class="kv">
+            <dt>内置能力 / 适配器 / 资产包</dt><dd><span class="chip sm kelp">builtin-trusted</span></dd>
+            <dt>技能</dt><dd><span class="chip sm kelp">builtin-trusted</span> <span class="tiny faint">+ 正文扫描（scripts 未扫）</span></dd>
+            <dt>游戏 Mod</dt><dd><span class="chip sm kelp">builtin-trusted</span> <span class="tiny faint">或 user-pinned（尚无钉版本）</span></dd>
+            <dt>MCP 服务端</dt><dd><span class="chip sm sea">external-process</span> <span class="tiny faint">回环 + 令牌</span></dd>
+            <dt>第三方插件</dt><dd><span class="chip sm rose">仅发现 · 不可启用</span></dd>
+          </dl>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ================= 能力库 ================= -->
+  <div class="tab-panel" data-panel="catalog" data-group="eco">
+    <div class="eco-toolbar">
+      <label class="search"><i data-lucide="search" class="ic-sm"></i><input id="q" placeholder="搜索名称、能力、来源仓库…"></label>
+      <div class="eco-chips" data-chips="single" id="typeChips">
+        <span class="chip click on" data-v="all">全部</span>
+        <span class="chip click" data-v="native">内置能力</span>
+        <span class="chip click" data-v="plugin">插件</span>
+        <span class="chip click" data-v="mcp-server">MCP</span>
+        <span class="chip click" data-v="skill">技能</span>
+        <span class="chip click" data-v="game-mod">游戏 Mod</span>
+        <span class="chip click" data-v="provider">供应商</span>
+        <span class="chip click" data-v="adapter">适配器</span>
+        <span class="chip click" data-v="asset-pack">资产包</span>
+      </div>
+    </div>
+    <section class="card">
+      <table class="table click" id="catalogTable">
+        <thead><tr><th>组件</th><th>版本</th><th>来源</th><th>许可</th><th>验证</th><th>状态</th></tr></thead>
+        <tbody id="catalogBody"></tbody>
+      </table>
+    </section>
+    <div class="empty" id="catalogEmpty" style="display:none"><i data-lucide="search-x"></i><b>没有匹配的组件</b><span>换个关键词，或清除类型筛选。</span></div>
+  </div>
+
+  <!-- ================= 已安装 ================= -->
+  <div class="tab-panel" data-panel="installed" data-group="eco">
+    <div class="callout info" style="margin-bottom:14px"><i data-lucide="info" class="ic-sm"></i><div><b>九个状态维度分开显示</b>：「已安装」不等于「已启用」，「已启用」不等于「已连接」，「已连接」不等于「工具已授权」，「已启用」不等于「能力已验证」。下表只列<b>这台机器上真实存在</b>的组件；有库无产品的三块（Skill、对外 MCP Server、扩展点）不在其中。</div></div>
+    <section class="card">
+      <table class="table click" id="installedTable">
+        <thead><tr><th>组件</th><th>安装</th><th>启用范围</th><th>进程 / 连接</th><th>权限</th><th>验证</th><th>许可</th></tr></thead>
+        <tbody id="installedBody"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <!-- ================= 资产 ================= -->
+  <div class="tab-panel" data-panel="assets" data-group="eco">
+    <div class="callout warn" style="margin-bottom:14px"><i data-lucide="alert-triangle" class="ic-sm"></i><div><b>注册表登记 0 条。</b>下表是随安装包分发的素材（共约 2.13 GB），目前由 <span class="mono">pet-packs.ts</span> 在运行时直接生成清单，<b>不进 <span class="mono">AssetRegistryV2</span></b>，也不在清源导出的拦截范围内。ECO-06 将把它们登记为 <span class="mono">asset-pack</span> 组件（只登记元数据与哈希，不复制文件）。</div></div>
+    <div class="two">
+      <section class="card">
+        <div class="card-h"><h3><i data-lucide="package"></i>随包素材</h3><span class="sub">实盘 find 统计</span></div>
+        <table class="table"><tbody>
+          <tr><td><b>aboutme-pets</b><div class="tiny faint mono">hunmer/aboutme-pets @ main</div></td><td class="mono tiny">2,624 文件</td><td class="mono tiny">1.99 GB</td><td><span class="lic devonly">DEV_ONLY</span></td></tr>
+          <tr><td><b>crosspet</b><div class="tiny faint mono">lokicorvus/crosspet @ main</div></td><td class="mono tiny">946</td><td class="mono tiny">91 MB</td><td><span class="lic devonly">DEV_ONLY</span></td></tr>
+          <tr><td><b>blue-whale-maid</b><div class="tiny faint mono">PC2005-cloud/dsh-pet</div></td><td class="mono tiny">114 webm</td><td class="mono tiny">55.2 MiB</td><td><span class="lic devonly">DEV_ONLY</span></td></tr>
+          <tr><td><b>上首软糖体.ttf</b><div class="tiny faint mono">dsh-pet（许可未声明）</div></td><td class="mono tiny">1</td><td class="mono tiny">4.1 MB</td><td><span class="lic unlicensed">未声明</span></td></tr>
+          <tr><td><b>声线参考 07</b><div class="tiny faint mono">MiMo VoiceDesign 生成</div></td><td class="mono tiny">1 wav</td><td class="mono tiny">246 KB</td><td><span class="lic devonly">DEV_ONLY</span></td></tr>
+          <tr><td><b>随包字体 ×3</b><div class="tiny faint mono">google/fonts</div></td><td class="mono tiny">3 woff2</td><td class="mono tiny">6.5 MB</td><td><span class="lic mit">OFL-1.1</span></td></tr>
+          <tr><td><b>攻略缓存</b><div class="tiny faint mono">Stardew Valley Wiki</div></td><td class="mono tiny">12 md</td><td class="mono tiny">148 KB</td><td><span class="lic ncsa">CC BY-NC-SA 3.0</span></td></tr>
+        </tbody></table>
+      </section>
+      <section class="card">
+        <div class="card-h"><h3><i data-lucide="activity"></i>动作库实际可用性</h3><span class="sub">blue-whale-maid · 114 条</span></div>
+        <div class="card-b stack-16">
+          <div>
+            <div class="row between tiny"><span>绑定语义槽位（会播）</span><b class="mono">37</b></div>
+            <div class="meter kelp"><i style="--v:32.5%"></i></div>
+          </div>
+          <div>
+            <div class="row between tiny"><span>氛围池（webm 下恒回落 idle）</span><b class="mono">75</b></div>
+            <div class="meter sun"><i style="--v:65.8%"></i></div>
+          </div>
+          <div>
+            <div class="row between tiny"><span>权重 0 · 永不播放（睡觉-开始 / 起来）</span><b class="mono">2</b></div>
+            <div class="meter rose"><i style="--v:1.8%"></i></div>
+          </div>
+          <hr>
+          <dl class="kv">
+            <dt>walk 槽</dt><dd>无自动触发器，仅右键手动</dd>
+            <dt>sing_stage 槽</dt><dd>唱歌链路未调用</dd>
+            <dt>口型</dt><dd>无独立 talk 槽，用 game_focus 冒充</dd>
+            <dt>aboutme sleep_mute</dt><dd>9 包全部回落 idle</dd>
+            <dt>aboutme 音频孤儿</dt><dd>480 条 m4a 中 170 条无引用</dd>
+            <dt>Live2D</dt><dd><span class="evi pending">仅枚举 · 无实现 · 无模型</span></dd>
+          </dl>
+        </div>
+        <div class="card-f"><button class="btn xs" data-toast="ECO-15：氛围动作放行 + 动作池契约（见工单文档）" data-kind="info">查看修复工单</button></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ================= 权限与审计 ================= -->
+  <div class="tab-panel" data-panel="audit" data-group="eco">
+    <div class="empty"><i data-lucide="scroll-text"></i><b>审计日志为空</b><span><span class="mono">policyBroker.auditLog()</span> 目前没有任何调用方，审计只存在于 500 条内存环形缓冲里，重启即失。MCP 客户端也没有工具级授权。ECO-09 将把审计落 SQLite 并补上工具级授权表。</span></div>
+  </div>
+
+  <!-- ================= 更新与恢复 ================= -->
+  <div class="tab-panel" data-panel="updates" data-group="eco">
+    <div class="empty"><i data-lucide="history"></i><b>没有安装、更新或回滚记录</b><span>通用 Mod 管理目前只有扫描、开关与 ZIP 安装，没有卸载、更新与回滚；BWF 三份补丁基于上游 1.1.27，版本钉死工单 <span class="mono">T-M6-66</span> 为 SKIPPED。ECO-10 ~ 12 将建立安装日志、版本锁定与回滚。</span></div>
+  </div>
+
+  <!-- ================= 开发与实验 ================= -->
+  <div class="tab-panel" data-panel="dev" data-group="eco">
+    <div class="callout warn" style="margin-bottom:14px"><i data-lucide="flask-conical" class="ic-sm"></i><div><b>本页全部是开发态组件，不随安装包分发，也不进入角色的正式能力链路。</b>它们用于验证契约、跑沙盒回归与调试组件；任何一项要在产品里启用，必须先经过工单与门禁，并在「已安装」里以正式组件出现。</div></div>
+    <div class="two">
+      <section class="card">
+        <div class="card-h"><h3><i data-lucide="boxes"></i>本地仿真沙盒</h3><span class="sub">tools/mock-harness · 11 个</span></div>
+        <div class="list">
+          <div class="li"><div class="ic"><i data-lucide="wheat" class="ic-sm t-kelp"></i></div><div class="body"><b>bwf-farm-sim</b><span>模拟 BWF 农场 WebSocket 服务端，含 5 个标准剧本</span></div><span class="evi sim">SIMULATION</span></div>
+          <div class="li"><div class="ic"><i data-lucide="wheat" class="ic-sm t-kelp"></i></div><div class="body"><b>stardew-simulator</b><span>星露谷状态与回执仿真</span></div><span class="evi sim">SIMULATION</span></div>
+          <div class="li"><div class="ic"><i data-lucide="pickaxe" class="ic-sm t-kelp"></i></div><div class="body"><b>terraria-simulator</b><span>泰拉瑞亚桥仿真（当前唯一的泰拉瑞亚验证手段）</span></div><span class="evi sim">SIMULATION</span></div>
+          <div class="li"><div class="ic"><i data-lucide="flame" class="ic-sm t-kelp"></i></div><div class="body"><b>dst-simulator</b><span>饥荒桥仿真</span></div><span class="evi sim">SIMULATION</span></div>
+          <div class="li"><div class="ic"><i data-lucide="message-square" class="ic-sm t-kelp"></i></div><div class="body"><b>danmaku-storm</b><span>弹幕风暴压测（刷屏 / 连击送礼 / 注入攻击）</span></div><span class="evi sim">SIMULATION</span></div>
+          <div class="li"><div class="ic"><i data-lucide="globe" class="ic-sm t-kelp"></i></div><div class="body"><b>social-site-sim</b><span>社交浏览仿真站</span></div><span class="evi sim">SIMULATION</span></div>
+          <div class="li"><div class="ic"><i data-lucide="git-branch" class="ic-sm t-kelp"></i></div><div class="body"><b>bwf-replay-server · pack-to-scenario · stuck-scenario · coop-split-screen</b><span>回放、现场包转剧本、卡死剧本、分屏剧本</span></div><span class="evi sim">SIMULATION</span></div>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card-h"><h3><i data-lucide="flask-conical"></i>实验组件与工具</h3><span class="sub">如实标注状态</span></div>
+        <table class="table"><tbody>
+          <tr><td><b>hello-whale</b><div class="tiny faint mono">docs/examples/plugins</div></td><td>示例插件</td><td><span class="evi pending">未安装</span></td><td><span class="tiny faint">plugins/ 目录为空</span></td></tr>
+          <tr><td><b>envoy-read 适配</b><div class="tiny faint mono">packages/agent-harness/src/mcp-envoy.ts</div></td><td>外部 MCP</td><td><span class="evi pending">外部依赖缺失</span></td><td><span class="tiny faint">本机无 envoy / uv</span></td></tr>
+          <tr><td><b>WhaleMcpServer</b><div class="tiny faint mono">packages/agent-harness/src/mcp-bridge.ts</div></td><td>对外 MCP</td><td><span class="evi pending">未接线</span></td><td><span class="tiny faint">无 stdio / HTTP 入口</span></td></tr>
+          <tr><td><b>SkillRegistry</b><div class="tiny faint mono">packages/plugin-kit/src/v2-sandbox-skills.ts</div></td><td>技能</td><td><span class="evi pending">零调用</span></td><td><span class="tiny faint">无目录、无 IPC、无 UI</span></td></tr>
+          <tr><td><b>stardew-mcp-mod</b><div class="tiny faint mono">mods/stardew-mcp-mod</div></td><td>游戏 Mod</td><td><span class="evi pending">未开工</span></td><td><span class="tiny faint">只有 README</span></td></tr>
+          <tr><td><b>dst-bridge-sidecar</b><div class="tiny faint mono">services/dst-bridge-sidecar</div></td><td>服务</td><td><span class="evi pending">无构建脚本</span></td><td><span class="tiny faint">UI 提示的 build 命令不存在</span></td></tr>
+          <tr><td><b>IsolatedPluginRunner</b><div class="tiny faint mono">worker_threads</div></td><td>沙盒</td><td><span class="evi host">E2E-HOST</span></td><td><span class="tiny faint">env 剥离 + 堆上限；非 OS 级</span></td></tr>
+        </tbody></table>
+        <div class="card-f"><button class="btn xs" data-open="probeModal"><i data-lucide="activity" class="ic-xs"></i>运行能力探针</button><span class="tiny faint">探针只读，不写游戏、不发外部请求</span></div>
+      </section>
+    </div>
+  </div>
+
+</main>
+
+<!-- ================= 探针模态：展示四态结果 ================= -->
+<div class="modal" id="probeModal">
+  <div class="modal-h"><h3>能力探针（只读）</h3><span class="spacer"></span><button class="btn ghost icon sm" data-close><i data-lucide="x"></i></button></div>
+  <div class="modal-b stack-12">
+    <div class="eyebrow">探针四态</div>
+    <table class="table"><tbody>
+      <tr><td><b>BWF 游戏桥</b> <span class="mono tiny">127.0.0.1:18080</span></td><td><span class="dot sea pulse"></span> <b>loading</b></td><td class="tiny faint">SMAPI 正在运行，游戏内自治中</td></tr>
+      <tr><td><b>Envoy 外部 MCP</b> <span class="mono tiny">stdio</span></td><td><span class="dot err"></span> <b>absent</b></td><td class="tiny faint">本机未安装 envoy</td></tr>
+      <tr><td><b>Gemini CLI</b> <span class="mono tiny">gemini --acp</span></td><td><span class="dot"></span> <b>absent</b></td><td class="tiny faint">未启动（已安装）</td></tr>
+      <tr><td><b>Terraria 桥</b> <span class="mono tiny">127.0.0.1:17878</span></td><td><span class="dot err"></span> <b>absent</b></td><td class="tiny faint">Mod 未安装</td></tr>
+    </tbody></table>
+    <div class="tiny muted">四态含义：<span class="mono">absent</span> 没有进程 / 端点 / 文件；<span class="mono">stale</span> 有但心跳超阈值；<span class="mono">loading</span> 握手 / 启动中；<span class="mono">armed</span> 就绪可承接请求。</div>
+  </div>
+  <div class="modal-f"><button class="btn sm primary" data-close>关闭</button></div>
+</div>
+
+<!-- ================= 组件详情抽屉 ================= -->
+<div class="drawer lg" id="compDrawer">
+  <div class="drawer-h"><h3 id="dTitle">组件</h3><span class="spacer"></span><button class="btn ghost icon sm" data-close><i data-lucide="x"></i></button></div>
+  <div class="drawer-b drawer-b" id="dBody"></div>
+  <div class="drawer-f"><button class="btn sm" data-close>关闭</button><button class="btn sm primary" data-toast="动作会转发给该领域的权威执行，目录层不直接操作" data-kind="info">停用（转发给权威）</button></div>
+</div>
+
+<!-- ================= 能力包抽屉 ================= -->
+<div class="drawer" id="packDrawer">
+  <div class="drawer-h"><h3>能力包详情</h3><span class="spacer"></span><button class="btn ghost icon sm" data-close><i data-lucide="x"></i></button></div>
+  <div class="drawer-b stack-16">
+    <div class="callout warn"><i data-lucide="lock" class="ic-sm"></i><span class="tiny">能力包只是依赖清单：它不执行代码，也不扩大任何组件的权限。安装时按顺序调用各领域权威的安装方法，每个组件的权限仍走各自的授予流程。</span></div>
+    <p class="small muted">共享组件按引用计数管理：卸载某个包只解除引用，仍被其他包使用的组件不会被清理。两个包对同一组件的版本范围不相交时报冲突，不自动选。</p>
+  </div>
+  <div class="drawer-f"><button class="btn sm" data-close>关闭</button><button class="btn sm" disabled data-tip="有所需组件缺失，不可安装">安装此包</button></div>
+</div>
+
+<!-- ================= 安装向导（展示 13 步流程） ================= -->
+<div class="modal lg" id="installModal">
+  <div class="modal-h"><h3>安装组件</h3><span class="spacer"></span><button class="btn ghost icon sm" data-close><i data-lucide="x"></i></button></div>
+  <div class="modal-b stack-16">
+    <div class="field"><label>来源</label>
+      <div class="seg" data-group="src"><button class="on" data-v="dir">本地目录</button><button data-v="zip">本地压缩包</button><button data-v="git">Git（钉 commit / release）</button><button data-v="ext">已安装的外部引擎</button></div>
+    </div>
+    <div class="callout info"><i data-lucide="route" class="ic-sm"></i><div class="small"><b>13 步流程，每步落安装日志：</b>发现清单 → 验证来源 → 解包隔离区 → 文件校验 → 许可登记 → 兼容性检查 → 依赖规划 → 展示权限 → 用户确认 → 安装 → 运行前安全检查 → 实际健康探针 → 启用</div></div>
+    <div class="stack-8 tiny muted">
+      <div><b>不会发生的事：</b>解压阶段执行任何脚本；从 <span class="mono">main</span> / <span class="mono">master</span> 自动拉取并运行；把 GitHub 星数当作安全证明。</div>
+      <div><b>写入方式：</b>先写同目录临时文件，首次写入前做字节级备份，重读比对哈希后再改名；文件被外部改过即判冲突拒绝。</div>
+    </div>
+    <div class="steps">
+      <div class="step now"><span class="n">1</span><div><b>选择来源</b><span class="tiny faint">原型仅演示流程，不执行安装</span></div></div>
+      <div class="step"><span class="n">2</span><div><b>权限与许可审查</b><span class="tiny faint">权限扩大必须重新授权</span></div></div>
+      <div class="step"><span class="n">3</span><div><b>安装并探活</b><span class="tiny faint">探针四态：absent / stale / loading / armed</span></div></div>
+    </div>
+  </div>
+  <div class="modal-f"><button class="btn sm" data-close>取消</button><button class="btn sm primary" data-toast="原型不执行安装；正式流程见 ECO-10" data-kind="info">继续</button></div>
+</div>
+
+<script src="vendor/lucide.min.js"></script>
+<script src="shell.js"></script>
+<script>
+/* =====================================================================
+   本页脚本。全部数据取自 2026-11-28 对 ab2fa22 的只读审计与本机实盘（入库时主干已到 566c7d2），
+   不是占位值；「已安装」只列这台机器上真实存在的组件。
+   ===================================================================== */
+const TYPE_ICON = { native: 'sparkles', plugin: 'puzzle', 'mcp-server': 'plug-zap', skill: 'book-marked', 'game-mod': 'wrench', provider: 'bot', adapter: 'cable', 'asset-pack': 'package' };
+const TYPE_LABEL = { native: '内置能力', plugin: '插件', 'mcp-server': 'MCP', skill: '技能', 'game-mod': '游戏 Mod', provider: '供应商', adapter: '适配器', 'asset-pack': '资产包' };
+const EVI_CLASS = { sim: 'sim', host: 'host', real: 'real', pending: 'pending' };
+
+/* ---- 目录数据 ----
+   inst: 'built-in' 随代码内置 | 'installed' 这台机器真实存在 | 'absent' 未安装 / 未接线
+   proc: 进程 / 连接状态；enabled: 启用范围；evi: 最高证据等级 */
+const COMPONENTS = [
+  // —— 内置能力 ——
+  { id: 'native:whale:character-core', type: 'native', name: 'CharacterCore（12 域）', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'sim', eviText: 'SIMULATION', inst: 'built-in', enabled: 'global', proc: 'running', procText: '运行中', perm: 'none', caps: ['身份 12 域', '目标与承诺'] },
+  { id: 'native:whale:life-runtime', type: 'native', name: 'LifeRuntime', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'sim', eviText: 'SIMULATION', inst: 'built-in', enabled: 'global', proc: 'running', procText: '运行中', perm: 'none', caps: ['活动仲裁', '中断栈 8 层'], note: '缺单回合锁 / pendingWake / 事件收件箱' },
+  { id: 'native:whale:memory-graph', type: 'native', name: 'MemoryGraph', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'sim', eviText: 'SIMULATION', inst: 'built-in', enabled: 'global', proc: 'running', procText: '运行中', perm: 'none', caps: ['五类记忆', '2 跳图扩展', '级联删除'] },
+  { id: 'native:whale:policy-broker', type: 'native', name: 'PolicyBroker', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'host', eviText: 'E2E-HOST', inst: 'built-in', enabled: 'global', proc: 'running', procText: '运行中', perm: 'none', caps: ['P0–P5 裁决'], note: '审计只在 500 条内存环形缓冲' },
+  { id: 'native:whale:llm-planner', type: 'native', name: 'LlmPlanner', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'real', eviText: 'REAL-DEVICE', inst: 'built-in', enabled: 'character', proc: 'running', procText: '规划中', perm: 'none', caps: ['79 工具白名单', 'read_guide'], note: '回执无效果语义；修复长期集中在提示层' },
+  { id: 'native:whale:action-lock', type: 'native', name: 'ActionLock + StuckSentinel', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'real', eviText: 'REAL-DEVICE', inst: 'built-in', enabled: 'global', proc: 'running', procText: '运行中', perm: 'none', caps: ['互斥执行', '时钟卡死哨兵'], note: '哨兵仅按时钟；COMPLETED 空结果不计数' },
+  { id: 'native:whale:guide-library', type: 'native', name: 'GuideLibrary', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'sim', eviText: 'SIMULATION', inst: 'built-in', enabled: 'global', proc: 'running', procText: '运行中', perm: 'none', caps: ['12 篇攻略', '版本 / Mod 降权'], note: '无结构化 schema；营业时间硬编码' },
+  { id: 'native:whale:knowledge-host', type: 'native', name: 'KnowledgeHost（Envoy 切片）', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'host', eviText: 'E2E-HOST', inst: 'built-in', enabled: 'global', proc: 'warn', procText: 'Envoy 未安装', perm: 'none', caps: ['Evidence Pack', '知识四态'], note: 'V2-P4-04A–D · IMPLEMENTED_UNVERIFIED；效果核验只放行 4 个工具' },
+  { id: 'native:whale:webm-renderer', type: 'native', name: 'WebmVideoRenderer', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'host', eviText: 'E2E-HOST', inst: 'built-in', enabled: 'global', proc: 'running', procText: '渲染中', perm: 'none', caps: ['双 video 交叉淡入'] },
+  { id: 'native:whale:asset-registry', type: 'native', name: 'AssetRegistryV2', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'host', eviText: 'E2E-HOST', inst: 'built-in', enabled: 'global', proc: 'warn', procText: '登记 0 条', perm: 'none', caps: ['快照 / SHA-256', '回滚', '清源导出'], note: '实现完整，但无任何 UI 调用点；2GB 随包素材不在管辖内' },
+  { id: 'native:whale:social-runtime', type: 'native', name: 'SocialRuntime L1', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'real', eviText: 'REAL-PLATFORM', inst: 'built-in', enabled: 'disabled', proc: 'disconnected', procText: '默认关', perm: 'granted', caps: ['只读浏览', '每日 ≤2 次'] },
+  { id: 'native:whale:live-runtime', type: 'native', name: 'LiveRuntimeV2', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'real', eviText: 'REAL-DEVICE', inst: 'built-in', enabled: 'global', proc: 'disconnected', procText: '未开播', perm: 'granted', caps: ['弹幕去重', '四重版权门禁'] },
+  { id: 'native:whale:computer-use-lease', type: 'native', name: 'ComputerUseLease', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'real', eviText: 'REAL-DEVICE', inst: 'built-in', enabled: 'global', proc: 'not-running', procText: '未租出', perm: 'granted', caps: ['设备级单主控', '物理输入抢占'] },
+  // —— 插件（本机 plugins/ 目录为空） ——
+  { id: 'plugin:whale:hello-whale', type: 'plugin', name: 'hello-whale（示例插件）', ver: '—', src: 'docs/examples/plugins', lic: 'own', licText: 'ORIGINAL', evi: 'pending', eviText: '未安装', inst: 'absent', enabled: 'disabled', proc: 'absent', procText: '未安装', perm: 'none', caps: ['tool'], note: '仓库示例；本机 plugins/ 目录为空' },
+  // —— MCP ——
+  { id: 'mcp-server:envoy:envoy', type: 'mcp-server', name: 'Envoy（外部进程）', ver: '0.1.63', src: 'regrevia/Envoy', lic: 'apache', licText: 'APACHE-2.0', evi: 'pending', eviText: '外部依赖缺失', inst: 'absent', enabled: 'disabled', proc: 'absent', procText: 'absent', perm: 'none', caps: ['envoy_read'], note: '白名单仅 1 个工具；进程组回收；本机无 envoy / uv' },
+  { id: 'mcp-server:whale:whale-mcp-server', type: 'mcp-server', name: 'WhaleMcpServer（对外 6 工具）', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'pending', eviText: '未接线', inst: 'absent', enabled: 'disabled', proc: 'absent', procText: '从未实例化', perm: 'none', caps: ['character_state', 'memory_query', 'pet_action', 'game_state', 'model_config', 'task_status'], note: '库与单测在，无 stdio / HTTP 入口；Blueprint 04「MCP Server」整节未落' },
+  { id: 'mcp-server:bwf:bwf-mcp', type: 'mcp-server', name: 'BlindWhaleFarmer MCP（游戏内）', ver: '1.1.27 + 3 补丁', src: 'Darianliu23/dsh-stardew-blind-whale-farmer', lic: 'mit', licText: 'MIT', evi: 'real', eviText: 'REAL-DEVICE', inst: 'installed', enabled: 'global', proc: 'loading', procText: '游戏中 · 自治运行', perm: 'granted', caps: ['41 工具'] },
+  // —— 技能 ——
+  { id: 'skill:whale:none', type: 'skill', name: '（尚无任何 Skill）', ver: '—', src: '—', lic: 'unlicensed', licText: '无目录', evi: 'pending', eviText: '未接线', inst: 'absent', enabled: 'disabled', proc: 'not-running', procText: '—', perm: 'none', caps: [], note: '仓库内不存在 skills/ 目录或任何 SKILL.md；SkillRegistry 零调用' },
+  // —— 游戏 Mod（本机 Mods/ 只有 BlindWhaleFarmer 与 WhaleIsleAvatar） ——
+  { id: 'game-mod:stardew:BlindWhaleFarmer', type: 'game-mod', name: 'BlindWhaleFarmer + 3 份补丁', ver: '1.1.27', src: 'Darianliu23/dsh-stardew-blind-whale-farmer', lic: 'mit', licText: 'MIT', evi: 'real', eviText: 'REAL-DEVICE', inst: 'installed', enabled: 'global', proc: 'loading', procText: '游戏已加载', perm: 'granted', caps: ['showHud 设置', 'playerInControl', 'create_new_save'], note: '版本钉死与补丁指纹校验（T-M6-66）为 SKIPPED' },
+  { id: 'game-mod:stardew:WhaleIsleAvatar', type: 'game-mod', name: 'WhaleIsleAvatar', ver: '0.4.0-dev.1', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'real', eviText: 'REAL-DEVICE', inst: 'installed', enabled: 'global', proc: 'loading', procText: '游戏已加载', perm: 'granted', caps: ['像素外观同步', 'SyncDisplayName'], note: '升级 = cpSync 直接覆盖，无备份无回滚' },
+  { id: 'game-mod:stardew:stardew-mcp-mod', type: 'game-mod', name: 'stardew-mcp-mod', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'pending', eviText: '未开工', inst: 'absent', enabled: 'disabled', proc: 'absent', procText: '只有 README', perm: 'none', caps: [] },
+  { id: 'game-mod:terraria:terraria-bridge', type: 'game-mod', name: 'terraria-bridge', ver: '0.1.0', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'sim', eviText: 'SIMULATION', inst: 'absent', enabled: 'disabled', proc: 'absent', procText: '未安装', perm: 'none', caps: ['三段式回执', '取消', 'SurvivalReflex'], note: '有源码，无构建产物，无真机记录；已是仓库内效果语义的正确先例' },
+  { id: 'game-mod:dst:dst-bridge', type: 'game-mod', name: 'dst-bridge', ver: '1', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'sim', eviText: 'SIMULATION', inst: 'absent', enabled: 'disabled', proc: 'absent', procText: '未安装', perm: 'none', caps: ['服务器侧 Lua'], note: 'CI 仅 luac 语法检查；sidecar 无 build 脚本' },
+  // —— 供应商 ——
+  { id: 'provider:llm:deepseek-official', type: 'provider', name: 'DeepSeek', ver: '—', src: 'api.deepseek.com', lic: 'own', licText: 'N/A', evi: 'real', eviText: 'REAL-DEVICE', inst: 'built-in', enabled: 'global', proc: 'connected', procText: '已连接', perm: 'granted', caps: ['chat', '余额探针'] },
+  { id: 'provider:tts:minimax-tts', type: 'provider', name: 'MiniMax TTS', ver: '—', src: 'api.minimax.chat', lic: 'own', licText: 'N/A', evi: 'real', eviText: 'REAL-DEVICE', inst: 'built-in', enabled: 'disabled', proc: 'disconnected', procText: '额度耗尽停用', perm: 'granted', caps: ['tts'] },
+  { id: 'provider:tts:mimo-tts', type: 'provider', name: 'MiMo TTS（三模型）', ver: '—', src: '小米 MiMo', lic: 'own', licText: '限时免费 · 无商用条款', evi: 'real', eviText: 'REAL-DEVICE', inst: 'built-in', enabled: 'global', proc: 'connected', procText: '已连接', perm: 'granted', caps: ['tts', 'voiceclone', 'voicedesign'], note: '说话主线；商用前须换授权 TTS' },
+  { id: 'provider:llm:siliconflow', type: 'provider', name: 'SiliconFlow', ver: '—', src: 'api.siliconflow.cn', lic: 'own', licText: 'N/A', evi: 'real', eviText: 'REAL-DEVICE', inst: 'built-in', enabled: 'global', proc: 'disconnected', procText: '未选用', perm: 'granted', caps: ['chat', '余额探针'] },
+  { id: 'provider:llm:openrouter', type: 'provider', name: 'OpenRouter', ver: '—', src: 'openrouter.ai', lic: 'own', licText: 'N/A', evi: 'real', eviText: 'REAL-DEVICE', inst: 'built-in', enabled: 'global', proc: 'disconnected', procText: '未选用', perm: 'granted', caps: ['chat', 'tts', '余额探针'] },
+  { id: 'provider:harness:gemini-cli', type: 'provider', name: 'Gemini CLI', ver: '—', src: 'Google', lic: 'own', licText: 'N/A', evi: 'real', eviText: 'REAL-DEVICE', inst: 'built-in', enabled: 'global', proc: 'disconnected', procText: '未启动', perm: 'granted', caps: ['ACP'] },
+  { id: 'provider:harness:claude-acp', type: 'provider', name: 'Claude Code', ver: '—', src: 'Anthropic', lic: 'own', licText: 'N/A', evi: 'pending', eviText: 'adapter-only', inst: 'built-in', enabled: 'global', proc: 'disconnected', procText: '未启动', perm: 'granted', caps: ['ACP'], note: '真机未联调' },
+  { id: 'provider:harness:codex-cli', type: 'provider', name: 'Codex CLI', ver: '—', src: 'OpenAI', lic: 'own', licText: 'N/A', evi: 'pending', eviText: 'adapter-only', inst: 'built-in', enabled: 'global', proc: 'disconnected', procText: '未启动', perm: 'granted', caps: ['cli-exec'], note: 'startPreset 一律走 ACP，与 cli-exec 通道不符' },
+  { id: 'provider:image:openai-imagegen', type: 'provider', name: 'OpenAI 图片生成', ver: '—', src: 'built-in', lic: 'own', licText: 'N/A', evi: 'pending', eviText: '待真机', inst: 'built-in', enabled: 'global', proc: 'disconnected', procText: '未配置', perm: 'granted', caps: ['image'] },
+  // —— 适配器 ——
+  { id: 'adapter:whale:stardew', type: 'adapter', name: 'StardewAdapter', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'real', eviText: 'REAL-DEVICE', inst: 'built-in', enabled: 'global', proc: 'connected', procText: '已连接', perm: 'granted', caps: ['classifyStardewReceipt', '79 工具'], note: '空结果一律 COMPLETED（adapter.ts:119）' },
+  { id: 'adapter:whale:terraria', type: 'adapter', name: 'TerrariaAdapter', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'sim', eviText: 'SIMULATION', inst: 'built-in', enabled: 'disabled', proc: 'disconnected', procText: '未连接', perm: 'none', caps: ['三段式回执分类'] },
+  { id: 'adapter:whale:dst', type: 'adapter', name: 'DstAdapter', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'sim', eviText: 'SIMULATION', inst: 'built-in', enabled: 'disabled', proc: 'disconnected', procText: '未连接', perm: 'none', caps: ['sidecar 协议'] },
+  { id: 'adapter:whale:douyin-cdp', type: 'adapter', name: '抖音 CDP 只读驱动', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'real', eviText: 'REAL-PLATFORM', inst: 'built-in', enabled: 'disabled', proc: 'disconnected', procText: '默认关', perm: 'granted', caps: ['只读浏览', '受限评论（ADR-006）'] },
+  { id: 'adapter:whale:envoy', type: 'adapter', name: 'EnvoyKnowledgeSource', ver: '—', src: 'built-in', lic: 'own', licText: 'ORIGINAL', evi: 'pending', eviText: '外部依赖缺失', inst: 'built-in', enabled: 'disabled', proc: 'absent', procText: 'unavailable', perm: 'none', caps: ['envoy_read'] },
+  // —— 资产包（随安装包分发，但未进 AssetRegistryV2） ——
+  { id: 'asset-pack:whale:blue-whale-maid', type: 'asset-pack', name: 'blue-whale-maid 动作包', ver: '—', src: 'PC2005-cloud/dsh-pet', lic: 'devonly', licText: 'DEV_ONLY', evi: 'host', eviText: 'E2E-HOST', inst: 'installed', enabled: 'global', proc: 'running', procText: '渲染中', perm: 'none', caps: ['114 webm · 约 37 会播'], note: '在 git 内，随安装包分发；未登记' },
+  { id: 'asset-pack:aboutme:all', type: 'asset-pack', name: 'aboutme-pets 9 包', ver: '@ main（无 commit）', src: 'hunmer/aboutme-pets', lic: 'devonly', licText: 'DEV_ONLY', evi: 'host', eviText: 'E2E-HOST', inst: 'installed', enabled: 'global', proc: 'running', procText: '可用', perm: 'none', caps: ['1,040 动作', '135,392 帧', '480 m4a'], note: '1.99 GB；未登记；SYNC-MANIFEST 只有 branch' },
+  { id: 'asset-pack:crosspet:all', type: 'asset-pack', name: 'crosspet 34 目录', ver: '@ main（无 commit）', src: 'lokicorvus/crosspet', lic: 'devonly', licText: 'DEV_ONLY', evi: 'host', eviText: 'E2E-HOST', inst: 'installed', enabled: 'global', proc: 'running', procText: '可用', perm: 'none', caps: ['9 基础 + 8 皮肤 + 17 彩蛋', '1,059 立绘'], note: '91 MB；未登记' },
+];
+
+const PROC_DOT = { running: 'ok', connected: 'ok', loading: 'sea', warn: 'warn', disconnected: '', absent: 'err', 'not-running': '' };
+const PROC_CLASS = { running: 'kelp', connected: 'kelp', loading: 'sea', warn: 'sun', disconnected: '', absent: 'rose', 'not-running': '' };
+const INSTALLED = COMPONENTS.filter((c) => c.inst === 'installed');
+const ASSET_ROWS = 7; // 资产页签表格里的随包素材行数
+const DEV_ROWS = 11 + 7; // 仿真沙盒 7 行（含 1 行合并 4 个）+ 实验组件 7 行
+
+function typeIco(type) { return `<span class="type-ico"><i data-lucide="${TYPE_ICON[type]}" class="ic-xs"></i></span>`; }
+function licBadge(c) { return `<span class="lic ${c.lic}">${c.licText}</span>`; }
+function eviBadge(c) { return `<span class="evi ${EVI_CLASS[c.evi]}">${c.eviText}</span>`; }
+function procCell(c) {
+  return `<span class="status-cell"><span class="dot ${PROC_DOT[c.proc]}${c.proc === 'loading' ? ' pulse' : ''}"></span><span class="t-${PROC_CLASS[c.proc] || ''}">${c.procText}</span></span>`;
+}
+function permCell(c) {
+  if (c.perm === 'granted') return '<span class="chip sm kelp">已授予</span>';
+  return '<span class="chip sm">未声明</span>';
+}
+function enabledText(c) { return c.enabled === 'character' ? '角色 · 小鲸' : c.enabled === 'global' ? '全局' : '已停用'; }
+function installCell(c) {
+  if (c.inst === 'installed') return '<span class="chip sm kelp">已安装</span>';
+  if (c.inst === 'built-in') return '<span class="chip sm">内置</span>';
+  return '<span class="chip sm rose">未安装</span>';
+}
+
+function row(c, mode) {
+  const name = `<td>${typeIco(c.type)}<b>${c.name}</b>${c.note ? `<div class="tiny faint">${c.note}</div>` : ''}</td>`;
+  if (mode === 'catalog') {
+    return `<tr data-id="${c.id}" data-type="${c.type}">${name}<td class="mono tiny">${c.ver}</td><td class="tiny">${c.src}</td><td>${licBadge(c)}</td><td>${eviBadge(c)}</td><td>${installCell(c)} ${procCell(c)}</td></tr>`;
+  }
+  return `<tr data-id="${c.id}">${name}<td>${installCell(c)}</td><td><span class="chip sm ${c.enabled === 'disabled' ? '' : 'sea'}">${enabledText(c)}</span></td><td>${procCell(c)}</td><td>${permCell(c)}</td><td>${eviBadge(c)}</td><td>${licBadge(c)}</td></tr>`;
+}
+
+/* ---- 渲染 ---- */
+const catalogBody = document.getElementById('catalogBody');
+const installedBody = document.getElementById('installedBody');
+catalogBody.innerHTML = COMPONENTS.map((c) => row(c, 'catalog')).join('');
+installedBody.innerHTML = INSTALLED.map((c) => row(c, 'installed')).join('');
+
+/* 汇总数字：全部由数据实时算出 */
+const set = (id, v) => { document.getElementById(id).textContent = String(v); };
+set('sTotal', COMPONENTS.length);
+set('sReal', COMPONENTS.filter((c) => c.evi === 'real').length);
+set('sSim', COMPONENTS.filter((c) => c.evi === 'sim' || c.evi === 'host').length);
+set('sRunning', COMPONENTS.filter((c) => ['running', 'connected', 'loading'].includes(c.proc)).length);
+set('sDev', COMPONENTS.filter((c) => c.lic === 'devonly').length);
+set('cntCatalog', COMPONENTS.length);
+set('cntInstalled', INSTALLED.length);
+set('cntAssets', ASSET_ROWS);
+set('cntDev', DEV_ROWS);
+
+/* 按类型统计 */
+const byType = {};
+COMPONENTS.forEach((c) => { byType[c.type] = (byType[c.type] || 0) + 1; });
+document.getElementById('byType').innerHTML = Object.entries(byType).map(([k, n]) => {
+  const list = COMPONENTS.filter((c) => c.type === k);
+  const r = list.filter((c) => c.evi === 'real').length;
+  const s = list.filter((c) => c.evi === 'sim' || c.evi === 'host').length;
+  return `<tr><td>${typeIco(k).replace('class="type-ico"', 'class="type-ico" style="display:inline-grid;vertical-align:middle;margin-right:8px"')}${TYPE_LABEL[k]}</td><td class="mono tiny">${n}</td><td class="mono tiny">${s} 仅仿真</td><td class="mono tiny">${r} 真机</td></tr>`;
+}).join('');
+
+/* ---- 筛选 ---- */
+let filterType = 'all';
+let filterQ = '';
+function applyFilter() {
+  let shown = 0;
+  catalogBody.querySelectorAll('tr').forEach((tr) => {
+    const c = COMPONENTS.find((x) => x.id === tr.dataset.id);
+    const okType = filterType === 'all' || tr.dataset.type === filterType;
+    const hay = (c.name + c.src + c.id + (c.caps || []).join(' ')).toLowerCase();
+    const okQ = filterQ === '' || hay.includes(filterQ);
+    const show = okType && okQ;
+    tr.classList.toggle('hidden', !show);
+    if (show) shown += 1;
+  });
+  document.getElementById('catalogEmpty').style.display = shown === 0 ? '' : 'none';
+}
+document.getElementById('typeChips').addEventListener('change', () => {
+  filterType = document.querySelector('#typeChips .chip.on')?.dataset.v || 'all';
+  applyFilter();
+});
+document.getElementById('q').addEventListener('input', (e) => {
+  filterQ = e.target.value.trim().toLowerCase();
+  applyFilter();
+});
+
+/* ---- 详情抽屉：逐项对应 H §3.2 的字段 ---- */
+function chips(arr) { return (arr && arr.length) ? arr.map((x) => `<span class="chip sm">${x}</span>`).join(' ') : '<span class="tiny faint">无</span>'; }
+function kv(pairs) { return `<dl class="kv">${pairs.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`; }
+/* 「最近回执」只对星露谷执行链路上的组件有意义；供应商、资产包不显示 */
+const SHOW_RECEIPTS = /stardew|bwf|action-lock|llm-planner|knowledge-host/i;
+
+function openComp(c) {
+  const isCode = c.inst === 'built-in' && c.src === 'built-in';
+  const commit = isCode ? '不适用（代码内置）'
+    : (c.ver.includes('@ main') ? '<span class="t-rose">未钉 · 只有分支</span>' : '<span class="t-sun">待回填</span>');
+  const hash = c.type === 'asset-pack' ? '<span class="t-sun">无 · SYNC-MANIFEST 未记哈希</span>' : isCode ? '不适用（代码内置）' : '<span class="t-sun">待回填</span>';
+  const scope = c.lic === 'devonly'
+    ? '<span class="chip sm sun">dev-only-non-commercial</span> <span class="tiny faint">仅本地开发测试，不进商业发行与公开直播</span>'
+    : c.lic === 'own' ? '<span class="chip sm kelp">original-owned</span> <span class="tiny faint">鲸屿原创</span>'
+    : '<span class="chip sm kelp">commercial-ok</span>';
+  const scopeSrc = c.lic === 'devonly' ? 'declared · 上游声明' : 'inferred · 由内置来源推定';
+  const health = (c.proc === 'warn' || c.proc === 'absent') ? '<span class="dot warn"></span> 异常' : (c.proc === 'running' || c.proc === 'connected') ? '<span class="dot ok"></span> 正常' : '<span class="dot"></span> 未知';
+
+  document.getElementById('dTitle').textContent = c.name;
+  document.getElementById('dBody').innerHTML = `
+    <div class="row wrap gap-6"><span class="chip sm">${TYPE_LABEL[c.type]}</span><span class="mono tiny faint">${c.id}</span>${licBadge(c)}${eviBadge(c)}</div>
+    ${c.note ? `<div class="callout ${c.evi === 'real' ? 'info' : 'warn'}"><i data-lucide="${c.evi === 'real' ? 'info' : 'alert-triangle'}" class="ic-sm"></i><div class="small">${c.note}</div></div>` : ''}
+    <section>
+      <div class="h"><i data-lucide="fingerprint" class="ic-xs"></i>身份与来源</div>
+      ${kv([
+        ['版本', `<span class="mono">${c.ver}</span>`],
+        ['来源', c.src],
+        ['来源 commit', commit],
+        ['内容哈希', hash],
+      ])}
+    </section>
+    <section>
+      <div class="h"><i data-lucide="scale" class="ic-xs"></i>许可</div>
+      ${kv([['许可', c.licText], ['许可范围', scope], ['范围来源', `<span class="tiny">${scopeSrc}</span>`]])}
+    </section>
+    <section>
+      <div class="h"><i data-lucide="link-2" class="ic-xs"></i>依赖与能力</div>
+      ${kv([['提供的能力', chips(c.caps)], ['所需权限', permCell(c)], ['冲突', '<span class="tiny faint">无</span>']])}
+    </section>
+    <section>
+      <div class="h"><i data-lucide="activity" class="ic-xs"></i>状态（九个维度分开）</div>
+      ${kv([
+        ['安装', installCell(c)],
+        ['启用范围', enabledText(c)],
+        ['进程 / 连接', c.procText],
+        ['验证等级', `${eviBadge(c)} <span class="tiny faint">${c.evi === 'real' ? '有真机证据' : '不得当作已验证'}</span>`],
+        ['健康', health],
+      ])}
+    </section>
+${SHOW_RECEIPTS.test(c.id) ? `
+    <section>
+      <div class="h"><i data-lucide="scroll-text" class="ic-xs"></i>最近回执 · 效果语义示意</div>
+      <div class="callout warn"><i data-lucide="info" class="ic-sm"></i><span class="tiny">ECO-01 之前，所有无错误的回执都是 COMPLETED。下表是同样的回执在效果语义下的真实含义——数据来自夏 26 / 夏 27 真机现场。</span></div>
+      <table class="table" style="margin-top:8px"><thead><tr><th>工具</th><th>状态</th><th>效果</th></tr></thead><tbody>
+        <tr><td class="mono tiny">clear_area（空区域）</td><td><span class="receipt completed">COMPLETED</span></td><td><span class="effect none">NO-EFFECT</span></td></tr>
+        <tr><td class="mono tiny">interact ×11（同坐标）</td><td><span class="receipt completed">COMPLETED</span></td><td><span class="effect none">NO-EFFECT</span></td></tr>
+        <tr><td class="mono tiny">close_menu ×10</td><td><span class="receipt completed">COMPLETED</span></td><td><span class="effect none">NO-EFFECT</span></td></tr>
+        <tr><td class="mono tiny">water_crops（0 株待浇）</td><td><span class="receipt completed">COMPLETED</span></td><td><span class="effect satisfied">ALREADY-SATISFIED</span></td></tr>
+        <tr><td class="mono tiny">water_crops（5 株已浇）</td><td><span class="receipt completed">COMPLETED</span></td><td><span class="effect verified">VERIFIED-CHANGE ×5</span></td></tr>
+      </tbody></table>
+    </section>` : ""}`;
+  WI.icons();
+  WI.open('compDrawer');
+}
+
+[catalogBody, installedBody].forEach((body) => body.addEventListener('click', (e) => {
+  const tr = e.target.closest('tr[data-id]');
+  if (!tr) return;
+  const c = COMPONENTS.find((x) => x.id === tr.dataset.id);
+  if (c) openComp(c);
+}));
+
+/* ---- 页面内重写侧栏：只影响本页，不改 shell.js ----
+   对应 H §9 的 IA 提案：能力组首位放生态中心；治理组填上三个入口；资产库归入生态中心。 */
+(function rewriteRail() {
+  const rail = document.querySelector('.rail-nav');
+  if (!rail) return;
+  const groups = [
+    { g: '此刻', items: [['home', '总览', 'compass', 'home.html'], ['chat', '对话', 'message-circle', 'chat.html']] },
+    { g: '角色', items: [['character', '角色档案', 'user-round', 'character.html'], ['voice', '声音与表演', 'audio-lines', 'voice.html'], ['memory', '记忆', 'database', 'memory.html']] },
+    { g: '化身', items: [['embodiment', '化身与动作库', 'shapes', 'embodiment.html']] },
+    { g: '生活', items: [['game', '游戏共玩', 'gamepad-2', 'game.html'], ['knowledge', '攻略与心得', 'book-open', 'knowledge.html'], ['live', '直播间', 'radio', 'live.html'], ['life', '数字生活', 'sun-medium', 'life.html']] },
+    { g: '创作', items: [['studio', '创作工坊', 'wand-sparkles', 'studio.html']] },
+    { g: '能力', items: [['ecosystem', '生态与能力中心', 'layout-grid', 'ecosystem.html'], ['providers', '模型与饭碗', 'bot', 'providers.html'], ['harness', 'Harness 智能体', 'square-terminal', 'harness.html']] },
+    { g: '治理', items: [['security', '权限与审计', 'shield-check', 'ecosystem.html#audit'], ['devices', '设备与租约', 'monitor-smartphone', 'devices.html'], ['updates', '更新与恢复', 'history', 'ecosystem.html#updates']] },
+  ];
+  rail.innerHTML = groups.map((grp) => `
+    <div class="rail-group"><div class="rail-group-h">${grp.g}</div>
+      ${grp.items.map(([id, t, ic, href]) => `<a class="rail-link ${id === 'ecosystem' ? 'on' : ''}" href="${href}" ${href.includes('#') ? `data-goto="${href.split('#')[1]}"` : ''}><i data-lucide="${ic}"></i>${t}</a>`).join('')}
+    </div>`).join('');
+  rail.querySelectorAll('[data-goto]').forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    document.querySelector(`.tabs[data-group="eco"] button[data-tab="${a.dataset.goto}"]`)?.click();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }));
+  WI.icons(); // 重写后必须重新渲染图标
+})();
+</script>
+
+</body>
+</html>
