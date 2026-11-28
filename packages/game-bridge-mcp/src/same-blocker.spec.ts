@@ -81,6 +81,9 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     const section = buildSameBlockerSection(three);
     expect(section).toContain('加工投料不足');
     expect(section).toContain('(69,15)');
+    // 回执只说「需要 1 块煤炭」，没说背包里有没有 —— 必须让它先核对背包
+    expect(section).toContain('不代表你背包里已经有');
+    expect(section).not.toContain('换工具、换相邻坐标都不会让这个门槛消失');
   });
 
   it('只在熔炉同样措辞时才归为投料缺口，普通「背包里没有」仍算物品不在背包', () => {

@@ -110,8 +110,13 @@ export function buildSameBlockerSection(recentReceipts: readonly string[]): stri
   if (alerts.length === 0) return '';
   const lines = alerts.map((a) => {
     const who = a.key === '' ? '' : `「${a.key}」`;
-    return `- ${a.kind}${who} 已在最近 ${a.count} 次失败里反复挡路（用过 ${a.tools.join(' / ')}），最近一次：${a.lastLine}`
-      + `\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。`;
+    // 投料缺口额外把「回执只说了需要什么、没说你有没有」这条讲清楚：
+    // 真机 2026-11-28 秋16 22:00 熔炉连撞 2 次，回执写「需要 1 块煤炭」而背包里根本没有煤炭，
+    // 模型以为再试一次就行。必须让它先核对背包。
+    const extra = a.kind === '加工投料不足'
+      ? '\n  回执只说明这个设备需要什么，不代表你背包里已经有；先按背包核对缺哪一样，缺就先去弄到（买/挖/翻箱），别对着设备反复按。'
+      : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
+    return `- ${a.kind}${who} 已在最近 ${a.count} 次失败里反复挡路（用过 ${a.tools.join(' / ')}），最近一次：${a.lastLine}${extra}`;
   });
   return `\n\n## 同一门槛被反复撞（真实回执事实）\n${lines.join('\n')}`;
 }
