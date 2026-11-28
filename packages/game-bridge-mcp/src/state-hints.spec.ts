@@ -619,6 +619,23 @@ describe('extractEnvironmentHints', () => {
     expect(none).not.toContain('「锄头」不在背包里');
   });
 
+  it('「哪个箱子里都没有 X」没有「背包里有 N 个」尾巴 → 同样别再翻箱（春9 10:50 淡啤酒）', () => {
+    // 真机 2026-11-29 第2年春9 10:50：list_chests({"item":"淡啤酒"}) → 「哪个箱子里都没有“淡啤酒”」，
+    // **没有**「（背包里有 N 个）」尾巴——箱子和背包都没有，模型却又连翻两轮箱子。
+    const state = '时间：第2年春9日 10:50\n金钱：82g  体力：219/270  生命：130/130\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 石头 x50\n2: 苔藓 x3\n背包空位：10 个（共 24 格）';
+    const hints = extractEnvironmentHints(state, 10 * 60 + 50, [
+      'FAILED list_chests: 失败：哪个箱子里都没有“淡啤酒”',
+    ]);
+    expect(hints).toContain('翻遍所有箱子都没有');
+    expect(hints).toContain('淡啤酒');
+    // 有「（背包里有 N 个）」尾巴的仍是「就在背包里」，不能被这条抢走
+    const inBagHints = extractEnvironmentHints(state, 10 * 60 + 50, [
+      'FAILED list_chests: 失败：哪个箱子里都没有“石头”（背包里有 50 个）',
+    ]);
+    expect(inBagHints).toContain('就在背包里');
+    expect(inBagHints).not.toContain('翻遍所有箱子都没有');
+  });
+
   it('「所有地点的箱子里都没有 X」→ 别再翻箱，换获取方式（春9 06:00 花椰菜）', () => {
     const state = '时间：第2年春9日 06:00\n金钱：82g  体力：270/270  生命：130/130\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 木材 x36\n2: 石头 x50\n背包空位：14 个（共 24 格）';
     const hints = extractEnvironmentHints(state, 6 * 60, [

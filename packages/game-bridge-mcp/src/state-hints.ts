@@ -1136,13 +1136,20 @@ export function extractEnvironmentHints(
   // 那个是「东西就在背包里」，这个是「**翻遍所有箱子都没有**」——
   // 前者该直接用背包，后者该**彻底换个获取方式**（种/买/换目标），
   // 继续跑下一张地图的箱子只会重复同一句。
-  const nowhereInChests = /所有地点的箱子里都没有[“"「]([^”"」]{1,20})[”"」]/.exec(recentReceipts.slice(-10).join('\n'));
-  if (nowhereInChests !== null) {
-    const item = nowhereInChests[1] ?? '';
+  // 真机 2026-11-29 第2年春9 10:50 又出现了**第二种措辞**：
+  //   list_chests({"item":"淡啤酒"}) → 失败：哪个箱子里都没有“淡啤酒”（**没有**「背包里有 N 个」尾巴）
+  // 与「哪个箱子里都没有 X（背包里有 N 个）」的区别只在尾巴：有尾巴 = 东西就在背包里；
+  // 没尾巴 = 箱子和背包**都没有**，同样该换获取方式。两种措辞必须都抓。
+  const chestWindow = recentReceipts.slice(-10).join('\n');
+  const nowhereA = /所有地点的箱子里都没有[“"「]([^”"」]{1,20})[”"」]/.exec(chestWindow);
+  const nowhereB = /哪个箱子里都没有[“"「]([^”"」]{1,20})[”"」](?![（(]背包里有)/.exec(chestWindow);
+  const nowhereItem = nowhereA?.[1] ?? nowhereB?.[1];
+  if (nowhereItem !== undefined && !inBag(nowhereItem)) {
+    const item = nowhereItem;
     // 已经从「只有种子」这条说过的，就别重复
     const seedSaid = mustFacts.some((m) => m.includes(`${item}种子`));
     if (!seedSaid) {
-      mustFacts.push(`「${item}」翻遍所有箱子都没有（回执原话「所有地点的箱子都没有」）：再去别的箱子也是同一句。计划里挂着这项只会空跑——要么换成种/买/换目标，要么 planUpdate.remove 并写 why`);
+      mustFacts.push(`「${item}」翻遍所有箱子都没有（回执原话「箱子里都没有」）：再去别的箱子也是同一句。计划里挂着这项只会空跑——要么换成种/买/换目标，要么 planUpdate.remove 并写 why`);
     }
   }
 
