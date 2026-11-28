@@ -61,6 +61,18 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     expect(section).not.toContain('回执每次括号里都列了');
   });
 
+  it('认得出一次性事件已完成（冬16 19:10 美人鱼表演已看过）', () => {
+    const hit = detectBlocker('mermaid_show', '失败：美人鱼表演已经看过、珍珠也拿过了（每个存档只有一次），不用再去。真想再看一遍传 again=true');
+    expect(hit?.kind).toBe('一次性事件已完成');
+    expect(hit?.key).toBe('美人鱼表演');
+    const section = buildSameBlockerSection([
+      'FAILED mermaid_show: 失败：美人鱼表演已经看过、珍珠也拿过了（每个存档只有一次），不用再去',
+      'FAILED mermaid_show: 失败：美人鱼表演已经看过、珍珠也拿过了（每个存档只有一次），不用再去',
+    ]);
+    expect(section).toContain('一次性事件已完成');
+    expect(section).toContain('存档级一次性');
+  });
+
   it('认得出合成材料不足（冬14 12:40 木材刚被自动存箱，craft 报有 0）', () => {
     const hit = detectBlocker('craft', '失败：材料不够，宝箱 需要：木材 x50；木材 还差 50（要 50，有 0）。标了【留着】的材料制作时照样能用，不是它拦的');
     expect(hit?.kind).toBe('合成材料不足');

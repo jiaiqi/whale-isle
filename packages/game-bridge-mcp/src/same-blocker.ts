@@ -204,6 +204,17 @@ export function detectBlocker(tool: string, summary: string): BlockerHit | null 
     return { kind: '合成材料不足', key: noMaterial[3] ?? '', tool, line };
   }
 
+  // 一次性事件已经做过（真机 2026-11-29 冬16 19:10）：夜市 mermaid_show 回执
+  // 「美人鱼表演已经看过、珍珠也拿过了（每个存档只有一次），不用再去。
+  //  真想再看一遍传 again=true」。
+  // 这类是**存档级一次性**：同一存档里再调多少次都不会有新产出。
+  const onceOnly = /(?:已经看过|已经做过|已经拿过了)[^。\n]{0,30}不用再去|每个存档只有一次/.exec(first);
+  if (onceOnly !== null) {
+    // 「失败：美人鱼表演已经看过…」→ 取「已经」之前的最后一段作为事件名
+    const what = /(?:^|[：:])\s*([^\n：:，。]{1,20}?)已经(?:看过|做过)/.exec(first)?.[1]?.trim();
+    return { kind: '一次性事件已完成', key: what ?? tool, tool, line };
+  }
+
   return null;
 }
 
@@ -287,6 +298,8 @@ export function buildSameBlockerSection(recentReceipts: readonly string[]): stri
                           ? '\n  这是游戏的硬规则（每人每天 1 次、每周 2 次）：当天/当周内再送、换物品、加 force=true 都不会成功。回执写的「生日当天不受限制」是唯一例外。'
                           : a.kind === '合成材料不足'
                           ? '\n  craft 只认**背包**里的材料。而回到农场时回执会写「顺手把战利品收进了箱子」——东西被自动存进箱子后背包就是 0，所以「刚捡到」的材料不在手上。要合成先 take_items 从箱子取出来，或先别回农场就近合成；别以为材料丢了又去砍树。'
+                          : a.kind === '一次性事件已完成'
+                          ? '\n  这是**存档级一次性**内容：同一存档里再调多少次都不会有新产出（回执说「每个存档只有一次」）。把它从今天的计划里划掉，或标成 done，别再排进后续日程。'
                           : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
     return `- ${a.kind}${who} 已在最近 ${a.count} 次失败里反复挡路（用过 ${a.tools.join(' / ')}），最近一次：${a.lastLine}${extra}`;
   });
