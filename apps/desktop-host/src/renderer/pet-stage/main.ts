@@ -32,6 +32,7 @@ import { mountRiceBowlWidget } from './widgets/rice-bowl-widget';
 import { buildPlaybackLease, sampleVisemeTimeline, type SpeakRequest } from './tts-router';
 import { pickIdleMix } from './idle-mix';
 import { filterAmbientClips, pickBalanceClipId } from './ambient-filter';
+import { gateAmbientAction } from '@workbench/pet-renderer/ambient-gate';
 import { glyphColors, glyphParticles, isReadingOrSearchingPose, type GlyphConfig } from './glyph-effects';
 
 interface PetStageBridge {
@@ -2143,13 +2144,22 @@ void bridge.appMeta().then((meta) => {
 
 // ambient 空闲随机链：30s 无事件 → 自定义 idleActions 与内置氛围池混播 6s 回 idle（T-M6-55）
 const ambientLoop = setInterval(() => {
-  if (shouldBlockWhileAsleep(interaction, 'ambient') || powerSaver) return;
-  // V2-P2-11E：剧本段独占舞台——氛围链不得抢台。
-  // 否则氛围片段会顶掉正在播的剧片段，「播完 → 续播」链路当场断掉。
-  if (activeScriptId !== null) return;
-  if (Date.now() - lastEventAt < AMBIENT_IDLE_MS) return;
-  if (previewTimer) return; // 预览播放中不抢
   const manifest = renderer.manifest;
+  // ECO-15：散装前置校验集中为一次放行门判定（决策与执行分离，同 ended.ts 先例）。
+  // 门只答「现在能不能播」，绝不选动作——选择仍归下方 pickIdleMix/filterAmbientClips/pickWeightedDistinct。
+  const gate = gateAmbientAction({
+    asleep: shouldBlockWhileAsleep(interaction, 'ambient'),
+    powerSaver,
+    scriptActive: activeScriptId !== null, // V2-P2-11E：剧本段独占舞台——氛围链不得抢台
+    previewing: previewTimer !== null,
+    msSinceLastEvent: Date.now() - lastEventAt,
+    idleThresholdMs: AMBIENT_IDLE_MS,
+    minuteOfDay: new Date().getHours() * 60 + new Date().getMinutes(),
+    poolEmpty: !manifest || manifest.ambientPool.length === 0,
+    rendererReady: manifest !== null,
+    coolingDown: false, // per-action 冷却在候选筛选阶段判定（门只拦「本轮整体是否放行」）
+  });
+  if (!gate.allowed) return;
   if (!manifest || manifest.ambientPool.length === 0) return;
   if (renderer instanceof PoseSkinRenderer) {
     const picked = pickIdleMix({

@@ -282,7 +282,7 @@ describe('resolveBuiltInPacks 一步式入口', () => {
     // ECO-14 后 companion-manners Skill 在册——optional 的 Skill 缺口消失
     const all = resolveCapabilityPack(WHALE_COMPANION_PACK, [...stardewCatalogComponents()]);
     expect(all.optional.find((o) => o.componentId === 'skill:whale:companion-manners')!.present).toBe(true);
-    expect(all.optional.find((o) => o.componentId === 'native:whale:ambient-action')!.present).toBe(false);
+    expect(all.optional.find((o) => o.componentId === 'native:whale:ambient-action')!.present).toBe(true);
     // 理想态含 webm 资产包，但 aboutme 等四个包不在 stardewCatalogComponents 里
     const packs = resolveBuiltInPacks(stardewCatalogComponents());
     const companion = packs.find((p) => p.manifest.id === 'whale-companion')!;

@@ -799,6 +799,12 @@ export const PetAvatarManifestSchema = z.object({
           z.number().int().nonnegative(),
           z.number().positive(),
         ])).optional(),
+        /**
+         * ECO-15：本条动作自己的安静窗（左闭右开，分钟 0..1440）——窗内不进氛围池。
+         * 缺省无安静窗（全时段可放行）；放行判定在 ambient-gate.ts，这里只声明。
+         */
+        quietStartMinute: z.number().int().min(0).max(1440).optional(),
+        quietEndMinute: z.number().int().min(0).max(1440).optional(),
       }),
     )
     .default([]),
@@ -1692,3 +1698,15 @@ export * from './singing';
 export * from './stardew-launch';
 export * from './gemini-astral';
 export * from './animation';
+
+// ───────────────────────── ECO-15：氛围动作放行决定契约 ─────────────────────────
+//
+// **AI-first 红线的显式化**：放行判定只做**前置校验**（现在能不能播），
+// 绝不做「该播什么」的选择——选哪个动作仍归 pickAmbient / pickWeightedDistinct /
+// pickBalanceClipId 既有职责，氛围链与剧本链/事件链的优先级不变。
+export const AmbientGateDecisionSchema = z.object({
+  allowed: z.boolean(),
+  /** 人读原因：拒绝时 UI/日志可直接展示（「安静时段」「冷却中」「剧本独占」…） */
+  reason: z.string().min(1),
+});
+export type AmbientGateDecision = z.infer<typeof AmbientGateDecisionSchema>;

@@ -19,6 +19,10 @@
       "types": "./dist/aboutme-pets.d.ts",
       "default": "./dist/aboutme-pets.js"
     },
+    "./ambient-gate": {
+      "types": "./dist/ambient-gate.d.ts",
+      "default": "./dist/ambient-gate.js"
+    },
     "./festivals": {
       "types": "./dist/festivals.d.ts",
       "default": "./dist/festivals.js"

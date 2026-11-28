@@ -13,6 +13,9 @@ export interface AmbientClipLike {
   clipId: string;
   category?: string;
   weight?: number;
+  /** ECO-15：条目自带安静窗（左闭右开分钟）；窗内整条剔除出候选（不只降权） */
+  quietStartMinute?: number;
+  quietEndMinute?: number;
 }
 
 export interface WeightedClip<T> {
@@ -108,6 +111,13 @@ export function filterAmbientClips<T extends AmbientClipLike>(
   const out: Array<WeightedClip<T>> = [];
   for (const clip of clips) {
     if (isBalanceClip(clip)) continue;
+    // ECO-15：条目安静窗——窗内整条剔除（不只降权），支持跨午夜（23:00–07:00）
+    if (clip.quietStartMinute !== undefined && clip.quietEndMinute !== undefined) {
+      const inQuiet = clip.quietStartMinute <= clip.quietEndMinute
+        ? minute >= clip.quietStartMinute && minute < clip.quietEndMinute
+        : minute >= clip.quietStartMinute || minute < clip.quietEndMinute;
+      if (inQuiet) continue;
+    }
     const baseWeight = clip.weight ?? 10;
     const meal = mealMultiplier(clip.clipId, minute);
     if (meal === null) continue;

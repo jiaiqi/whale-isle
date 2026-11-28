@@ -152,6 +152,14 @@ const NATIVE_CAPABILITIES: readonly NativeDef[] = [
     verification: v('e2e-host', 'pose-skin / emotion-map / festivals 单测覆盖'),
   },
   {
+    name: 'ambient-action',
+    displayName: '氛围动作放行门',
+    version: '1.0.0',
+    description: '动作池契约 + 放行纯函数：只做前置校验（睡眠/剧本/冷却/安静窗），绝不选择播什么——AI-first 红线',
+    providedCapabilities: [{ kind: 'extension', id: 'pet.ambient.gate' }],
+    verification: v('e2e-host', 'ambient-gate.spec 14/14；真机氛围观感并入核验清单 A 节'),
+  },
+  {
     name: 'voice-runtime',
     displayName: '语音运行时',
     version: '1.0.0',

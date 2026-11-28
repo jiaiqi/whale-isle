@@ -158,6 +158,14 @@
 
 ## [Unreleased] — 2026-11-28
 
+### Added（`ECO-15` 氛围动作放行门 + 动作池契约，`[SIMULATION]`）
+
+- **放行门 `gateAmbientAction`**（pet-renderer/ambient-gate.ts，纯函数零 DOM）：渲染器就绪 → 睡眠 → 省电 → 剧本独占（V2-P2-11E）→ 预览 → 空闲窗 → 冷却 → 池空 → 条目安静窗（左闭右开支持跨午夜），首拒即返、原因可直接进日志/UI。
+- **AI-first 红线显式化**：门只答「现在能不能播」，绝不答「播哪条」——spec 断言返回键恰为 `['allowed','reason']` 且同输入结果逐字相同；选条仍归 pickAmbient / pickWeightedDistinct / pickBalanceClipId 既有职责。
+- **动作池契约**：池条目 + `quietStartMinute/quietEndMinute`（可选，旧 manifest 零影响）；`filterAmbientClips` 条目安静窗整条剔除（不只降权，安静时段「偶发降权后仍可能播」等于没守）。
+- **PACK 03 最后一个 optional 缺口清零**：`native:whale:ambient-action` 转 present；三包清单至此全部组件在册。
+- **验证**：ambient-gate.spec **14/14 分支 100%**、filter 17/17、catalog **126/126**；`verify:gate` **8 过 / 0 跳过**——本树含 ECO-14 改动全绿，**同时关闭其 --no-verify 补跑待办**。**未验证**：真机氛围观感（核验清单 A 节）。证据见 [ECO-15-ambient-gate.md](docs/v2/evidence/ECO-15-ambient-gate.md)。
+
 ### Added（`ECO-14` 知识/陪伴 Skill 批量，`[SIMULATION]`）
 
 - **三个 SKILL.md 全部自写 + MIT + 安全扫描 clean**：`knowledge-import`（知识导入三步：来源先行、一条一断言、无证据不升 verified）、`knowledge-review`（复盘四问：命中记 hit、失败写条件、矛盾互记 contradictoryEvidence、过期标 supersededBy——删除是最后手段）、`companion-manners`（陪伴四则：工作时不打扰、气泡短句、安静时段识别、问候看节奏——同一模板连用是最快的机器人感来源）。

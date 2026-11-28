@@ -59,6 +59,32 @@ describe('filterAmbientClips：节日与季节', () => {
   });
 });
 
+describe('filterAmbientClips：条目安静窗（ECO-15）', () => {
+  const lateNight = new Date(2026, 2, 2, 23, 30); // 23:30
+  const noon = new Date(2026, 2, 2, 12, 0);
+  const morning = new Date(2026, 2, 2, 6, 0); // 06:00
+
+  it('普通窗（9:00–12:00 左闭右开）：窗内整条剔除，窗外（含右端点）保留', () => {
+    const c = { clipId: '睡午觉', category: '小动作', weight: 10, quietStartMinute: 9 * 60, quietEndMinute: 12 * 60 };
+    expect(filterAmbientClips([c], new Date(2026, 2, 2, 10, 0))).toEqual([]);
+    // 12:00 恰好是右开端点 → 已出窗，保留
+    expect(filterAmbientClips([c], noon)).toEqual([{ clip: c, weight: 10 }]);
+    expect(filterAmbientClips([c], lateNight)).toEqual([{ clip: c, weight: 10 }]);
+  });
+
+  it('跨午夜窗（23:00–07:00）：23:30 与 06:00 剔除，12:00 保留', () => {
+    const c = { clipId: '深夜小酌', category: '小动作', weight: 10, quietStartMinute: 23 * 60, quietEndMinute: 7 * 60 };
+    expect(filterAmbientClips([c], lateNight)).toEqual([]);
+    expect(filterAmbientClips([c], morning)).toEqual([]);
+    expect(filterAmbientClips([c], noon)).toEqual([{ clip: c, weight: 10 }]);
+  });
+
+  it('无安静窗的条目全时段保留（向后兼容旧 manifest）', () => {
+    const c = { clipId: '优雅女仆舞', category: '玩耍', weight: 10 };
+    expect(filterAmbientClips([c], lateNight)).toEqual([{ clip: c, weight: 10 }]);
+  });
+});
+
 describe('filterAmbientClips：余额隔离', () => {
   it('余额分类与「余额-」命名一律不进入日常空闲池', () => {
     const pool = [clip('余额-钱袋满溢', '余额'), clip('余额-分文不剩', '小动作'), clip('优雅女仆舞', '玩耍')];
