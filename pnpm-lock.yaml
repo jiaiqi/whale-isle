@@ -38,6 +38,9 @@ importers:
       '@workbench/character-core':
         specifier: workspace:*
         version: link:../../packages/character-core
+      '@workbench/ecosystem-catalog':
+        specifier: workspace:*
+        version: link:../../packages/ecosystem-catalog
       '@workbench/game-bridge-mcp':
         specifier: workspace:*
         version: link:../../packages/game-bridge-mcp
@@ -147,6 +150,12 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+
+  packages/ecosystem-catalog:
+    dependencies:
+      '@workbench/shared-protocol':
+        specifier: workspace:*
+        version: link:../shared-protocol
 
   packages/game-bridge-mcp:
     dependencies:

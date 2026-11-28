@@ -34,6 +34,10 @@
         "to": "guide-forager"
       },
       {
+        "from": "resources/skills",
+        "to": "skills"
+      },
+      {
         "from": "../../packages/shared-protocol/fixtures/blue-whale-maid.json",
         "to": "persona/blue-whale-maid.json"
       },
@@ -83,6 +87,7 @@
   "dependencies": {
     "@workbench/agent-harness": "workspace:*",
     "@workbench/character-core": "workspace:*",
+    "@workbench/ecosystem-catalog": "workspace:*",
     "@workbench/game-bridge-mcp": "workspace:*",
     "@workbench/live-stream-hub": "workspace:*",
     "@workbench/local-store": "workspace:*",

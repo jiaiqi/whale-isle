@@ -380,6 +380,16 @@ const scriptPlayer: ScriptPlayer = createScriptPlayer({
 });
 
 /**
+ * V2-P2-11D E2E 探针：记录「这一段真的播完了」的**真实结束信号**。
+ *
+ * ★ 记录的是渲染器**真实上报**的结束信号（webm = DOM 原生 `ended`；
+ *   sprite = 末帧到达），不是定时器估算——用于 REAL-DEVICE 验收取证。
+ * ★ 仅在 testMode（PET_STAGE_E2E=1）下经 `__petStageTest` 暴露；线上不改变任何行为。
+ * ★ 只保留最近 64 条，避免长跑内存增长。
+ */
+const endedProbeLog: Array<{ at: number; kind: string; action: string | null }> = [];
+
+/**
  * V2-P2-11D：订阅「当前片段真的播完了」，驱动动作剧本自动续播。
  *
  * 这是 dsh-pet 第 10 项「真实 ended 事件」的执行侧：
@@ -388,6 +398,12 @@ const scriptPlayer: ScriptPlayer = createScriptPlayer({
  */
 function subscribeRendererEnded(): void {
   renderer.onEnded?.(() => {
+    endedProbeLog.push({
+      at: Date.now(),
+      kind: renderer instanceof SpritesheetRenderer ? 'sprite' : renderer instanceof PoseSkinRenderer ? 'pose' : 'webm',
+      action: renderer.currentAction(),
+    });
+    if (endedProbeLog.length > 64) endedProbeLog.splice(0, endedProbeLog.length - 64);
     // 这一段已经播完了 → 先摘掉「当前剧本片段」标记。
     // 续播成功时 playById → playClip 会重新写入新的 scriptId；
     // 续播接不上时保持 null，避免 idle 片段播完时反复触发同一条续播决策。
@@ -2014,6 +2030,11 @@ void bridge.appMeta().then((meta) => {
     (window as unknown as { __petStageTest: object }).__petStageTest = {
       reloadCharacter: (id: string) => loadCharacterManifest(id),
       playAction: (action: PetActionState) => safePlayAction(action),
+      // V2-P2-11D REAL-DEVICE 验收探针：读回真实结束信号（DOM ended / 末帧到达）
+      endedEvents: () => endedProbeLog.map((event) => ({ ...event })),
+      resetEndedEvents: () => {
+        endedProbeLog.length = 0;
+      },
       showBubbles(input: { thought: string; dialog: string }) {
         widgets?.showThought(input.thought);
         widgets?.showDialog(input.dialog);

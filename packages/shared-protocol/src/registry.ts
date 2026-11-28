@@ -119,6 +119,13 @@ import {
   PetActionScriptSchema,
   WebmClipInspectionSchema,
 } from './animation';
+import {
+  AgentSkillManifestSchema,
+  CapabilityPackManifestSchema,
+  EcosystemComponentSchema,
+  McpServerConfigSchema,
+  PluginSandboxHealthSchema,
+} from './ecosystem';
 
 /**
  * 跨语言契约注册表（T-M0-02）。
@@ -254,4 +261,12 @@ export const CONTRACT_SCHEMAS: Record<string, ZodType> = {
   MediaVideoJobSnapshot: MediaVideoJobSnapshotSchema,
   MediaBudget: MediaBudgetSchema,
   WebmClipInspection: WebmClipInspectionSchema,
+
+  // ECO-04：生态域契约此前从未进登记表（G 差距矩阵已记此项），随组件身份契约一并补登。
+  // AgentSkillManifest 供 Python/C# 侧校验 Skill 元数据；EcosystemComponent 是目录层条目。
+  AgentSkillManifest: AgentSkillManifestSchema,
+  McpServerConfig: McpServerConfigSchema,
+  PluginSandboxHealth: PluginSandboxHealthSchema,
+  EcosystemComponent: EcosystemComponentSchema,
+  CapabilityPackManifest: CapabilityPackManifestSchema,
 };

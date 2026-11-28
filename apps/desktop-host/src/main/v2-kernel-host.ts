@@ -112,6 +112,9 @@ import {
   type StageSceneTheme,
 } from './asset-registry-v2';
 import { resolvePetPacksDir } from './pet-packs';
+import { registerBundledAssets } from './bundled-assets';
+import { EcosystemHost } from './ecosystem-host';
+import { SkillHost } from './skill-host';
 import { CoopRuntimeV1, evaluateCoopModsCompatibility } from '@workbench/game-bridge-mcp';
 import { guessModsDirs, scanModsDir } from '@workbench/stardew-mods';
 import {
@@ -193,6 +196,8 @@ export interface V2KernelHost {
   readonly liveRuntime: LiveRuntimeV2;
   readonly computerLeaseMgr: ComputerUseLeaseManager;
   readonly browserRuntime: BrowserRuntime;
+  /** ECO-05：Skills 宿主（索引/正文读取给规划器，IPC 给 UI） */
+  readonly skillHost: SkillHost;
   /** V2 生产语音闭环：按角色解析锁定版本、走 VoiceProviderRouter、返回真实 WAV + lipFrames（绝不静默换声） */
   synthesizeForProduction(input: VoiceHostSynthesizeInput): Promise<VoiceHostSynthesizeOutcome>;
   attachV1Bridges(deps: { autodrive: AutodriveHost; voice: VoiceHost; memory?: MemoryHost }): void;
@@ -358,6 +363,12 @@ export async function createV2KernelHost(options: {
   userDataDir: string;
   vaultPath: string;
   packsRoot?: string;
+  /** ECO-05：随包 skills 目录（打包后 `process.resourcesPath/skills`）；缺省时只扫用户目录 */
+  bundledSkillsDir?: string;
+  /** ECO-06：随包素材根（打包后 `process.resourcesPath/pet-packs`）；缺省时跳过素材登记 */
+  petPacksRoot?: string;
+  /** ECO-06：仓库根（解析 blue-whale-maid / voice 两处非 pet-packs 路径）；缺省时跳过素材登记 */
+  repoRoot?: string;
 }): Promise<V2KernelHost> {
   const configStore = new JsonFileConfigStore(
     join(options.userDataDir, 'v2-runtime-config.json'),
@@ -2126,6 +2137,66 @@ export async function createV2KernelHost(options: {
   );
   // V2-P2-07：十态 AssetRegistry、舞台/场景/声音资产创作、商业清源与版本回滚 IPC
   const assetRegistry = new AssetRegistryV2({ userDataDir: options.userDataDir });
+  // ECO-06：随包素材进登记。五个包（aboutme / crosspet / fonts / blue-whale-maid / voice）
+  // 只记元数据与包级归并哈希，不复制 2GB 进 snapshots。幂等：内容没变不新增版本。
+  // 缺包不阻断启动——开发机上没跑过 sync:pet-packs 是常态，如实报告即可。
+  if (options.petPacksRoot !== undefined && options.repoRoot !== undefined) {
+    const registered = registerBundledAssets(assetRegistry, {
+      petPacksRoot: options.petPacksRoot, repoRoot: options.repoRoot,
+    });
+    const failed = registered.filter((r) => !r.ok);
+    if (failed.length > 0) {
+      console.warn(`[bundled-assets] ${failed.length} 个随包包未登记：${failed.map((r) => `${r.assetId}（${r.error}）`).join('；')}`);
+    }
+  }
+  // ECO-05：Skills 接线。两处发现根：用户目录（可装）+ 随包 Resources/skills（内置）。
+  // 启动即发现一次，让 UI 一打开就有内容；scope/enabled 落 <userData>/skill-state.json。
+  const skillHost = new SkillHost({
+    userDataDir: options.userDataDir,
+    ...(options.bundledSkillsDir === undefined ? {} : { bundledSkillsDir: options.bundledSkillsDir }),
+  });
+  skillHost.discover();
+  ipcMain.handle('v2:skill-list', (_e, filter?: { scope?: 'global' | 'character' | 'task' }) => skillHost.list(filter));
+  ipcMain.handle('v2:skill-roots', () => skillHost.discoveryRoots());
+  ipcMain.handle('v2:skill-enable', (_e, id: string) => skillHost.enable(String(id ?? '')));
+  ipcMain.handle('v2:skill-disable', (_e, id: string) => skillHost.disable(String(id ?? '')));
+  ipcMain.handle('v2:skill-scope', (_e, input: { id: string; scope: 'global' | 'character' | 'task' }) =>
+    skillHost.setScope(String(input?.id ?? ''), input?.scope ?? 'global'),
+  );
+  ipcMain.handle('v2:skill-uninstall', (_e, id: string) => skillHost.uninstall(String(id ?? '')));
+  ipcMain.handle('v2:skill-read', (_e, id: string) => skillHost.readBody(String(id ?? '')));
+  ipcMain.handle('v2:skill-index', () => skillHost.buildPlannerIndex());
+  // ECO-08：生态中心只读快照（六域投影 + pack 解析）。无任何写接口——启用/安装
+  // 仍走各域自己的 IPC（v2:skill-*、v2:asset-* 等），目录层只负责「看见」。
+  const ecosystemHost = new EcosystemHost({
+    userDataDir: options.userDataDir,
+    skillHost,
+    assetRegistry,
+    repoRoot: options.repoRoot ?? options.userDataDir,
+    // ECO-10：安装 journal 落 workbench.db（按需打开用完即关，与宿主既有模式一致）
+    openStore: () => openSqliteStoreWithRecovery(join(options.userDataDir, 'workbench.db')).store,
+  });
+  ipcMain.handle('v2:ecosystem-snapshot', () => ecosystemHost.snapshot());
+  // ECO-10：安装编排——预览计划（不执行）与执行（journal 每步 + 失败逆序回滚）。
+  // blocked 计划在宿主侧直接拒绝；skill 启用/禁用仍走 SkillHost，目录层不直接写域状态。
+  ipcMain.handle('v2:ecosystem-install-plan', (_e, packId: string) => ecosystemHost.planInstall(String(packId ?? '')));
+  ipcMain.handle('v2:ecosystem-install-pack', (_e, packId: string) => ecosystemHost.installPack(String(packId ?? '')));
+  ipcMain.handle('v2:ecosystem-pending-ops', () => {
+    const opened = openSqliteStoreWithRecovery(join(options.userDataDir, 'workbench.db'));
+    try {
+      return { ok: true, operations: opened.store.pendingInstallOperationIds() };
+    } finally {
+      opened.store.close();
+    }
+  });
+  // ECO-12：卸载执行（R6/R8——Skill 停用可执行，Mod 提示重启，素材文件永不删除）
+  ipcMain.handle('v2:ecosystem-uninstall-pack', (_e, input: { packId: string; userData?: 'keep' | 'purge' }) =>
+    ecosystemHost.uninstallPack(String(input?.packId ?? ''), input?.userData === 'purge' ? 'purge' : 'keep'),
+  );
+  // ECO-12：崩溃恢复——按 journal 逆操作回滚一个未完成操作（R7）
+  ipcMain.handle('v2:ecosystem-recover-op', (_e, input: { operationId: string; choice: 'rollback' }) =>
+    ecosystemHost.recoverOperation(String(input?.operationId ?? ''), 'rollback'),
+  );
   ipcMain.handle('v2:asset-list', (_e, filter?: { characterId?: string; category?: Parameters<AssetRegistryV2['listAssets']>[0] extends infer T ? T extends { category?: infer C } ? C : never : never }) =>
     assetRegistry.listAssets(filter),
   );
@@ -3041,6 +3112,7 @@ export async function createV2KernelHost(options: {
     liveRuntime,
     computerLeaseMgr,
     browserRuntime,
+    skillHost,
     synthesizeForProduction,
     attachV1Bridges({ autodrive, voice, memory }) {
       memoryHostRef = memory ?? null;

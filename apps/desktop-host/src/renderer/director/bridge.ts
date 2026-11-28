@@ -1066,6 +1066,12 @@ export interface DirectorBridge {
   }): Promise<{ ok: boolean; error?: string; job?: PixelAvatarJobSnapshot; verification?: StardewAvatarExportVerification }>;
   v2PixelVerifyStardew(modsDir?: string): Promise<StardewAvatarExportVerification>;
   v2AssetList(filter?: { characterId?: string; category?: AssetRegistryCategory }): Promise<AssetRegistryEntry[]>;
+  v2EcosystemSnapshot(): Promise<EcosystemSnapshotView>;
+  v2EcosystemInstallPlan(packId: string): Promise<EcosystemInstallPlanView>;
+  v2EcosystemInstallPack(packId: string): Promise<EcosystemInstallResultView>;
+  v2EcosystemPendingOps(): Promise<{ ok: boolean; operations: string[] }>;
+  v2EcosystemUninstallPack(input: { packId: string; userData?: 'keep' | 'purge' }): Promise<EcosystemInstallResultView>;
+  v2EcosystemRecoverOp(input: { operationId: string; choice: 'rollback' }): Promise<EcosystemInstallResultView & { manualSteps: Array<{ componentId: string; detail: string }> }>;
   v2AssetGet(assetId: string): Promise<AssetRegistryEntry | null>;
   v2AssetRegister(input: {
     assetId: string;
@@ -1479,8 +1485,78 @@ export interface ModsOpView {
   snapshot?: ModsSnapshotView;
 }
 
+/** ECO-08：生态中心只读快照（renderer 侧轻量视图，字段与 main/ecosystem-host.ts 对齐） */
+export interface EcosystemRequirementView {
+  componentId: string;
+  displayName: string;
+  present: boolean;
+  meetsVerification: boolean;
+  hint?: string;
+}
+
+export interface EcosystemPackGapView {
+  kind: 'missing' | 'verification' | 'conflict';
+  componentId: string;
+  detail: string;
+}
+
+export interface EcosystemPackView {
+  packId: string;
+  displayName: string;
+  status: 'ready' | 'incomplete';
+  verification: string;
+  required: EcosystemRequirementView[];
+  optional: EcosystemRequirementView[];
+  gaps: EcosystemPackGapView[];
+}
+
+export interface EcosystemComponentView {
+  componentId: string;
+  componentType: string;
+  name: string;
+  displayName: string;
+  version: string;
+  licenseScope: string;
+  verification: { level: string; at?: string; note?: string };
+  health: { status: string; summary?: string };
+}
+
+export interface EcosystemSnapshotView {
+  components: EcosystemComponentView[];
+  packs: EcosystemPackView[];
+  counts: Record<string, number>;
+  failures: Array<{ domain: string; error: string }>;
+  at: string;
+}
+
+/** ECO-10：安装编排视图 */
+export interface EcosystemInstallStepView {
+  componentId: string;
+  displayName: string;
+  kind: 'already-satisfied' | 'activate-skill' | 'register-asset' | 'stage-write' | 'manual';
+  detail: string;
+  executable: boolean;
+}
+
+export interface EcosystemInstallPlanView {
+  packId: string;
+  status: 'ready' | 'blocked';
+  steps: EcosystemInstallStepView[];
+  blockers: Array<{ componentId: string; detail: string }>;
+}
+
+export interface EcosystemInstallResultView {
+  ok: boolean;
+  operationId: string;
+  executed: string[];
+  rolledBack: string[];
+  needsManualRecovery: boolean;
+  /** ECO-12 卸载：不可执行步骤的跳过原因（Mod 需重启 / 内置能力 / 素材随包） */
+  skipped?: Array<{ componentId: string; reason: string }>;
+  error?: string;
+}
+
 declare global {
-  interface Window {
-    directorBridge: DirectorBridge;
+  interface Window {    directorBridge: DirectorBridge;
   }
 }

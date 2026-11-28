@@ -571,3 +571,71 @@ dsh-pet 的三条纪律来自它的双 `<video>` 交叉淡入实现；鲸屿同�
 5. **`ended` 的重复触发由句柄语义保证**（DOM `{ once: true }` / sprite 末帧触发后置 `null`），
    分发器本身**不做去重**——若未来新增第三种渲染器，需自行保证「一次播放只报一次」。
 
+## 15. REAL-DEVICE 验收：真实结束信号（2026-11-28 20:55）
+
+### 15.1 为什么必须做真机验收
+
+V2-P2-11D 的单测里，结束信号是**替身**（`FakeVideo.emitEnded()` / `emitEnded(src)`）。
+替身只能证明「分发器的纪律逻辑对」，**不能证明**：
+
+- Chromium 真的会在 VP9-alpha 资产播完后派发 DOM `ended`；
+- sprite-sheet 的 rAF 真的能推进到末帧（窗口不可见时 rAF 被节流 → 末帧永不到达）；
+- 应用真实的 `renderer.play` → `ended.bind` → 三条次序纪律 → 宿主订阅这条链路是通的。
+
+所以本节用**真实 Electron + 真实资产**把这条链路走一遍。
+
+### 15.2 验收装置
+
+| 组件 | 做法 |
+| --- | --- |
+| 新增 E2E | `apps/desktop-host/e2e/pet-stage-ended.e2e.spec.ts`（`[REAL-DEVICE]`） |
+| 探针 | `apps/desktop-host/src/renderer/pet-stage/main.ts`：模块级 `endedProbeLog` 在**宿主订阅回调**里记录渲染器真实上报的结束信号；仅在 `PET_STAGE_E2E=1` 的 testMode 下经 `__petStageTest.endedEvents() / resetEndedEvents()` 暴露，**线上不改变任何行为**；只保留最近 64 条防长跑增长 |
+| 触发条件 | 真实资产本身多为 `loop:true`（循环片段没有「播完」语义，渲染器按纪律不绑定结束信号）→ 验收角色用**一次性自定义角色**（写进 e2e-profile 的 `pet-characters/`），其 clip 显式 `loop:false` |
+| 真实 WebM | `packages/pet-renderer/assets/blue-whale-maid/待机呼吸休闲.webm`（VP9-alpha，640×360，24fps，**10.042s**；**已入库** 115 个文件） |
+| 真实精灵图 | `assets/pet-packs/aboutme-pets/pets/gemini/spritesheet/优雅猫耳娘舞.webp`（**5120×5400 = 8 列 × 15 行 = 120 帧 @12fps = 10s 媒体时长**；内嵌真实帧元数据，因 sprite-sheet 走 `file://` 协议、fetch 侧车 JSON 会被 CORS 拦） |
+| 加速 | 两段都用 `playbackRate: 4`（契约上限），把等待从 10s 压到 ~2.5s——**仍是真实播放**，不是定时器模拟 |
+| 窗口可见 | 精灵图靠 `requestAnimationFrame` 推进帧；窗口不可见时 rAF 被浏览器节流 → 末帧永不到达。桌宠实机常驻桌面可见，E2E 显式 `showInactive()` 保证（只影响测试环境） |
+
+### 15.3 实测结果（真实 Electron + 真实资产）
+
+| 项 | 断言 | 结果 |
+| --- | --- | --- |
+| WebM：DOM 原生 `ended` | 渲染器上报 `kind='webm'`、`action='idle'`、耗时 >1.8s（真实 10.04s / 4 倍速 ≈ 2.5s） | ✅ |
+| WebM：DOM 侧独立佐证 | `video.ended === true`、`videoWidth > 0`、`readyState >= 2`、`loop === false` | ✅ |
+| sprite：末帧到达 | 渲染器上报 `kind='sprite'`、耗时 >1.8s（120 帧 @12fps / 4 倍速 ≈ 2.5s） | ✅ |
+| sprite：舞台真实画布 | `#stage canvas` 存在且为 640×360 | ✅ |
+| 复跑稳定性 | 连跑 3 次（含首次） | ✅ **3/3 全绿，无抖动** |
+
+### 15.4 反向对照（证明测试不是空断言）
+
+一次通过不等于测试有效。本轮**故意打断两条链路**各跑一次：
+
+| 对照 | 打断方式 | 预期 | 实测 |
+| --- | --- | --- | --- |
+| WebM | `webm-renderer.ts` 的 `ended.bind` 强制按 `loop:true` 绑定（循环片段不绑定结束信号） | WebM 用例失败 | ✅ 失败：`未观察到 webm 的真实结束信号；已观察到：[]` |
+| sprite | `CanvasSpriteSurface` 的末帧阈值改成 `frameCount + 1`（永不命中） | sprite 用例失败 | ✅ 失败：`未观察到 sprite 的真实结束信号；已观察到：[]` |
+
+还原后复跑 **3/3 全绿**。→ 两条用例确实在观测**真实链路**，不是恒真断言。
+
+### 15.5 CI 接线与诚实跳过
+
+- 已把 `apps/desktop-host/e2e/pet-stage-ended.e2e.spec.ts` 加入 `.github/workflows/ci.yml` 的
+  macOS Electron E2E 列表。
+- **WebM 资产已入库** → CI 干净 checkout 可跑。
+- **精灵图素材 `assets/pet-packs/*` 是 gitignored 的本地随包素材（2GB）** → CI 干净 checkout 没有 →
+  该用例 `it.skipIf(!HAS_REAL_SPRITE)` **诚实跳过**并说明原因，**不假装通过**。
+  （已实测：把路径指向不存在文件 → `1 passed | 1 skipped`。）
+
+### 15.6 诚实边界（本节**没有**证明的）
+
+1. **剧本三段接力仍未真机验证**：需要带 `scripts`（睡眠 start/loop/end）的清单就位，
+   才能确认「ENTER 段播完自动接 LOOP 段、LOOP 段播完自动重播、ONE_SHOT 段播完回 idle」。
+   本轮只证明了**结束信号本身**真实可达与可上报，**没有**证明续播决策在全链路上正确。
+2. **本轮验证的是「结束信号可达」，不是「结束信号被正确消费」**：续播决策（`decideScriptCue`）
+   与执行（`handleScriptEnded`）的**单测**已覆盖，但**真机上的续播**未验（同一原因：缺带 `scripts` 的清单）。
+3. **「退场片段的残留事件不会误切当前动画」未做真机专项**：该条由单测（纪律①）与本轮的
+   真实信号共同支撑，但没有专门的实机「中途切片段」脚本。
+4. **素材许可未变**：WebM 与精灵图均为 **CC BY-NC-SA 4.0**，仅本地开发测试，**禁止商用**；
+   本轮只是**读取播放**既有资产，未新增任何素材分发。
+
+

@@ -438,6 +438,23 @@ contextBridge.exposeInMainWorld('directorBridge', {
   v2AssetVerify: (input: unknown): Promise<unknown> => ipcRenderer.invoke('v2:asset-verify', input),
   v2AssetRollback: (input: unknown): Promise<unknown> => ipcRenderer.invoke('v2:asset-rollback', input),
   v2AssetExportClean: (input?: unknown): Promise<unknown> => ipcRenderer.invoke('v2:asset-export-clean', input),
+  // ECO-05：Skills（发现根 / 启停 / scope / 正文 / 规划器索引）
+  v2SkillList: (filter?: unknown): Promise<unknown[]> => ipcRenderer.invoke('v2:skill-list', filter),
+  v2SkillRoots: (): Promise<unknown[]> => ipcRenderer.invoke('v2:skill-roots'),
+  v2SkillEnable: (id: string): Promise<unknown> => ipcRenderer.invoke('v2:skill-enable', id),
+  v2SkillDisable: (id: string): Promise<unknown> => ipcRenderer.invoke('v2:skill-disable', id),
+  v2SkillScope: (input: unknown): Promise<unknown> => ipcRenderer.invoke('v2:skill-scope', input),
+  v2SkillUninstall: (id: string): Promise<unknown> => ipcRenderer.invoke('v2:skill-uninstall', id),
+  v2SkillRead: (id: string): Promise<unknown> => ipcRenderer.invoke('v2:skill-read', id),
+  v2SkillIndex: (): Promise<string> => ipcRenderer.invoke('v2:skill-index'),
+  // ECO-08：生态中心只读快照（组件/能力包/失败域）
+  v2EcosystemSnapshot: (): Promise<unknown> => ipcRenderer.invoke('v2:ecosystem-snapshot'),
+  // ECO-10：安装编排（预览计划 / 执行 / 崩溃恢复未完成操作查询）
+  v2EcosystemInstallPlan: (packId: string): Promise<unknown> => ipcRenderer.invoke('v2:ecosystem-install-plan', packId),
+  v2EcosystemInstallPack: (packId: string): Promise<unknown> => ipcRenderer.invoke('v2:ecosystem-install-pack', packId),
+  v2EcosystemPendingOps: (): Promise<unknown> => ipcRenderer.invoke('v2:ecosystem-pending-ops'),
+  v2EcosystemUninstallPack: (input: unknown): Promise<unknown> => ipcRenderer.invoke('v2:ecosystem-uninstall-pack', input),
+  v2EcosystemRecoverOp: (input: unknown): Promise<unknown> => ipcRenderer.invoke('v2:ecosystem-recover-op', input),
   v2StageSceneCreate: (input?: unknown): Promise<unknown> => ipcRenderer.invoke('v2:stage-scene-create', input),
   v2SoundSfxCreate: (input?: unknown): Promise<unknown> => ipcRenderer.invoke('v2:sound-sfx-create', input),
   v2CoopSnapshot: (): Promise<unknown> => ipcRenderer.invoke('v2:coop-snapshot'),

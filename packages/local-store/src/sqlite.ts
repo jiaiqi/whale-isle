@@ -114,6 +114,33 @@ CREATE TABLE IF NOT EXISTS song_cache_index (
   last_hit_at INTEGER NOT NULL,
   hit_count   INTEGER NOT NULL DEFAULT 0
 );
+-- ECO-10：安装 journal（H §7.2）。install/update/uninstall/rollback 逐步记录，
+-- 含逆操作 JSON——失败时按逆序回滚（R7），逆操作失败标 needs-manual-recovery。
+CREATE TABLE IF NOT EXISTS ecosystem_install_journal (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  operation_id TEXT    NOT NULL,
+  component_id TEXT    NOT NULL,
+  kind         TEXT    NOT NULL,
+  step         TEXT    NOT NULL,
+  status       TEXT    NOT NULL,
+  inverse_json TEXT,
+  error        TEXT,
+  created_at   INTEGER NOT NULL,
+  finished_at  INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_install_journal_op ON ecosystem_install_journal(operation_id, id);
+-- ECO-10：目录层持久状态（installState/catalogState/钉版本），目录快照的落盘部分
+CREATE TABLE IF NOT EXISTS ecosystem_component_state (
+  component_id       TEXT PRIMARY KEY,
+  install_state      TEXT NOT NULL,
+  catalog_state      TEXT,
+  pinned_version     TEXT,
+  content_hash       TEXT,
+  verification_level TEXT,
+  verification_at    TEXT,
+  note               TEXT,
+  updated_at         INTEGER NOT NULL
+);
 `;
 
 export class SqliteStore {
@@ -438,6 +465,135 @@ export class SqliteStore {
       intimacyScore: Number(row.intimacy_score),
       grudgeTags: tags,
       notes: String(row.notes),
+      updatedAt: Number(row.updated_at),
+    };
+  }
+
+  // ───────────── ECO-10：安装 journal 与目录持久状态 ─────────────
+
+  /** 追加一条 journal 记录（开始一步）；返回自增 id 供完成时回填 */
+  appendInstallJournalEntry(entry: {
+    operationId: string;
+    componentId: string;
+    kind: string;
+    step: string;
+    status: string;
+    inverseJson?: string;
+    error?: string;
+    createdAt?: number;
+  }): number {
+    const info = this.db
+      .prepare(
+        `INSERT INTO ecosystem_install_journal
+         (operation_id, component_id, kind, step, status, inverse_json, error, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        entry.operationId, entry.componentId, entry.kind, entry.step, entry.status,
+        entry.inverseJson ?? null, entry.error ?? null, entry.createdAt ?? Date.now(),
+      );
+    return Number(info.lastInsertRowid);
+  }
+
+  /** 回填一步的完成态（done / failed / rolled-back + 错误信息） */
+  finishInstallJournalEntry(id: number, status: string, error?: string, finishedAt?: number): void {
+    this.db
+      .prepare('UPDATE ecosystem_install_journal SET status = ?, error = ?, finished_at = ? WHERE id = ?')
+      .run(status, error ?? null, finishedAt ?? Date.now(), id);
+  }
+
+  /** 取某次操作的完整 journal（按 id 顺序）；回滚时按逆序遍历 */
+  listInstallJournal(operationId: string): Array<{
+    id: number;
+    componentId: string;
+    kind: string;
+    step: string;
+    status: string;
+    inverseJson: string | null;
+    error: string | null;
+    createdAt: number;
+    finishedAt: number | null;
+  }> {
+    const rows = this.db
+      .prepare('SELECT * FROM ecosystem_install_journal WHERE operation_id = ? ORDER BY id ASC')
+      .all(operationId) as Array<Record<string, unknown>>;
+    return rows.map((row) => ({
+      id: Number(row.id),
+      componentId: String(row.component_id),
+      kind: String(row.kind),
+      step: String(row.step),
+      status: String(row.status),
+      inverseJson: row.inverse_json === null ? null : String(row.inverse_json),
+      error: row.error === null ? null : String(row.error),
+      createdAt: Number(row.created_at),
+      finishedAt: row.finished_at === null ? null : Number(row.finished_at),
+    }));
+  }
+
+  /**
+   * 未完成的操作（崩溃恢复）：存在 status='pending' 步骤的操作 id 集合。
+   * 启动时调用——发现即提示「恢复或回滚」（H R7 / ECO-12），绝不静默续跑。
+   */
+  pendingInstallOperationIds(): string[] {
+    const rows = this.db
+      .prepare("SELECT DISTINCT operation_id FROM ecosystem_install_journal WHERE status = 'pending'")
+      .all() as Array<{ operation_id: string }>;
+    return rows.map((r) => String(r.operation_id));
+  }
+
+  /** 目录持久状态：upsert（唯一键 componentId） */
+  upsertComponentState(state: {
+    componentId: string;
+    installState: string;
+    catalogState?: string;
+    pinnedVersion?: string;
+    contentHash?: string;
+    verificationLevel?: string;
+    verificationAt?: string;
+    note?: string;
+    updatedAt?: number;
+  }): void {
+    this.db
+      .prepare(
+        `INSERT INTO ecosystem_component_state
+         (component_id, install_state, catalog_state, pinned_version, content_hash,
+          verification_level, verification_at, note, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(component_id) DO UPDATE SET
+           install_state = excluded.install_state,
+           catalog_state = excluded.catalog_state,
+           pinned_version = excluded.pinned_version,
+           content_hash = excluded.content_hash,
+           verification_level = excluded.verification_level,
+           verification_at = excluded.verification_at,
+           note = excluded.note,
+           updated_at = excluded.updated_at`,
+      )
+      .run(
+        state.componentId, state.installState, state.catalogState ?? null, state.pinnedVersion ?? null,
+        state.contentHash ?? null, state.verificationLevel ?? null, state.verificationAt ?? null,
+        state.note ?? null, state.updatedAt ?? Date.now(),
+      );
+  }
+
+  getComponentState(componentId: string): {
+    componentId: string; installState: string; catalogState: string | null;
+    pinnedVersion: string | null; contentHash: string | null; verificationLevel: string | null;
+    verificationAt: string | null; note: string | null; updatedAt: number;
+  } | null {
+    const row = this.db
+      .prepare('SELECT * FROM ecosystem_component_state WHERE component_id = ?')
+      .get(componentId) as Record<string, unknown> | undefined;
+    if (row === undefined) return null;
+    return {
+      componentId: String(row.component_id),
+      installState: String(row.install_state),
+      catalogState: row.catalog_state === null ? null : String(row.catalog_state),
+      pinnedVersion: row.pinned_version === null ? null : String(row.pinned_version),
+      contentHash: row.content_hash === null ? null : String(row.content_hash),
+      verificationLevel: row.verification_level === null ? null : String(row.verification_level),
+      verificationAt: row.verification_at === null ? null : String(row.verification_at),
+      note: row.note === null ? null : String(row.note),
       updatedAt: Number(row.updated_at),
     };
   }
