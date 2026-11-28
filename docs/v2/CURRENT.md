@@ -1,3 +1,5 @@
+> 2026-11-29 03:58 **三项外部依赖已整理成 owner 解封清单**（`docs/v2/evidence/OWNER-UNBLOCK-CHECKLIST.md`）：① ECO-03 事件卡死注入——需一段无其他 AI 驱动的真实游戏窗口（10–15 分钟），含操作步骤/通过标准/反向对照；② net 拦截——需 Electron 升到内置 Node ≥26（影响面与备选方案已列）；③ Envoy——需 owner 安装（Apache-2.0 外部进程）并把**经授权**材料放入 `~/WhaleIsle/knowledge-materials/owner-authorized/`。其余全部收口：三包 DONE、ECO-01/02/21/22 DONE、`verify:gate` 8/8。
+
 > 2026-11-29 03:52 **ECO-22 DONE：whisper.cpp 本地 ASR 最小工具面**：base 权重装在 `~/WhaleIsle/models/whisper`（141MB，仓外）；契约 `asr.ts` + `asr-host.ts`（转 16k wav → whisper-cli -oj → segments/原话/模型哈希，本地不上传，失败如实）+ IPC `v2:asr-transcribe` + 生态 `mcp-server:whale:asr`（mcp-server=3，PACK02 optional 全 present）。真机 E2E：`say` 自造中文 → 1.5s 转写（同音字如实保留）。边界：base 精度有限、无说话人分离/流式。**PACK 02 两个具名组件（视频分镜、ASR）均已落地**。
 
 > 2026-11-29 03:45 **ECO-21 DONE：视觉槽实测可用 → 视频分镜最小工具面落地**：自写红圆图经 VISION_STORYBOARD 返回 `typesafe/jev-router` + 准确描述；据此交付契约 `video.ts`、`video-storyboard-host.ts`（ffprobe/等间隔抽帧/逐帧描述/失败如实）、IPC `v2:video-storyboard`、生态 `mcp-server:whale:video-understanding`（mcp-server=2，PACK02 optional present）。真机 E2E PASS（3 帧描述「白色背景中央有一个红色圆形」）；单测 7/7。边界：无切点检测（后续工单）、ASR 仍 BLOCKED。
