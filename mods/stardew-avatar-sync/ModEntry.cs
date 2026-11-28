@@ -70,6 +70,10 @@ public sealed class ModEntry : StardewModdingAPI.Mod
     private int _spriteColumns;
     private int _cellWidth = 16;
     private int _cellHeight = 32;
+    /// <summary>精灵表里真正出墨的身体高度（格内像素）。2026-11-28 实测 4x 表为 110–115/128。</summary>
+    private int _bodyHeight = 0;
+    /// <summary>身体出墨区域在格内的底边（含），用于把脚底钉在原地。</summary>
+    private int _bodyBottom = 0;
     private bool _liveliness = true;
     private Harmony? _harmony;
 
@@ -243,12 +247,70 @@ public sealed class ModEntry : StardewModdingAPI.Mod
             _cellWidth = cellW;
             _cellHeight = cellH;
             _spriteColumns = cols;
+            MeasureBody(texture, cellH);
             return texture;
         }
         catch (Exception ex)
         {
             Monitor.Log($"精灵表加载失败（回落原版预设）：{ex.Message}", LogLevel.Warn);
             return null;
+        }
+    }
+
+    /// <summary>
+    /// 量出「真正出墨的身体高度」与底边。
+    ///
+    /// 2026-11-28 真机反馈：游戏内形象比原版农夫明显矮小。根因是绘制时按**整格**高度
+    /// 归一（128/cellH），而 AI 生成的 Q 版图每格上下都有留白——实测 4x 表 768×512、
+    /// 单格 128×128，出墨高度只有 110–115px，于是身体只画到 110/128≈86% 原版身高，
+    /// 看起来又矮又小。这里量出真实身体高度，绘制时按「身体」而不是「格子」对齐原版
+    /// 农夫 128px 身高，同时把脚底钉在格底对应的地面上。
+    /// </summary>
+    private void MeasureBody(Texture2D texture, int cellH)
+    {
+        try
+        {
+            var data = new Color[texture.Width * texture.Height];
+            texture.GetData(data);
+            int top = int.MaxValue, bottom = -1;
+            // 逐行统计不透明像素；按 4 行分带统计，取四向里最"满"的那一带作为基准，
+            // 但缩放必须全局统一（否则四个方向身高不一致，走起来会一高一矮）。
+            for (int row = 0; row < 4; row++)
+            {
+                int y0 = row * cellH, y1 = Math.Min(texture.Height, (row + 1) * cellH);
+                int rowTop = int.MaxValue, rowBottom = -1;
+                for (int y = y0; y < y1; y++)
+                {
+                    for (int x = 0; x < texture.Width; x++)
+                    {
+                        if (data[y * texture.Width + x].A <= 16) continue;
+                        if (y < rowTop) rowTop = y;
+                        if (y > rowBottom) rowBottom = y;
+                    }
+                }
+                if (rowBottom < 0) continue;
+                // 转成格内相对坐标
+                int relTop = rowTop - y0;
+                int relBottom = rowBottom - y0;
+                if (relTop < top) top = relTop;
+                if (relBottom > bottom) bottom = relBottom;
+            }
+            if (bottom < 0 || bottom <= top)
+            {
+                _bodyHeight = 0;
+                _bodyBottom = 0;
+                return;
+            }
+            _bodyHeight = bottom - top + 1;
+            _bodyBottom = bottom;
+            Monitor.Log($"量得身体出墨高度 {_bodyHeight}/{cellH}（底边 y={_bodyBottom}），按 128px 身高对齐原版农夫", LogLevel.Info);
+        }
+        catch (Exception ex)
+        {
+            // 量不出来就退回按整格缩放（老行为），绝不因为测量失败而画不出人
+            _bodyHeight = 0;
+            _bodyBottom = 0;
+            Monitor.Log($"身体高度测量失败，按整格缩放：{ex.Message}", LogLevel.Warn);
         }
     }
 
@@ -457,17 +519,25 @@ public sealed class ModEntry : StardewModdingAPI.Mod
             };
             var source = new Rectangle(column * cellW, row * cellH, cellW, cellH);
 
-            // 屏幕上按高度（128px）严格等比对齐原版农夫身高，兼容 1:1 宽幅 / 3:4 / 旧版 1:2
-            float baseDrawScale = (128f / cellH) * scale;
+            // 屏幕上按身高严格等比对齐原版农夫身高（原版农夫 16×32 帧在 4x 下高 128px）。
+            // 2026-11-28：AI 生成图每格上下有留白，按整格归一只有 110–115/128 ≈ 86% 身高，
+            // 真机看起来「又矮又小」。改为按实测**身体出墨高度**归一到 128px，并把脚底
+            // （身体底边）钉到原版脚底对应的格底，留白全部吃掉。
+            int bodyH = mod._bodyHeight > 0 ? mod._bodyHeight : cellH;
+            int bodyBottom = mod._bodyHeight > 0 ? mod._bodyBottom : cellH;
+            float baseDrawScale = (128f / bodyH) * scale;
             var drawPosition = new Vector2((float)Math.Floor(position.X), (float)Math.Floor(position.Y));
-            // 行走/奔跑期间分离地面阴影坐标与步态抬脚起伏，消除原版跑步 positionOffset=-2 导致的地面阴影与身体猛跳 -8px
+            // 行走/奔跑期间分离地面阴影坐标与步态抬脚起伏，消除原版跑步 positionOffset=-2 导致的地面阴影与身体猛跳 -8px。
+            // 2026-11-28 真机反馈「上下走很奇怪」：原版的 xOffset 是为**左右走**准备的横向位移，
+            // 套到上下走就成了走路时身体左右横滑。上下走不采用 xOffset，起伏只由下面的 bounceY 负责。
+            var verticalWalking = isMoving && (who.FacingDirection == 0 || who.FacingDirection == 2);
             var frameOffset = isMoving
-                ? new Vector2(animationFrame.xOffset * 4f, 0f)
+                ? new Vector2(verticalWalking ? 0f : animationFrame.xOffset * 4f, 0f)
                 : new Vector2(animationFrame.xOffset * 4f, animationFrame.positionOffset * 4f);
 
             var screenOrigin = drawPosition + origin + frameOffset;
             var footScreenPos = screenOrigin + new Vector2((8f - origin.X) * 4f * scale, (32f - origin.Y) * 4f * scale);
-            var pivotOrigin = new Vector2(cellW * 0.5f, cellH);
+            var pivotOrigin = new Vector2(cellW * 0.5f, bodyBottom);
 
             float squashX = 1f;
             float squashY = 1f;

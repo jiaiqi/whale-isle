@@ -369,7 +369,10 @@ describe('CharacterStudioV2（V2-P2-05：Character Bible / Live2D QA / 授权门
     const secondOverwrite = studio.importCrossPetPack({ characterIds: ['deepseek'], overwrite: true });
     expect(secondOverwrite.importedCount).toBe(1);
     expect(existsSync(join(userData, 'pet-characters', 'cp-deepseek', '.provenance.json'))).toBe(true);
-  });
+    // 真实导入 30 个角色包（解压+写盘+建档），全量并行跑门禁时实测 7099ms，超过默认 5000ms 超时。
+    // 这不是断言失败而是机器负载下的超时，显式放宽到 30s（2026-11-28 门禁失败记录
+    // .verify-gate/failure-2026-11-28T09-15-59-561Z.log）。
+  }, 30_000);
 
   it.skipIf(!crossPetBundlePresent)('importCrossPetPack：过滤器与单角色目录形式导入（依赖真实随包素材）', () => {
     const userData = makeTempDir('crosspet-filter-');
