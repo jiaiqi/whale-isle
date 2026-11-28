@@ -150,6 +150,7 @@ import {
 } from '@workbench/model-gateway';
 import { openSqliteStoreWithRecovery } from '@workbench/local-store';
 import type { AutodriveHost } from './autodrive-host';
+import { createVideoStoryboardHost } from './video-storyboard-host';
 import { createSongConsoleHost, loadSongBlacklist, resolveSongBlacklistPath, type SongPlaybackPort } from './song-console-host';
 import { createSingingMaterialsHost } from './singing-materials';
 import type { MemoryHost } from './memory-host';
@@ -2981,6 +2982,32 @@ export async function createV2KernelHost(options: {
     } catch (error) {
       return socialError(error);
     }
+  });
+
+  // ECO-21：视频分镜最小工具面（ffprobe/ffmpeg 抽帧 + VISION_STORYBOARD 逐帧描述）。
+  // 视觉槽未配置/模型失败时整单 ok:false，不写假描述、不编造时间码。
+  ipcMain.handle('v2:video-storyboard', async (_e, rawInput: unknown) => {
+    const autodrive = autodriveRef;
+    if (autodrive === null) {
+      return { ok: false, stage: 'probe', frames: [], shots: [], error: '自驾宿主未就绪（视频分镜依赖 VISION_STORYBOARD 槽）' };
+    }
+    const host = createVideoStoryboardHost({
+      outputRoot: join(app.getPath('userData'), 'video-storyboards'),
+      describeFrame: async ({ imageBase64, mime, prompt }) => {
+        const receipt = await autodrive.chatViaGateway('VISION_STORYBOARD', [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: prompt },
+              { type: 'image', source: { kind: 'base64', mime, dataBase64: imageBase64 } },
+            ],
+          },
+        ], { maxTokens: 400, temperature: 0.2 });
+        if (receipt === null) throw new Error('视觉槽未就绪：未配置 VISION_STORYBOARD 或供应商 key 缺失');
+        return { text: receipt.content, modelId: receipt.modelId };
+      },
+    });
+    return host.runStoryboard(rawInput);
   });
 
   ipcMain.handle('v2:auto-account-register', (_e, rawInput: {

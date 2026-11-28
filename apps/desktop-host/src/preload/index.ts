@@ -414,6 +414,7 @@ contextBridge.exposeInMainWorld('directorBridge', {
   v2KnowledgeReceipts: (knowledgeId?: string): Promise<unknown> => ipcRenderer.invoke('v2:knowledge-receipts', knowledgeId),
   v2KnowledgeAssess: (knowledgeId: string): Promise<unknown> => ipcRenderer.invoke('v2:knowledge-assess', knowledgeId),
   v2KnowledgeExecute: (input: unknown): Promise<unknown> => ipcRenderer.invoke('v2:knowledge-execute', input),
+  v2VideoStoryboard: (input: unknown): Promise<unknown> => ipcRenderer.invoke('v2:video-storyboard', input),
   v2MemoryConsolidate: (input?: unknown): Promise<unknown> => ipcRenderer.invoke('v2:memory-consolidate', input),
   v2MemoryCorrect: (input: unknown): Promise<unknown> => ipcRenderer.invoke('v2:memory-correct', input),
   v2MemoryHardDelete: (input: unknown): Promise<unknown> => ipcRenderer.invoke('v2:memory-hard-delete', input),

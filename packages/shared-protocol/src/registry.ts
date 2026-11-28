@@ -4,6 +4,9 @@ import {
   StardewKnowledgeAnswerSchema, StardewKnowledgeQuerySchema,
 } from './knowledge';
 import {
+  VideoProbeSchema, VideoFrameSchema, VideoStoryboardShotSchema, VideoStoryboardResultSchema,
+} from './video';
+import {
   KnowledgeMaterialSchema, MaterialChunkSchema, EvidencePackSchema,
   KnowledgeSourceStatusSchema, KnowledgeApplicabilitySchema, PlayReceiptSchema,
   KnowledgeImportMaterialInputSchema, KnowledgeExecuteInputSchema, KnowledgeImportResultSchema,
@@ -303,6 +306,10 @@ export const CONTRACT_SCHEMAS: Record<string, ZodType> = {
   PluginSandboxHealth: PluginSandboxHealthSchema,
   EcosystemComponent: EcosystemComponentSchema,
   CapabilityPackManifest: CapabilityPackManifestSchema,
+  VideoProbe: VideoProbeSchema,
+  VideoFrame: VideoFrameSchema,
+  VideoStoryboardShot: VideoStoryboardShotSchema,
+  VideoStoryboardResult: VideoStoryboardResultSchema,
   StardewKnowledgeQuery: StardewKnowledgeQuerySchema,
   StardewKnowledgeAnswer: StardewKnowledgeAnswerSchema,
 };

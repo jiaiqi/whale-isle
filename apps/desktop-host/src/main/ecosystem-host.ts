@@ -534,8 +534,22 @@ export class EcosystemHost {
         : { status: 'ok', restarts: 0 },
       verification: { level: 'simulation', at: '2026-11-28', note: 'stardew-knowledge-server.spec 12/12；真实 MCP 传输未接' },
     });
+    // ECO-21：视频分镜工具面（进程内；真实执行需 ffmpeg 与 VISION_STORYBOARD 绑定，失败会如实报错）
+    const videoComponent = projectMcpServer({
+      namespace: 'whale',
+      serverId: 'video-understanding',
+      displayName: '视频分镜 MCP（等间隔抽帧 + 视觉槽逐帧描述）',
+      version: '1.0.0',
+      description: 'ffprobe 真实元数据 + ffmpeg 等间隔抽帧 + VISION_STORYBOARD 逐帧描述（真实 modelId 回执）；不做切点检测',
+      toolCount: 1,
+      toolNames: ['video_storyboard'],
+      enabled: true,
+      connectionState: 'connected',
+      health: { status: 'ok', restarts: 0 },
+      verification: { level: 'simulation', at: '2026-11-29', note: 'video-storyboard-host.spec 7/7；真实 ffmpeg+视觉槽 E2E 见 artifacts/eco-video-storyboard-e2e.json；运行时缺 ffmpeg/视觉槽会如实 ok:false' },
+    });
     if (guidesDir === undefined || !existsSync(guidesDir)) {
-      const fallback = [project(null, `攻略目录不可用（${guidesDir ?? '未配置'}）——本工具面未加载`)];
+      const fallback = [project(null, `攻略目录不可用（${guidesDir ?? '未配置'}）——本工具面未加载`), videoComponent];
       return { domain: 'mcp-server', snapshot: () => fallback };
     }
     try {
@@ -547,10 +561,10 @@ export class EcosystemHost {
       }
       const library = new GuideLibrary(guides);
       const server = new StardewKnowledgeServer(library);
-      return { domain: 'mcp-server', snapshot: () => [project(server, '已加载')] };
+      return { domain: 'mcp-server', snapshot: () => [project(server, '已加载'), videoComponent] };
     } catch (error) {
       const note = error instanceof Error ? error.message : String(error);
-      return { domain: 'mcp-server', snapshot: () => [project(null, `攻略加载失败：${note}`)] };
+      return { domain: 'mcp-server', snapshot: () => [project(null, `攻略加载失败：${note}`), videoComponent] };
     }
   }
 
