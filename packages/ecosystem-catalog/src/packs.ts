@@ -116,8 +116,8 @@ export const WHALE_STARDEW_PACK: CapabilityPackManifest = CapabilityPackManifest
  * PACK 02：Whale Knowledge · 知识学习能力包。
  *
  * requires 只放**真实存在**的（knowledge-host 已实现 04A–D、memory-graph 已 DONE）。
- * 三个已知缺口如实列 optional 并标注工单：video-understanding MCP 与 ASR 尚未立项、
- * 知识 Skill 属 ECO-14 后续批次、真实 Envoy 是 owner 自装的外部进程。
+ * 已知缺口如实列 optional 并标注工单：video-understanding（ECO-21 BLOCKED）、
+ * ASR（ECO-22 BLOCKED）、真实 Envoy 是 owner 自装的外部进程；两个知识 Skill 已随 ECO-14 交付。
  * 不冒充「材料学习链路已可用」——在真实 Envoy + owner 材料就位前，
  * 本包整体等级由 knowledge-host 的 e2e-host 决定。
  */
@@ -134,10 +134,10 @@ export const WHALE_KNOWLEDGE_PACK: CapabilityPackManifest = CapabilityPackManife
   ],
   optional: [
     { componentId: 'mcp-server:external:envoy', displayName: 'Envoy 外部知识源（MCP 进程）', hint: 'owner 自行安装的外部引擎（Apache-2.0）；未安装时 knowledge-host 如实 unavailable' },
-    { componentId: 'mcp-server:whale:video-understanding', displayName: '视频分镜理解 MCP', hint: '尚未立项（参考 dsh-video-storyboard 思想，切点/拼图算法需自写）' },
-    { componentId: 'mcp-server:whale:asr', displayName: '语音转写 MCP', hint: '尚未立项：ASR 能力（audio-ai-worker 目前无转写链路）' },
-    { componentId: 'skill:whale:knowledge-import', displayName: '知识导入 Skill', hint: 'ECO-14 后续批次：随包 Skill 目前仅星露谷经营 10 个' },
-    { componentId: 'skill:whale:knowledge-review', displayName: '知识复盘 Skill', hint: 'ECO-14 后续批次' },
+    { componentId: 'mcp-server:whale:video-understanding', displayName: '视频分镜理解 MCP', hint: 'ECO-21（BLOCKED：缺多模态视觉模型与自有素材授权；参考 dsh-video-storyboard 思想，切点/拼图算法需自写）' },
+    { componentId: 'mcp-server:whale:asr', displayName: '语音转写 MCP', hint: 'ECO-22（BLOCKED：缺本地 ASR 引擎/模型权重与自有音频样本；audio-ai-worker 目前无转写链路）' },
+    { componentId: 'skill:whale:knowledge-import', displayName: '知识导入 Skill', hint: '随包注入（ECO-14 已交付，未启用时按可选缺失处理）' },
+    { componentId: 'skill:whale:knowledge-review', displayName: '知识复盘 Skill', hint: '随包注入（ECO-14 已交付）' },
   ],
   conflicts: [],
   entrypoints: { navTab: 'stardew' },

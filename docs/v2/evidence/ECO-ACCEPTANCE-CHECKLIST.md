@@ -48,7 +48,7 @@
 | A1 | 打开页签 | 统计卡：内置能力 21 / 技能 10 / 游戏 Mod 4 / 适配器 3 / 资产包 5（素材已同步时）/ 能力包 3 |
 | A2 | 看能力包卡 | 三张卡：Whale Stardew（依赖齐备或未齐）、Whale Knowledge（依赖齐备）、Whale Companion（素材登记后齐备） |
 | A3 | 看 Stardew 卡徽章 | 整包「单测/仿真」——**不渲染为「已验证/真机」**（最小值规则） |
-| A4 | 看 Knowledge 卡缺口列表 | 「缺失」项含 Envoy（owner 自装外部进程）与 video-understanding/ASR（尚未立项，hint 带工单号） |
+| A4 | 看 Knowledge 卡缺口列表 | 「缺失」项含 Envoy（owner 自装外部进程）与 video-understanding/ASR（已立项 ECO-21/22，`BLOCKED`，hint 带解封条件） |
 | A5 | 组件表滚动 | 每行有类型/名称/许可范围/验证徽章/健康；`none`/`simulation` 徽章不带强调色 |
 | A6 | 切换晨雾/夜潮主题 | `eco-*` 样式无错位、无刺眼对比 |
 | A7 | 若素材未同步（assets/pet-packs 缺失） | Stardew 卡「缺失」列 asset-pack 项且 hint 提示 sync:pet-packs；**资产包计数 0 而不是假装存在** |

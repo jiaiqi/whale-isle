@@ -266,7 +266,7 @@ describe('resolveBuiltInPacks 一步式入口', () => {
     expect(knowledge.resolution.status).toBe('ready');
     // 整包等级 = e2e-host（knowledge-host/memory-graph 是 e2e-host，notebook 是 simulation）
     expect(knowledge.resolution.verification).toBe('e2e-host');
-    // 三个尚未立项的 MCP/Skill 如实 optional missing，hint 带去向
+    // 缺口如实 optional missing，hint 带工单去向（video-understanding/ASR 已立项 ECO-21/22）
     // ECO-14 后两个知识 Skill 在册；仍未在册的只剩外部引擎与未立项 MCP
     const missingOptional = knowledge.resolution.optional.filter((o) => !o.present);
     expect(missingOptional.map((o) => o.componentId)).toEqual([
@@ -275,7 +275,7 @@ describe('resolveBuiltInPacks 一步式入口', () => {
       'mcp-server:whale:asr',
     ]);
     expect(knowledge.resolution.optional.find((o) => o.componentId === 'mcp-server:whale:video-understanding')!.hint)
-      .toContain('尚未立项');
+      .toContain('ECO-21');
   });
 
   it('PACK 03 陪伴包：requires 全在册 → ready 且等级 e2e-host；素材未登记时如实 missing', () => {
