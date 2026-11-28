@@ -1,0 +1,394 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MediaBatchPlanRequest",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/MediaBatchPlanRequest",
+  "$defs": {
+    "MediaBatchPlanRequest": {
+      "type": "object",
+      "properties": {
+        "platformId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "batchIds": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "estimatedCostPerJobUsd": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "budget": {
+          "type": "object",
+          "properties": {
+            "maxCostUsd": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "spentUsd": {
+              "default": 0,
+              "type": "number",
+              "minimum": 0
+            },
+            "maxJobs": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "spentJobs": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxConcurrent": {
+              "default": 2,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16
+            }
+          },
+          "required": [
+            "maxCostUsd",
+            "maxJobs"
+          ],
+          "additionalProperties": false
+        },
+        "ledgerEntry": {
+          "type": "object",
+          "properties": {
+            "platformId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "platformName": {
+              "type": "string",
+              "minLength": 1
+            },
+            "authorization": {
+              "default": {
+                "allowCommercial": false,
+                "allowLivestream": false,
+                "allowRedistribution": false,
+                "aiLabelRequired": false,
+                "termsNote": "",
+                "status": "pending",
+                "reviewedAt": null
+              },
+              "type": "object",
+              "properties": {
+                "allowCommercial": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "allowLivestream": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "allowRedistribution": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "aiLabelRequired": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "termsNote": {
+                  "default": "",
+                  "type": "string"
+                },
+                "status": {
+                  "default": "pending",
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "reviewed",
+                    "restricted"
+                  ]
+                },
+                "reviewedAt": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "quota": {
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "const": "manual_observation"
+                    },
+                    "observedAt": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "planName": {
+                      "default": null,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "authState": {
+                      "default": "unknown",
+                      "type": "string",
+                      "enum": [
+                        "authenticated",
+                        "missing_key",
+                        "auth_failed",
+                        "no_auth_required",
+                        "unknown"
+                      ]
+                    },
+                    "windows": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "windowKind": {
+                            "type": "string",
+                            "enum": [
+                              "rolling_5h",
+                              "daily",
+                              "weekly",
+                              "monthly",
+                              "total"
+                            ]
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "status": {
+                            "default": "unknown",
+                            "type": "string",
+                            "enum": [
+                              "ok",
+                              "warning",
+                              "exhausted",
+                              "unknown"
+                            ]
+                          },
+                          "usedPercent": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "remainingPercent": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "usedTokens": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "remainingTokens": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "usedRequests": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "remainingRequests": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "resetsAt": {
+                            "default": null,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "windowKind",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "balance": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "default": null,
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "total": {
+                              "default": null,
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "granted": {
+                              "default": null,
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "toppedUp": {
+                              "default": null,
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "used": {
+                              "default": null,
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "limit": {
+                              "default": null,
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "remaining": {
+                              "default": null,
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "summary": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "note": {
+                      "default": "",
+                      "type": "string"
+                    },
+                    "confirmed": {
+                      "default": false,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "observedAt",
+                    "summary"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "updatedAt": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "platformId",
+            "platformName",
+            "updatedAt"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "platformId",
+        "ledgerEntry"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

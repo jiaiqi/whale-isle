@@ -2,7 +2,7 @@
  * Whale Isle V2 — MediaGenerationGateway、Character Bible、10 态资产管线与溯源契约（V2-P2-03 / Blueprint 06）
  */
 import { z } from 'zod';
-import { WebmClipInspectionSchema } from './animation';
+import { MediaBudgetSchema, WebmClipInspectionSchema } from './animation';
 import {
   QuotaAuthStateSchema,
   QuotaBalanceMetricSchema,
@@ -825,3 +825,99 @@ export type MediaPlatformLedgerEntry = z.infer<typeof MediaPlatformLedgerEntrySc
 /** 台账全量（一个平台一条） */
 export const MediaPlatformLedgerSchema = z.array(MediaPlatformLedgerEntrySchema);
 export type MediaPlatformLedger = z.infer<typeof MediaPlatformLedgerSchema>;
+
+/**
+ * V2-P2-11P：批量生成预算闸门（需求书第九节「不未经授权批量消耗付费额度」）。
+ *
+ * 背景：MediaBudget 契约在 V2-P2-11 已落地，但**全仓零消费**——闸门只是纸面。
+ * 本切片把它变成**可执行判定**：批量提交视频生成任务前必须先过这道闸门，
+ * 过不了就**产不出生产计划**（计划即「拿去平台生成什么」的那份清单）。
+ *
+ * 诚实边界：
+ *   1. 额度与授权结论**只能人工观察 / 人工审核后录入**（本仓没有平台的授权查询接口，
+ *      「批量注册账号 / 绕过限流 / 验证码 / 非授权接口」是明文红线）；
+ *   2. 单件成本预估是 **Owner 填的假设**，不是平台报价——闸门只按填进来的数算；
+ *   3. 闸门管的是**本仓这一条提交路径**；Owner 若自己开浏览器去平台批量生成，本仓管不了。
+ */
+
+/** 预算闸门阻断原因码（全部为「如实阻断」，不存在「先放行再补」） */
+export const MediaBudgetBlockerSchema = z.enum([
+  'batch_empty',
+  'budget_not_configured',
+  'authorization_not_reviewed',
+  'quota_not_observed',
+  'quota_not_confirmed',
+  'auth_state_not_ready',
+  'quota_exhausted',
+  'cost_estimate_missing',
+  'cost_exceeds_remaining',
+  'job_count_exceeds_remaining',
+]);
+export type MediaBudgetBlocker = z.infer<typeof MediaBudgetBlockerSchema>;
+
+/** 闸门判定结论（blockers 与 reasons 一一对应，顺序稳定） */
+export const MediaBudgetDecisionSchema = z.object({
+  allowed: z.boolean(),
+  blockers: z.array(MediaBudgetBlockerSchema),
+  /** 与 blockers 一一对应的人话说明 */
+  reasons: z.array(z.string()),
+  plannedJobs: z.number().int().nonnegative(),
+  plannedCostUsd: z.number().nonnegative(),
+  /** 剩余预算（美元）；null = 未设闸门，无从得知 */
+  remainingCostUsd: z.number().nonnegative().nullable(),
+  /** 剩余可提交件数；null = 未设闸门，无从得知 */
+  remainingJobs: z.number().int().nonnegative().nullable(),
+  /** 建议批大小（不超过 maxConcurrent） */
+  suggestedBatchSize: z.number().int().min(1).max(16),
+});
+export type MediaBudgetDecision = z.infer<typeof MediaBudgetDecisionSchema>;
+
+/** 生产计划里的单件规格 */
+export const MediaBatchPlanItemSchema = z.object({
+  index: z.number().int().positive(),
+  actionId: z.string().min(1),
+  displayName: z.string().min(1),
+  batch: z.string().min(1),
+  durationMs: z.number().int().positive(),
+  fps: z.number().int().positive(),
+  estimatedCostUsd: z.number().nonnegative(),
+  /** 禁镜像闸门（小星异色瞳 + 不对称服装 → 一律 false） */
+  mirrorAllowed: z.boolean(),
+});
+export type MediaBatchPlanItem = z.infer<typeof MediaBatchPlanItemSchema>;
+
+/**
+ * 生产计划（= 拿去平台生成的那份清单）。
+ * 契约层强制：gate.allowed 必须为 true —— 计划只可能在闸门通过时存在。
+ */
+export const MediaBatchPlanSchema = z
+  .object({
+    planId: z.string().min(1),
+    characterId: z.string().min(1),
+    platformId: z.string().min(1),
+    createdAt: z.number().int().nonnegative(),
+    items: z.array(MediaBatchPlanItemSchema).min(1),
+    totalJobs: z.number().int().positive(),
+    totalEstimatedCostUsd: z.number().nonnegative(),
+    suggestedBatchSize: z.number().int().min(1).max(16),
+    gate: MediaBudgetDecisionSchema,
+  })
+  .refine((plan) => plan.gate.allowed === true, {
+    message: '生产计划只在预算闸门通过时产出（gate.allowed 必须为 true）',
+    path: ['gate', 'allowed'],
+  });
+export type MediaBatchPlan = z.infer<typeof MediaBatchPlanSchema>;
+
+/** 批量生成预检请求 */
+export const MediaBatchPlanRequestSchema = z.object({
+  platformId: z.string().min(1),
+  /** 选中的批次名（清单里的批次标识，如 B0-管线验证）；空 = 只查批次目录 */
+  batchIds: z.array(z.string().min(1)).default([]),
+  /** 单件预估成本（美元）；null = 未填（闸门阻断；0 是有效值 = 这批免费） */
+  estimatedCostPerJobUsd: z.number().nonnegative().nullable().default(null),
+  /** 预算闸门；缺省 = 未设闸门（闸门阻断） */
+  budget: MediaBudgetSchema.optional(),
+  /** 平台台账条目（授权结论 + 额度快照） */
+  ledgerEntry: MediaPlatformLedgerEntrySchema,
+});
+export type MediaBatchPlanRequest = z.infer<typeof MediaBatchPlanRequestSchema>;

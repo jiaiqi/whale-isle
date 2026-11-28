@@ -5159,6 +5159,7 @@ class MediaBudget(BaseModel):
     maxCostUsd: Annotated[float, Field(gt=0.0)]
     spentUsd: Annotated[float | None, Field(ge=0.0)] = 0
     maxJobs: Annotated[int, Field(gt=0)]
+    spentJobs: Annotated[int | None, Field(ge=0)] = 0
     maxConcurrent: Annotated[int | None, Field(ge=1, le=16)] = 2
 
 
@@ -5525,6 +5526,222 @@ class MediaPlatformLedgerEntry(BaseModel):
     updatedAt: Annotated[int, Field(ge=0)]
 
 
+class MediaBudgetBlocker(StrEnum):
+    batch_empty = 'batch_empty'
+    budget_not_configured = 'budget_not_configured'
+    authorization_not_reviewed = 'authorization_not_reviewed'
+    quota_not_observed = 'quota_not_observed'
+    quota_not_confirmed = 'quota_not_confirmed'
+    auth_state_not_ready = 'auth_state_not_ready'
+    quota_exhausted = 'quota_exhausted'
+    cost_estimate_missing = 'cost_estimate_missing'
+    cost_exceeds_remaining = 'cost_exceeds_remaining'
+    job_count_exceeds_remaining = 'job_count_exceeds_remaining'
+
+
+class Blocker(StrEnum):
+    batch_empty = 'batch_empty'
+    budget_not_configured = 'budget_not_configured'
+    authorization_not_reviewed = 'authorization_not_reviewed'
+    quota_not_observed = 'quota_not_observed'
+    quota_not_confirmed = 'quota_not_confirmed'
+    auth_state_not_ready = 'auth_state_not_ready'
+    quota_exhausted = 'quota_exhausted'
+    cost_estimate_missing = 'cost_estimate_missing'
+    cost_exceeds_remaining = 'cost_exceeds_remaining'
+    job_count_exceeds_remaining = 'job_count_exceeds_remaining'
+
+
+class RemainingCostUsd(RootModel[float]):
+    root: Annotated[float, Field(ge=0.0)]
+
+
+class RemainingJobs(RootModel[int]):
+    root: Annotated[int, Field(ge=0)]
+
+
+class MediaBudgetDecision(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    allowed: bool
+    blockers: list[Blocker]
+    reasons: list[str]
+    plannedJobs: Annotated[int, Field(ge=0)]
+    plannedCostUsd: Annotated[float, Field(ge=0.0)]
+    remainingCostUsd: RemainingCostUsd | None
+    remainingJobs: RemainingJobs | None
+    suggestedBatchSize: Annotated[int, Field(ge=1, le=16)]
+
+
+class MediaBatchPlanItem(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    index: Annotated[int, Field(gt=0)]
+    actionId: Annotated[str, Field(min_length=1)]
+    displayName: Annotated[str, Field(min_length=1)]
+    batch: Annotated[str, Field(min_length=1)]
+    durationMs: Annotated[int, Field(gt=0)]
+    fps: Annotated[int, Field(gt=0)]
+    estimatedCostUsd: Annotated[float, Field(ge=0.0)]
+    mirrorAllowed: bool
+
+
+class Item2(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    index: Annotated[int, Field(gt=0)]
+    actionId: Annotated[str, Field(min_length=1)]
+    displayName: Annotated[str, Field(min_length=1)]
+    batch: Annotated[str, Field(min_length=1)]
+    durationMs: Annotated[int, Field(gt=0)]
+    fps: Annotated[int, Field(gt=0)]
+    estimatedCostUsd: Annotated[float, Field(ge=0.0)]
+    mirrorAllowed: bool
+
+
+class Gate(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    allowed: bool
+    blockers: list[Blocker]
+    reasons: list[str]
+    plannedJobs: Annotated[int, Field(ge=0)]
+    plannedCostUsd: Annotated[float, Field(ge=0.0)]
+    remainingCostUsd: RemainingCostUsd | None
+    remainingJobs: RemainingJobs | None
+    suggestedBatchSize: Annotated[int, Field(ge=1, le=16)]
+
+
+class MediaBatchPlan(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    planId: Annotated[str, Field(min_length=1)]
+    characterId: Annotated[str, Field(min_length=1)]
+    platformId: Annotated[str, Field(min_length=1)]
+    createdAt: Annotated[int, Field(ge=0)]
+    items: Annotated[list[Item2], Field(min_length=1)]
+    totalJobs: Annotated[int, Field(gt=0)]
+    totalEstimatedCostUsd: Annotated[float, Field(ge=0.0)]
+    suggestedBatchSize: Annotated[int, Field(ge=1, le=16)]
+    gate: Gate
+
+
+class BatchId(RootModel[str]):
+    root: Annotated[str, Field(min_length=1)]
+
+
+class EstimatedCostPerJobUsd(RootModel[float]):
+    root: Annotated[float, Field(ge=0.0)] = None
+
+
+class Budget2(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    maxCostUsd: Annotated[float, Field(gt=0.0)]
+    spentUsd: Annotated[float | None, Field(ge=0.0)] = 0
+    maxJobs: Annotated[int, Field(gt=0)]
+    spentJobs: Annotated[int | None, Field(ge=0)] = 0
+    maxConcurrent: Annotated[int | None, Field(ge=1, le=16)] = 2
+
+
+class Status21(StrEnum):
+    pending = 'pending'
+    reviewed = 'reviewed'
+    restricted = 'restricted'
+
+
+class Authorization1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    allowCommercial: bool | None = False
+    allowLivestream: bool | None = False
+    allowRedistribution: bool | None = False
+    aiLabelRequired: bool | None = False
+    termsNote: str | None = ''
+    status: Status21 | None = 'pending'
+    reviewedAt: ReviewedAt | None = None
+
+
+class Status22(StrEnum):
+    ok = 'ok'
+    warning = 'warning'
+    exhausted = 'exhausted'
+    unknown = 'unknown'
+
+
+class Window2(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    windowKind: WindowKind
+    label: Annotated[str, Field(min_length=1)]
+    status: Status22 | None = 'unknown'
+    usedPercent: UsedPercent | None = None
+    remainingPercent: RemainingPercent | None = None
+    usedTokens: UsedTokens | None = None
+    remainingTokens: RemainingTokens | None = None
+    usedRequests: UsedRequests | None = None
+    remainingRequests: RemainingRequests | None = None
+    resetsAt: str | None = None
+
+
+class Quota1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    source: Literal['manual_observation']
+    observedAt: Annotated[int, Field(ge=0)]
+    planName: str | None = None
+    authState: AuthState | None = 'unknown'
+    windows: Annotated[list[Window2] | None, Field(validate_default=True)] = []
+    balance: Balance | None = None
+    summary: Annotated[str, Field(min_length=1)]
+    note: str | None = ''
+    confirmed: bool | None = False
+
+
+class LedgerEntry(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    platformId: Annotated[str, Field(min_length=1)]
+    platformName: Annotated[str, Field(min_length=1)]
+    authorization: Annotated[Authorization1 | None, Field(validate_default=True)] = (
+        cast(
+            'Authorization1 | None',
+            {
+                'allowCommercial': False,
+                'allowLivestream': False,
+                'allowRedistribution': False,
+                'aiLabelRequired': False,
+                'termsNote': '',
+                'status': 'pending',
+                'reviewedAt': None,
+            },
+        )
+    )
+    quota: Quota1 | None = None
+    updatedAt: Annotated[int, Field(ge=0)]
+
+
+class MediaBatchPlanRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    platformId: Annotated[str, Field(min_length=1)]
+    batchIds: Annotated[list[BatchId] | None, Field(validate_default=True)] = []
+    estimatedCostPerJobUsd: EstimatedCostPerJobUsd | None = None
+    budget: Budget2 | None = None
+    ledgerEntry: LedgerEntry
+
+
 class Scope(StrEnum):
     global_ = 'global'
     character = 'character'
@@ -5599,7 +5816,7 @@ class TrustLevel(StrEnum):
     third_party_isolated = 'third-party-isolated'
 
 
-class Status21(StrEnum):
+class Status23(StrEnum):
     idle = 'idle'
     running = 'running'
     crashed = 'crashed'
@@ -5613,7 +5830,7 @@ class PluginSandboxHealth(BaseModel):
     pluginId: Annotated[str, Field(min_length=1)]
     trustLevel: TrustLevel
     isolated: bool
-    status: Status21
+    status: Status23
     restarts: Annotated[int, Field(ge=0)]
     timeoutMs: Annotated[int, Field(gt=0)]
     lastError: str | None = None
@@ -5855,7 +6072,7 @@ class AssetLicenseState(StrEnum):
     prohibited = 'prohibited'
 
 
-class Status22(StrEnum):
+class Status24(StrEnum):
     ok = 'ok'
     warn = 'warn'
     error = 'error'
@@ -5866,7 +6083,7 @@ class Health2(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    status: Status22 | None = 'unknown'
+    status: Status24 | None = 'unknown'
     summary: str | None = None
     lastProbeAt: str | None = None
     restarts: Annotated[int | None, Field(ge=0)] = 0
@@ -6361,6 +6578,19 @@ class AIWorkbenchContracts(BaseModel):
     ]
     MediaPlatformLedgerEntry_1: Annotated[
         MediaPlatformLedgerEntry, Field(alias='MediaPlatformLedgerEntry')
+    ]
+    MediaBudgetBlocker_1: Annotated[
+        MediaBudgetBlocker, Field(alias='MediaBudgetBlocker')
+    ]
+    MediaBudgetDecision_1: Annotated[
+        MediaBudgetDecision, Field(alias='MediaBudgetDecision')
+    ]
+    MediaBatchPlanItem_1: Annotated[
+        MediaBatchPlanItem, Field(alias='MediaBatchPlanItem')
+    ]
+    MediaBatchPlan_1: Annotated[MediaBatchPlan, Field(alias='MediaBatchPlan')]
+    MediaBatchPlanRequest_1: Annotated[
+        MediaBatchPlanRequest, Field(alias='MediaBatchPlanRequest')
     ]
     AgentSkillManifest_1: Annotated[
         AgentSkillManifest, Field(alias='AgentSkillManifest')

@@ -123,6 +123,8 @@ contextBridge.exposeInMainWorld('directorBridge', {
   petActionPickVideo: (): Promise<{ ok: boolean; path?: string }> => ipcRenderer.invoke('pet:action-pick-video'),
   // V2-P2-11N：按动作取提示词包（主提示词 / 负面词 / 生成规格 / 适用参考图）
   petActionPrompt: (actionId: string): Promise<unknown> => ipcRenderer.invoke('pet:action-prompt', actionId),
+  // V2-P2-11P：批量生成预检（预算闸门 + 生产计划；**不调用任何平台、不产生费用**）
+  petBatchPlan: (input: unknown): Promise<unknown> => ipcRenderer.invoke('pet:batch-plan', input),
   // 饭碗档位（D16）：投喂与余额查询（autodrive 扣米在主进程）
   riceFeed: (grains: number): Promise<{ ok: boolean; balance: number }> => ipcRenderer.invoke('rice:feed', grains),
   riceStatus: (): Promise<{ balance: number; budget: number; consumedToday: number; level: string }> => ipcRenderer.invoke('rice:status'),

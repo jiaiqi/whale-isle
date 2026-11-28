@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MediaBudgetBlocker",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/MediaBudgetBlocker",
+  "$defs": {
+    "MediaBudgetBlocker": {
+      "type": "string",
+      "enum": [
+        "batch_empty",
+        "budget_not_configured",
+        "authorization_not_reviewed",
+        "quota_not_observed",
+        "quota_not_confirmed",
+        "auth_state_not_ready",
+        "quota_exhausted",
+        "cost_estimate_missing",
+        "cost_exceeds_remaining",
+        "job_count_exceeds_remaining"
+      ]
+    }
+  }
+}

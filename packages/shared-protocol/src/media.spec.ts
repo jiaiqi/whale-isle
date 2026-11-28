@@ -3,6 +3,10 @@ import {
   AssetPipelineStatusSchema,
   AssetProvenanceSchema,
   CharacterBibleSchema,
+  MediaBatchPlanRequestSchema,
+  MediaBatchPlanSchema,
+  MediaBudgetBlockerSchema,
+  MediaBudgetDecisionSchema,
   MediaCandidateItemSchema,
   MediaJobSnapshotSchema,
   MediaJobSubmitRequestSchema,
@@ -204,5 +208,80 @@ describe('shared-protocol V2-P2-11M 平台授权台账 + 免费额度台账契�
     expect(entry.quota?.windows[0]?.windowKind).toBe('daily');
     expect(entry.quota?.windows[0]?.remainingRequests).toBe(3);
     expect(entry.quota?.windows[0]?.usedPercent).toBeNull();
+  });
+});
+
+describe('shared-protocol V2-P2-11P 预算闸门与生产计划契约', () => {
+  const gate = {
+    allowed: true,
+    blockers: [],
+    reasons: [],
+    plannedJobs: 1,
+    plannedCostUsd: 0.5,
+    remainingCostUsd: 10,
+    remainingJobs: 10,
+    suggestedBatchSize: 2,
+  };
+
+  const plan = {
+    planId: 'plan-1',
+    characterId: 'char_gemini_astral',
+    platformId: 'doubao',
+    createdAt: 1,
+    items: [
+      {
+        index: 1,
+        actionId: '螃蟹走路',
+        displayName: '螃蟹式横挪',
+        batch: 'B0-管线验证',
+        durationMs: 10042,
+        fps: 24,
+        estimatedCostUsd: 0.5,
+        mirrorAllowed: false,
+      },
+    ],
+    totalJobs: 1,
+    totalEstimatedCostUsd: 0.5,
+    suggestedBatchSize: 2,
+    gate,
+  };
+
+  it('阻断原因码是固定枚举（十类，不允许自由文本）', () => {
+    expect(MediaBudgetBlockerSchema.options).toHaveLength(10);
+    expect(MediaBudgetBlockerSchema.safeParse('whatever').success).toBe(false);
+  });
+
+  it('闸门结论：blockers 与 reasons 长度必须一致', () => {
+    const decision = MediaBudgetDecisionSchema.parse({
+      ...gate,
+      allowed: false,
+      blockers: ['budget_not_configured'],
+      reasons: ['未设预算闸门'],
+    });
+    expect(decision.allowed).toBe(false);
+    expect(decision.blockers).toHaveLength(1);
+    expect(decision.remainingCostUsd).toBe(10);
+  });
+
+  it('生产计划必须带闸门结论，且 gate.allowed 必须为 true（契约层兜底）', () => {
+    expect(MediaBatchPlanSchema.safeParse(plan).success).toBe(true);
+    expect(
+      MediaBatchPlanSchema.safeParse({ ...plan, gate: { ...gate, allowed: false } }).success,
+    ).toBe(false);
+  });
+
+  it('生产计划至少一件；预检请求缺台账条目即非法', () => {
+    expect(MediaBatchPlanSchema.safeParse({ ...plan, items: [] }).success).toBe(false);
+    expect(MediaBatchPlanRequestSchema.safeParse({ platformId: 'doubao' }).success).toBe(false);
+  });
+
+  it('预检请求：缺预算闸门是合法输入（由闸门阻断，不是契约非法）；成本缺省 null、批次缺省空', () => {
+    const parsed = MediaBatchPlanRequestSchema.parse({
+      platformId: 'doubao',
+      ledgerEntry: { platformId: 'doubao', platformName: '豆包', updatedAt: 1 },
+    });
+    expect(parsed.budget).toBeUndefined();
+    expect(parsed.estimatedCostPerJobUsd).toBeNull();
+    expect(parsed.batchIds).toEqual([]);
   });
 });

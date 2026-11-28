@@ -626,6 +626,11 @@ export interface DirectorBridge {
    */
   petActionPrompt(actionId: string): Promise<import('../../main/xiaoxing-prompt-host').XiaoxingActionPromptResponse>;
   /**
+   * V2-P2-11P：批量生成预检（预算闸门 + 生产计划）。
+   * **不调用任何平台、不产生任何费用**：只判定「能不能批量提交」并组装「拿去生成什么」的清单。
+   */
+  petBatchPlan(input: unknown): Promise<import('../../main/media-budget-host').MediaBatchPlanResponse>;
+  /**
    * V2-P2-11L：手动导入视频（处理段）——探测 → 抠像 → 归一化 → 转码 → **像素级 alpha 实测**
    * → 落成候选资产（带实测报告），复用人工审核链路。
    * **不发起任何生成调用**：只处理用户从外部平台带回的产物。

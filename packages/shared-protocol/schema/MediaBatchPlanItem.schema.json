@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MediaBatchPlanItem",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/MediaBatchPlanItem",
+  "$defs": {
+    "MediaBatchPlanItem": {
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "actionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "batch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "durationMs": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "fps": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "estimatedCostUsd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "mirrorAllowed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "index",
+        "actionId",
+        "displayName",
+        "batch",
+        "durationMs",
+        "fps",
+        "estimatedCostUsd",
+        "mirrorAllowed"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -21,6 +21,7 @@ import { PetWindowManager, type ManagedPetWindow, type PetWindowCreateInput, typ
 import { createCharacterRegistry } from './character-registry';
 import { registerPetActionIpc } from './pet-action-host';
 import { registerXiaoxingPromptIpc } from './xiaoxing-prompt-host';
+import { registerMediaBudgetIpc } from './media-budget-host';
 import { bindCharacterCorePrompt, characterPokeLine, setCurrentPersonaCharacter, setCurrentPersonaPrompt } from './character-persona';
 import { createCoopHost } from './coop-host';
 import { createProviderImportHost } from './provider-import-host';
@@ -521,6 +522,12 @@ if (gotSingleInstanceLock) app.whenReady().then(async () => {
     actionListPath: join(here, '../renderer/pet-stage/assets/gemini-astral/action-list-v2.json'),
     provenancePath: join(here, '../renderer/pet-stage/assets/gemini-astral/asset-provenance.json'),
     petAssetsRoot: join(here, '../renderer/pet-stage/assets'),
+  });
+
+  // 批量生成预算闸门（V2-P2-11P）：把 MediaBudget 契约变成**真闸门**——闸门不过就产不出生产计划。
+  // 本宿主**不调用任何平台、不产生任何费用**，只判定「能不能批量提交」并组装计划。
+  registerMediaBudgetIpc({
+    actionListPath: join(here, '../renderer/pet-stage/assets/gemini-astral/action-list-v2.json'),
   });
 
   // T-M6-65：DeepSeek/GLM 峰谷自动换装（仅跨时段边界触发一次，不覆盖同时段手动皮肤）

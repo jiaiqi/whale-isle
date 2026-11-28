@@ -1,0 +1,183 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MediaBatchPlan",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/MediaBatchPlan",
+  "$defs": {
+    "MediaBatchPlan": {
+      "type": "object",
+      "properties": {
+        "planId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "characterId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "platformId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "createdAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "items": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "index": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "actionId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "displayName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "batch": {
+                "type": "string",
+                "minLength": 1
+              },
+              "durationMs": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "fps": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "estimatedCostUsd": {
+                "type": "number",
+                "minimum": 0
+              },
+              "mirrorAllowed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "index",
+              "actionId",
+              "displayName",
+              "batch",
+              "durationMs",
+              "fps",
+              "estimatedCostUsd",
+              "mirrorAllowed"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "totalJobs": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "totalEstimatedCostUsd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "suggestedBatchSize": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "gate": {
+          "type": "object",
+          "properties": {
+            "allowed": {
+              "type": "boolean"
+            },
+            "blockers": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "batch_empty",
+                  "budget_not_configured",
+                  "authorization_not_reviewed",
+                  "quota_not_observed",
+                  "quota_not_confirmed",
+                  "auth_state_not_ready",
+                  "quota_exhausted",
+                  "cost_estimate_missing",
+                  "cost_exceeds_remaining",
+                  "job_count_exceeds_remaining"
+                ]
+              }
+            },
+            "reasons": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "plannedJobs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "plannedCostUsd": {
+              "type": "number",
+              "minimum": 0
+            },
+            "remainingCostUsd": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "remainingJobs": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "suggestedBatchSize": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16
+            }
+          },
+          "required": [
+            "allowed",
+            "blockers",
+            "reasons",
+            "plannedJobs",
+            "plannedCostUsd",
+            "remainingCostUsd",
+            "remainingJobs",
+            "suggestedBatchSize"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "planId",
+        "characterId",
+        "platformId",
+        "createdAt",
+        "items",
+        "totalJobs",
+        "totalEstimatedCostUsd",
+        "suggestedBatchSize",
+        "gate"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

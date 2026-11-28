@@ -16,16 +16,17 @@
  *   ④ **契约形状复用**：额度窗口 / 余额 / 认证状态直接复用 REQ-MOD-01 的既有诚实额度形状，
  *      **不另造第二套额度契约**。
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Coins, Scale, Trash2, Plus } from 'lucide-react';
 import { toast } from 'sonner';
-import type { MediaPlatformLedgerEntry } from '@workbench/shared-protocol';
+import type { MediaPlatformLedgerEntry, QuotaAuthState } from '@workbench/shared-protocol';
 import {
   LEDGER_WINDOW_KINDS,
   buildQuotaWindow,
   seedPlatformEntry,
   summarizeAuthorization,
 } from './platform-ledger-model';
+import type { MediaBatchPlanResponse } from '../../../main/media-budget-host';
 
 interface EditableWindow {
   used: string;
@@ -53,6 +54,8 @@ export function PlatformLedgerPanel(props: {
 }): React.JSX.Element {
   const { entries, onChange } = props;
   const [drafts, setDrafts] = useState<Record<string, EditableWindow[]>>({});
+  // V2-P2-11P：账号认证状态（人工观察）——闸门要求它非 unknown，否则「提交会不会白跑」无从判断
+  const [authStates, setAuthStates] = useState<Record<string, QuotaAuthState>>({});
   const [newPlatformId, setNewPlatformId] = useState('');
 
   const windowsOf = useMemo(
@@ -105,7 +108,7 @@ export function PlatformLedgerPanel(props: {
         source: 'manual_observation',
         observedAt: Date.now(),
         planName: entry.quota?.planName ?? null,
-        authState: entry.quota?.authState ?? 'unknown',
+        authState: authStates[entry.platformId] ?? entry.quota?.authState ?? 'unknown',
         windows,
         balance: entry.quota?.balance ?? null,
         summary,
@@ -332,7 +335,7 @@ export function PlatformLedgerPanel(props: {
                               source: 'manual_observation',
                               observedAt: entry.quota?.observedAt ?? Date.now(),
                               planName: entry.quota?.planName ?? null,
-                              authState: entry.quota?.authState ?? 'unknown',
+                              authState: authStates[entry.platformId] ?? entry.quota?.authState ?? 'unknown',
                               windows: entry.quota?.windows ?? [],
                               balance: entry.quota?.balance ?? null,
                               summary: entry.quota?.summary ?? '人工观察（未填明细）',
@@ -343,6 +346,22 @@ export function PlatformLedgerPanel(props: {
                         }}
                       />
                       我已在平台页面核对过这组数字
+                    </label>
+                    <label className="mt-1.5 block text-[11px]" style={{ color: 'var(--text-2)' }}>
+                      账号认证状态（平台页面实际状态）
+                      <select
+                        data-platform-ledger-quota-auth-state
+                        value={authStates[entry.platformId] ?? entry.quota?.authState ?? 'unknown'}
+                        onChange={(event) => { setAuthStates({ ...authStates, [entry.platformId]: event.target.value as QuotaAuthState }); }}
+                        className={inputClass}
+                        style={inputStyle}
+                      >
+                        <option value="unknown">未确认（默认）</option>
+                        <option value="authenticated">已登录可用</option>
+                        <option value="no_auth_required">该平台无需登录</option>
+                        <option value="missing_key">缺少 Key / 未登录</option>
+                        <option value="auth_failed">认证失败</option>
+                      </select>
                     </label>
                     <button
                       type="button"
@@ -358,6 +377,286 @@ export function PlatformLedgerPanel(props: {
             );
           })}
         </ul>
+      )}
+      {/* V2-P2-11P：批量生成预检（预算闸门 + 生产计划） */}
+      <BatchPlanGate entries={entries} />
+    </section>
+  );
+}
+
+/**
+ * V2-P2-11P：批量生成预检（预算闸门 + 生产计划）。
+ *
+ * 这一块把「能不能批量生成」从口头纪律变成**一次点击的判定**：
+ * 闸门只读台账里**人工录入**的授权结论与额度快照，加上 Owner 填的预算与单件成本预估，
+ * 任一条不满足就**如实阻断并说明原因**；全满足才产出生产计划（拿去平台生成什么）。
+ *
+ * 诚实边界：
+ *   - 本区块**不调用任何平台、不产生任何费用、不消耗任何额度**；
+ *   - 额度以账号实际页面为准，本仓不查、不推算、不预填；
+ *   - 单件成本预估是 Owner 填的假设，不是平台报价。
+ */
+function BatchPlanGate(props: { entries: MediaPlatformLedgerEntry[] }): React.JSX.Element {
+  const { entries } = props;
+  const [batches, setBatches] = useState<Array<{ batchId: string; itemCount: number }>>([]);
+  const [platformId, setPlatformId] = useState('');
+  const [selected, setSelected] = useState<string[]>([]);
+  const [costPerJob, setCostPerJob] = useState('');
+  const [maxCostUsd, setMaxCostUsd] = useState('');
+  const [spentUsd, setSpentUsd] = useState('');
+  const [maxJobs, setMaxJobs] = useState('');
+  const [spentJobs, setSpentJobs] = useState('');
+  const [maxConcurrent, setMaxConcurrent] = useState('');
+  const [result, setResult] = useState<MediaBatchPlanResponse | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const activeEntry = entries.find((entry) => entry.platformId === platformId) ?? entries[0] ?? null;
+
+  useEffect(() => {
+    const seed = entries[0];
+    if (!seed) return;
+    void window.directorBridge.petBatchPlan({
+      platformId: seed.platformId,
+      batchIds: [],
+      estimatedCostPerJobUsd: null,
+      ledgerEntry: seed,
+    })
+      .then((raw) => {
+        const typed = raw as MediaBatchPlanResponse;
+        if (typed.ok && typed.batches) setBatches(typed.batches);
+      })
+      .catch(() => {
+        /* 批次目录拿不到就如实留空——不假装有批次 */
+      });
+  }, [entries]);
+
+  const toggleBatch = (batchId: string): void => {
+    setSelected((prev) => (prev.includes(batchId) ? prev.filter((id) => id !== batchId) : [...prev, batchId]));
+  };
+
+  const copyPlan = async (plan: unknown): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(plan, null, 2));
+      toast.success('生产计划 JSON 已复制');
+    } catch {
+      toast.error('复制失败，请改用其它方式取计划');
+    }
+  };
+
+  const runGate = async (): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      const entry = activeEntry;
+      if (!entry) {
+        setError('请先在上面的台账里建一个平台条目');
+        return;
+      }
+      const cost = costPerJob.trim() === '' ? null : Number(costPerJob);
+      const budget = maxCostUsd.trim() === '' || maxJobs.trim() === ''
+        ? undefined
+        : {
+            maxCostUsd: Number(maxCostUsd),
+            spentUsd: spentUsd.trim() === '' ? 0 : Number(spentUsd),
+            maxJobs: Number(maxJobs),
+            spentJobs: spentJobs.trim() === '' ? 0 : Number(spentJobs),
+            maxConcurrent: maxConcurrent.trim() === '' ? 2 : Number(maxConcurrent),
+          };
+      const raw = await window.directorBridge.petBatchPlan({
+        platformId: entry.platformId,
+        batchIds: selected,
+        estimatedCostPerJobUsd: cost,
+        budget,
+        ledgerEntry: entry,
+      });
+      const typed = raw as MediaBatchPlanResponse;
+      if (!typed.ok) {
+        setError(typed.error ?? '预检失败');
+        setResult(null);
+        return;
+      }
+      setResult(typed);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+      setResult(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="mt-4">
+      <h2 className="text-[13px] font-semibold" style={{ color: 'var(--text-1)' }}>
+        <Scale size={12} className="mr-1 inline" />批量生成预检（预算闸门）
+      </h2>
+      <p className="mt-1 text-[11px]" style={{ color: 'var(--text-3)' }}>
+        闸门只读上面台账里<b>人工录入</b>的授权结论与额度快照，加上你填的预算与单件成本预估；任一条不满足就如实阻断。
+        <b>本区块不调用任何平台、不产生任何费用、不消耗任何额度。</b>
+      </p>
+
+      <div className="mt-2 grid gap-2 lg:grid-cols-2">
+        <div className="rounded-lg px-3 py-2" style={{ border: '1px solid var(--stroke-2)' }}>
+          <label className="block text-[11.5px]" style={{ color: 'var(--text-2)' }}>
+            目标平台
+            <select
+              data-batch-plan-platform
+              value={activeEntry?.platformId ?? ''}
+              onChange={(event) => { setPlatformId(event.target.value); }}
+              className={inputClass}
+              style={inputStyle}
+            >
+              {entries.map((entry) => (
+                <option key={entry.platformId} value={entry.platformId}>{entry.platformName}</option>
+              ))}
+            </select>
+          </label>
+
+          <div className="mt-2">
+            <span className="text-[11.5px]" style={{ color: 'var(--text-2)' }}>批次（来自 114 项清单）</span>
+            <div className="mt-1 flex flex-col gap-1">
+              {batches.length === 0 && (
+                <span className="text-[10.5px]" style={{ color: 'var(--text-3)' }}>批次目录尚未取到</span>
+              )}
+              {batches.map((batch) => (
+                <label key={batch.batchId} className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--text-2)' }}>
+                  <input
+                    type="checkbox"
+                    data-batch-plan-batch={batch.batchId}
+                    checked={selected.includes(batch.batchId)}
+                    onChange={() => { toggleBatch(batch.batchId); }}
+                  />
+                  {batch.batchId}
+                  <span style={{ color: 'var(--text-3)' }}>（{batch.itemCount} 件）</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-lg px-3 py-2" style={{ border: '1px solid var(--stroke-2)' }}>
+          <span className="text-[11.5px]" style={{ color: 'var(--text-2)' }}>单件预估成本与预算闸门</span>
+          <div className="mt-1 grid grid-cols-2 gap-1.5">
+            <label className="block text-[10.5px]" style={{ color: 'var(--text-3)' }}>
+              单件预估 USD（留空=未填，填 0=这批免费）
+              <input
+                data-batch-plan-cost
+                value={costPerJob}
+                onChange={(event) => { setCostPerJob(event.target.value); }}
+                placeholder="未填"
+                className={inputClass}
+                style={inputStyle}
+              />
+            </label>
+            <label className="block text-[10.5px]" style={{ color: 'var(--text-3)' }}>
+              预算上限 USD（留空=未设闸门）
+              <input
+                data-batch-plan-max-cost
+                value={maxCostUsd}
+                onChange={(event) => { setMaxCostUsd(event.target.value); }}
+                placeholder="未设"
+                className={inputClass}
+                style={inputStyle}
+              />
+            </label>
+            <label className="block text-[10.5px]" style={{ color: 'var(--text-3)' }}>
+              已花 USD
+              <input
+                data-batch-plan-spent-cost
+                value={spentUsd}
+                onChange={(event) => { setSpentUsd(event.target.value); }}
+                placeholder="0"
+                className={inputClass}
+                style={inputStyle}
+              />
+            </label>
+            <label className="block text-[10.5px]" style={{ color: 'var(--text-3)' }}>
+              最大件数（留空=未设闸门）
+              <input
+                data-batch-plan-max-jobs
+                value={maxJobs}
+                onChange={(event) => { setMaxJobs(event.target.value); }}
+                placeholder="未设"
+                className={inputClass}
+                style={inputStyle}
+              />
+            </label>
+            <label className="block text-[10.5px]" style={{ color: 'var(--text-3)' }}>
+              已用件数
+              <input
+                data-batch-plan-spent-jobs
+                value={spentJobs}
+                onChange={(event) => { setSpentJobs(event.target.value); }}
+                placeholder="0"
+                className={inputClass}
+                style={inputStyle}
+              />
+            </label>
+            <label className="block text-[10.5px]" style={{ color: 'var(--text-3)' }}>
+              每批并发上限
+              <input
+                data-batch-plan-max-concurrent
+                value={maxConcurrent}
+                onChange={(event) => { setMaxConcurrent(event.target.value); }}
+                placeholder="2"
+                className={inputClass}
+                style={inputStyle}
+              />
+            </label>
+          </div>
+          <button
+            type="button"
+            data-batch-plan-run
+            className="btn-pill primary mt-2"
+            disabled={busy}
+            onClick={() => { void runGate(); }}
+          >
+            {busy ? '预检中…' : '跑预检（不过闸门就不产计划）'}
+          </button>
+        </div>
+      </div>
+
+      {error !== null && (
+        <p data-batch-plan-error className="mt-2 text-[11.5px]" style={{ color: 'var(--red)' }}>{error}</p>
+      )}
+
+      {result !== null && result.decision !== undefined && (
+        <div
+          data-batch-plan-result
+          className="mt-2 rounded-lg px-3 py-2 text-[11.5px]"
+          style={{ border: '1px solid var(--stroke-2)' }}
+        >
+          {result.decision.allowed ? (
+            <div>
+              <b style={{ color: 'var(--green, #7ac37a)' }}>闸门通过</b>
+              <span> · 本批 {result.decision.plannedJobs} 件</span>
+              <span> · 预估总成本 {result.decision.plannedCostUsd} USD</span>
+              <span> · 剩余预算 {result.decision.remainingCostUsd ?? '未知'} USD</span>
+              <span> · 剩余件数 {result.decision.remainingJobs ?? '未知'}</span>
+              <span> · 建议每批 {result.decision.suggestedBatchSize} 件</span>
+              {result.plan !== null && result.plan !== undefined && (
+                <button
+                  type="button"
+                  data-batch-plan-copy
+                  className="btn-pill ghost ml-2"
+                  onClick={() => { void copyPlan(result.plan); }}
+                >
+                  复制生产计划 JSON
+                </button>
+              )}
+            </div>
+          ) : (
+            <div>
+              <b style={{ color: 'var(--red)' }}>闸门阻断（{result.decision.blockers.length} 项）</b>
+              <ul className="mt-1 list-disc pl-4">
+                {result.decision.reasons.map((reason) => (<li key={reason}>{reason}</li>))}
+              </ul>
+              <p className="mt-1" style={{ color: 'var(--text-3)' }}>
+                未产出生产计划——闸门不过就不生成。补齐上面标红的原因后再预检。
+              </p>
+            </div>
+          )}
+        </div>
       )}
     </section>
   );

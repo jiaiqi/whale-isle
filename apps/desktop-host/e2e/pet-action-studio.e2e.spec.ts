@@ -379,4 +379,60 @@ describe.skipIf(!HAS_FFMPEG)('[E2E-HOST] V2-P2-11K/L 工坊视频动作注册（
 
     // ⑤ 复制按钮在（正文可读，复制动作在渲染层）
     expect(await page.locator('[data-action-prompt-copy]').count()).toBe(1);
-  });});
+  });
+
+  it('批量生成预检：预算闸门在真实 app 里拦住未设预算 / 未核对条款 / 额度未确认，补齐后才放行并产出生产计划', { timeout: 240_000 }, async () => {
+    const electronApp = app;
+    if (electronApp === null) throw new Error('Electron 未启动');
+    const page = await waitForWindow(electronApp, 'director');
+
+    await page.click('[data-tab="pet"]');
+    await page.waitForSelector('[data-pet-studio]', { timeout: 15_000 });
+    await page.click('[data-pet-studio-tab="platform"]');
+    await page.waitForSelector('[data-platform-ledger-panel]', { timeout: 15_000 });
+
+    // ① 批次目录来自 114 项清单（真实清单，不是硬编码）
+    await page.waitForSelector('[data-batch-plan-batch="B0-管线验证"]', { timeout: 15_000 });
+    expect(await page.locator('[data-batch-plan-batch]').count()).toBe(5);
+
+    // ② 选 flow 平台（种子状态：条款未核对、额度未观察）+ 勾批次 + 填单件成本，但**不填预算**
+    await page.selectOption('[data-batch-plan-platform]', 'flow');
+    await page.locator('[data-batch-plan-batch="B0-管线验证"]').check();
+    await page.fill('[data-batch-plan-cost]', '0.5');
+    await page.click('[data-batch-plan-run]');
+    await page.waitForSelector('[data-batch-plan-result]', { timeout: 15_000 });
+
+    // ③ **闸门如实阻断**：未设预算 + 条款未核对 + 额度未观察，逐条说明
+    const blocked = await page.locator('[data-batch-plan-result]').innerText();
+    expect(blocked).toContain('闸门阻断');
+    expect(blocked).toContain('未设预算闸门');
+    expect(blocked).toContain('平台条款尚未核对');
+    expect(blocked).toContain('免费额度从未观察过');
+    // 闸门不过 → **不产出生产计划**
+    expect(await page.locator('[data-batch-plan-copy]').count()).toBe(0);
+
+    // ④ 人工把 flow 的台账补齐：核对条款 + 认证已登录 + 额度已观察并确认
+    await page.locator('[data-platform-ledger-item="flow"] [data-platform-ledger-auth-state]').selectOption('reviewed');
+    await page.locator('[data-platform-ledger-item="flow"] [data-platform-ledger-quota-auth-state]').selectOption('authenticated');
+    await page.locator('[data-platform-ledger-item="flow"] [data-platform-ledger-window-remaining="daily"]').fill('100');
+    await page.locator('[data-platform-ledger-item="flow"] [data-platform-ledger-quota-confirmed]').check();
+    await page.locator('[data-platform-ledger-quota-save="flow"]').click();
+
+    // ⑤ 再预检：预算补齐 → 闸门通过，产出生产计划
+    await page.fill('[data-batch-plan-max-cost]', '10');
+    await page.fill('[data-batch-plan-max-jobs]', '20');
+    await page.click('[data-batch-plan-run]');
+    await page.waitForFunction(
+      () => document.querySelector('[data-batch-plan-result]')?.textContent?.includes('闸门通过') === true,
+      { timeout: 15_000 },
+    );
+    const passed = await page.locator('[data-batch-plan-result]').innerText();
+    expect(passed).toContain('本批 5 件');
+    expect(passed).toContain('预估总成本 2.5 USD');
+    expect(passed).toContain('剩余预算 10 USD');
+    expect(passed).toContain('剩余件数 20');
+
+    // ⑥ 过闸门才产出生产计划（复制按钮在位）
+    expect(await page.locator('[data-batch-plan-copy]').count()).toBe(1);
+  });
+});

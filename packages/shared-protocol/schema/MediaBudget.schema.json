@@ -20,6 +20,11 @@
           "type": "integer",
           "exclusiveMinimum": 0
         },
+        "spentJobs": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0
+        },
         "maxConcurrent": {
           "default": 2,
           "type": "integer",

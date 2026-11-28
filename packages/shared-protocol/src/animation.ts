@@ -312,6 +312,11 @@ export const MediaBudgetSchema = z.object({
   maxCostUsd: z.number().positive(),
   spentUsd: z.number().nonnegative().default(0),
   maxJobs: z.number().int().positive(),
+  /**
+   * V2-P2-11P：已提交的件数（向后兼容，默认 0）。
+   * 原契约只有 spentUsd（已花成本）没有已用件数 → 闸门算不出「还能再提交几件」。
+   */
+  spentJobs: z.number().int().nonnegative().default(0),
   maxConcurrent: z.number().int().min(1).max(16).default(2),
 });
 export type MediaBudget = z.infer<typeof MediaBudgetSchema>;

@@ -121,6 +121,11 @@ import {
   WebmClipInspectionSchema,
 } from './animation';
 import {
+  MediaBatchPlanItemSchema,
+  MediaBatchPlanRequestSchema,
+  MediaBatchPlanSchema,
+  MediaBudgetBlockerSchema,
+  MediaBudgetDecisionSchema,
   MediaManualImportRequestSchema,
   MediaPlatformAuthorizationSchema,
   MediaPlatformLedgerEntrySchema,
@@ -283,6 +288,13 @@ export const CONTRACT_SCHEMAS: Record<string, ZodType> = {
   MediaPlatformAuthorization: MediaPlatformAuthorizationSchema,
   MediaPlatformQuotaSnapshot: MediaPlatformQuotaSnapshotSchema,
   MediaPlatformLedgerEntry: MediaPlatformLedgerEntrySchema,
+
+  // V2-P2-11P：批量生成预算闸门（MediaBudget 契约此前全仓零消费 → 闸门只是纸面）
+  MediaBudgetBlocker: MediaBudgetBlockerSchema,
+  MediaBudgetDecision: MediaBudgetDecisionSchema,
+  MediaBatchPlanItem: MediaBatchPlanItemSchema,
+  MediaBatchPlan: MediaBatchPlanSchema,
+  MediaBatchPlanRequest: MediaBatchPlanRequestSchema,
 
   // ECO-04：生态域契约此前从未进登记表（G 差距矩阵已记此项），随组件身份契约一并补登。
   // AgentSkillManifest 供 Python/C# 侧校验 Skill 元数据；EcosystemComponent 是目录层条目。
