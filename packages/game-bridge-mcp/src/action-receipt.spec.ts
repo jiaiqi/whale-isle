@@ -51,6 +51,10 @@ describe('classifyActionEffect：真机回执原文判定', () => {
     expect(classifyActionEffect({ status: 'COMPLETED', tool: 'clear_area', text: EMPTY_CLEAR_TEXT })).toBe('already-satisfied');
   });
 
+  it('无菜单可关「本来就没有界面」判 already-satisfied（真机 2026-11-29；不是 no-effect）', () => {
+    expect(classifyActionEffect({ status: 'COMPLETED', tool: 'close_menu', text: '成功：本来就没有界面' })).toBe('already-satisfied');
+  });
+
   it('浇水 0 株待浇 / 5 株已浇 分属 already-satisfied 与 verified-change', () => {
     expect(classifyActionEffect({
       status: 'COMPLETED', tool: 'water_crops',
