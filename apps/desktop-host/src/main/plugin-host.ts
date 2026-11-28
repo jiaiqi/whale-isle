@@ -90,8 +90,10 @@ export function createPluginHost(options: {
   };
 }): PluginHostHandle {
   const pluginsRoot = join(options.userDataDir, 'plugins');
+  const pluginsDataRoot = join(options.userDataDir, 'plugins-data');
   const settingsPath = join(options.userDataDir, SETTINGS_FILE);
   mkdirSync(pluginsRoot, { recursive: true });
+  mkdirSync(pluginsDataRoot, { recursive: true });
 
   const host = new PluginHost();
   const policyBroker = new PolicyBroker();
@@ -164,6 +166,9 @@ export function createPluginHost(options: {
       manifest: item.manifest,
       setupTimeoutMs: timeoutMs,
       invokeTimeoutMs: timeoutMs,
+      // ECO-16：Node --permission 模型 + fs 白名单（插件目录读 / 插件数据目录读写）。
+      // 读凭据（userData 下 vault 等）、白名单外写盘、child_process 全部 ERR_ACCESS_DENIED。
+      dataDir: join(pluginsDataRoot, item.id),
       onEvent: (event, payload) => {
         host.emit(event, payload);
       },

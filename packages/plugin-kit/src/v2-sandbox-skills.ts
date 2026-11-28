@@ -138,6 +138,24 @@ export interface IsolatedPluginRunnerOptions {
   maxHeapMb?: number;
   onEvent?: (event: string, payload: unknown) => void;
   onBrokerCall?: (req: SandboxBrokerRequest) => Promise<unknown>;
+  /**
+   * ECO-16：Node `--permission` 模型（D3 选 ①）。
+   *   - `dataDir`：插件数据目录（fs read/write 白名单——插件持久化的唯一合法位置）。
+   * 启用后 Worker 以 `--permission` + `--allow-fs-read/write=<dataDir>` 启动：
+   * 读凭据（userData/vault）、白名单外写盘、child_process、addons、net
+   * 全部 `ERR_ACCESS_DENIED`。缺省不启用（内置 builtin-trusted 插件直跑，不受影响）。
+   *
+   * 模块装载改走 **data: URL**：宿主启动前把 index.mjs 读入并经 workerData 传入，
+   * Worker 内 `import('data:text/javascript;base64,…')`——Worker 内**零插件文件读取**
+   * （ESM 解析链要逐级读 package.json，白名单难以精确且会放行 vault；data: URL
+   * 让 fs 白名单收窄到只剩数据目录）。诚实边界：多文件插件（相对 import 同目录
+   * 资源）不支持——单文件插件先行，多文件打包属后续。
+   *
+   * 诚实边界 2（实验矩阵，Electron 45 / Node 24.22）：fs 读写与 child_process 真拦；
+   * **net 在 Node 24 的权限模型不覆盖**（Node 26 起自动生效 ERR_ACCESS_DENIED）——
+   * 开网审计仍由 PolicyBroker 资源前缀承担。
+   */
+  dataDir?: string;
 }
 
 const SANDBOX_BOOTSTRAP_CODE = `
@@ -245,8 +263,8 @@ parentPort.on('message', async (msg) => {
 
 (async () => {
   try {
-    const sep = workerData.moduleUrl.includes('?') ? '&' : '?';
-    const loaded = await import(workerData.moduleUrl + sep + 'v=' + Date.now());
+    const moduleCode = Buffer.from(workerData.moduleCode, 'base64').toString('utf8');
+    const loaded = await import('data:text/javascript;base64,' + Buffer.from(moduleCode).toString('base64'));
     const candidate = loaded && (loaded.default || loaded.plugin);
     if (!candidate || typeof candidate !== 'object' || typeof candidate.apply !== 'function') {
       throw new Error('index.mjs 必须 export default { name, apply(ctx) }');
@@ -307,15 +325,31 @@ export class IsolatedPluginRunner {
     const hasPetControl = this.options.manifest.permissions.some(
       (p) => p.resource === 'pet:control' && p.policy !== 'deny',
     );
+    // ECO-16：Node --permission 模型 + fs 白名单（dataDir 时启用）。
+    // 实验矩阵（Electron 45 Worker）：数据目录读写 OK；读 userData/vault、白名单外写、
+    // child_process 全部 ERR_ACCESS_DENIED；net 在 Node 24 不覆盖（诚实边界，见 options 注释）。
+    const execArgv = this.options.dataDir !== undefined
+      ? [
+          '--permission',
+          `--allow-fs-read=${this.options.dataDir}`,
+          `--allow-fs-write=${this.options.dataDir}`,
+        ]
+      : undefined;
     const worker = new Worker(SANDBOX_BOOTSTRAP_CODE, {
       eval: true,
+      ...(execArgv === undefined ? {} : { execArgv }),
       env: {
         WHALE_PLUGIN_SANDBOX: '1',
         WHALE_PLUGIN_ID: this.options.pluginId,
       },
       workerData: {
         pluginId: this.options.pluginId,
-        moduleUrl: pathToFileURL(this.options.modulePath).href,
+        // ECO-16：模块内容由宿主读入（宿主有全权限），Worker 经 data: URL 装载——
+        // fs 白名单可收窄到只剩数据目录（ESM 文件解析链需要逐级读 package.json，
+        // 白名单无法精确且可能放行凭据路径）。
+        moduleCode: Buffer.from(existsSync(this.options.modulePath)
+          ? readFileSync(this.options.modulePath, 'utf8')
+          : '').toString('base64'),
         hasPetControl,
       },
       resourceLimits: {
