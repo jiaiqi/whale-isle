@@ -22,6 +22,23 @@ describe('repeat-guard（重复执行防护）', () => {
     expect(actionSignature('take_items', { x: 69, y: 16 })).not.toBe(actionSignature('take_items', { x: 70, y: 16 }));
   });
 
+  it('只改数量不算新尝试：take_items count 5→10 仍是同一签名（冬6 17:50）', () => {
+    // 真机：take_items(68,18,铜矿石,count=5) 失败 → 同参数被拦 → 改 count=10 又试一次，
+    // 回执还是「箱子里没有符合的东西」。箱里有没有跟要几个无关。
+    expect(actionSignature('take_items', { x: 68, y: 18, items: '铜矿石', count: 5 }))
+      .toBe(actionSignature('take_items', { x: 68, y: 18, items: '铜矿石', count: 10 }));
+    // 换物品、换箱子仍算不同（那是真的换了目标）
+    expect(actionSignature('take_items', { x: 68, y: 18, items: '铜矿石' }))
+      .not.toBe(actionSignature('take_items', { x: 68, y: 18, items: '铁矿石' }));
+    expect(actionSignature('take_items', { x: 68, y: 18, items: '铜矿石' }))
+      .not.toBe(actionSignature('take_items', { x: 69, y: 16, items: '铜矿石' }));
+    // explore_mine 的 levels 同理：换层数不改变「这层有没有矿」
+    expect(actionSignature('explore_mine', { levels: 4, start_level: 60 }))
+      .toBe(actionSignature('explore_mine', { levels: 8, start_level: 60 }));
+    expect(actionSignature('explore_mine', { levels: 4, start_level: 60 }))
+      .not.toBe(actionSignature('explore_mine', { levels: 4, start_level: 55 }));
+  });
+
   it('状态摘要包含会决定成败的客观量', () => {
     expect(stateDigest(base)).toContain('第1年秋13日 07:00');
     expect(stateDigest(base)).toContain('f6');

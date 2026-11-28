@@ -21,12 +21,24 @@ export const REPEAT_GUARD_EXEMPT: ReadonlySet<string> = new Set([
   'eat', 'sleep', 'travel_to', 'dialogue', 'close_menu', 'skip_event', 'set_name', 'wait', 'cancel_action',
 ]);
 
-/** 稳定序列化：键排序，避免同一语义参数因键序不同被判成两次不同调用。 */
-export function stableArgsKey(args: Record<string, unknown> | undefined): string {
+/**
+ * 稳定序列化：键排序，避免同一语义参数因键序不同被判成两次不同调用。
+ *
+ * **数量类参数不参与签名**（真机 2026-11-28 冬6 17:50）：
+ * `take_items(68,18,铜矿石,count=5)` 失败 → 同参数重试被拦 → 改成 `count=10` 又试一次，
+ * 回执还是「箱子里没有符合的东西」。箱子里有没有这件东西跟要几个无关，
+ * 所以这类「只改数量」的重试必须同等看待。
+ * 只对「取/存/挖/挥」这类工具剥离数量键；ship_items 的 count 也不影响「背包里有没有」。
+ */
+const QUANTITY_KEYS: ReadonlySet<string> = new Set(['count', 'times', 'levels', 'amount']);
+
+export function stableArgsKey(args: Record<string, unknown> | undefined, tool = ''): string {
   if (args === undefined) return '{}';
+  const stripQuantity = tool !== '';
   const keys = Object.keys(args).sort();
   const parts: string[] = [];
   for (const key of keys) {
+    if (stripQuantity && QUANTITY_KEYS.has(key)) continue;
     const value = args[key];
     if (value === undefined || value === null) continue;
     parts.push(`${key}=${typeof value === 'string' ? value : JSON.stringify(value)}`);
@@ -34,9 +46,9 @@ export function stableArgsKey(args: Record<string, unknown> | undefined): string
   return `{${parts.join(',')}}`;
 }
 
-/** 动作签名：工具名 + 稳定参数串。 */
+/** 动作签名：工具名 + 稳定参数串（数量类参数不参与，见 stableArgsKey 注释）。 */
 export function actionSignature(tool: string, args?: Record<string, unknown>): string {
-  return `${tool}|${stableArgsKey(args)}`;
+  return `${tool}|${stableArgsKey(args, tool)}`;
 }
 
 /**
