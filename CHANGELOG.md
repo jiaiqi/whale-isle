@@ -48,6 +48,15 @@
 
 ## [Unreleased] — 2026-11-28
 
+### Added（`ECO-10` 安装 journal + 写引擎 + 安装编排器，`[SIMULATION]`）
+
+- **`SqliteStore` 加两表**：`ecosystem_install_journal`（逐步记录含逆操作 JSON——回滚与崩溃恢复的唯一依据）与 `ecosystem_component_state`（目录持久状态）；`pendingInstallOperationIds()` 供启动时发现未完成操作（绝不静默续跑）。
+- **`install-planner.ts` 三块**：`planPackInstall` 把 pack 解析展开成步骤（already-satisfied / activate-skill / manual，manual 缺失是 blocker——**blocked 计划永不半装**）；`stagedWrite` 写引擎（R4：hash 校验→外部改过 conflict 拒绝→首写字节备份→stage wx 独占→重读比对→原子 rename）；`probeHealth` 四态（absent/stale/loading/armed）。
+- **宿主 `installPack`**：journal 每步落库，失败按逆序回滚已执行步骤，逆操作失败标 needs-manual-recovery（R7）；**journal 缺失一律拒绝执行**（检查先于 blocked 判定）。
+- **UI pack 卡「安装 / 补齐依赖」**：先预览计划再执行；blocked 显示不可代办清单；成功/回滚/需人工恢复三种结果如实展示。
+- **三个安装语义判定**：①在册达标≠已生效（未启用 Skill 需 activate，测试抓到第一版漏洞）；②激活不改变验证等级（等级不足 Skill 激活仍记 blocker，包不许冒领 ready）；③journal 是回滚唯一依据。
+- **验证**：install-planner 25 用例（分支 **92.59%**）+ 宿主执行 9/9 + sqlite 3/3；`pnpm typecheck` 零错误；`verify:gate` **8 过 / 0 跳过**。**未验证**：ECO-11 版本锁定与更新差异、ECO-12 卸载与回滚执行、stagedWrite 生产调用方（ECO-13+）、探针各域心跳接线。证据见 [ECO-10-install-planner.md](docs/v2/evidence/ECO-10-install-planner.md)。
+
 ### Added（`ECO-18`+`ECO-19` Whale Knowledge / Whale Companion 能力包清单，`[SIMULATION]`）
 
 - **PACK 02 知识学习**：requires 三件全真实（knowledge-host 04A–D / memory-graph / strategy-notebook）→ ready 等级 e2e-host；五个缺口如实列 optional 带 hint——Envoy（owner 自装外部进程）、video-understanding MCP 与 ASR（**尚未立项**）、两个知识 Skill（ECO-14 后续批次）。不冒充「材料学习链路已可用」。
