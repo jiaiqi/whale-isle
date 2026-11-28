@@ -77,6 +77,33 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('掉好感');
   });
 
+  it('缺钱且最近没出货 → 列出背包里可卖的东西（真机 2026-11-28 冬12–冬14 钱卡 7g 三天）', () => {
+    const stateRaw = [
+      '时间：第1年冬14日 11:40（Sat）',
+      '## 位置',
+      '地点：Farm',
+      '金钱：7g',
+      '## 背包（12/24）',
+      '  0: 十字镐（手持）',
+      '  1: 花椰菜种子 x5',
+      '  2: 石头 x120',
+      '  3: 史莱姆泥 x41 【留着：社区中心】',
+      '  4: 森林剑',
+      '  5: 小型光辉戒指',
+    ].join('\n');
+    const hints = extractEnvironmentHints(stateRaw, 11 * 60 + 40, []);
+    expect(hints).toContain('可以卖');
+    expect(hints).toContain('花椰菜种子');
+    expect(hints).toContain('石头');
+    // 工具/装备/标【留着】的不能出现在可卖清单里
+    expect(hints).not.toContain('十字镐（手持）');
+    expect(hints).not.toContain('森林剑');
+    expect(hints).not.toContain('史莱姆泥');
+    // 最近成功出过货就不该再催
+    const shipped = extractEnvironmentHints(stateRaw, 11 * 60 + 40, ['COMPLETED ship_items: 成功：已把 3 个 水晶果 放进出货箱']);
+    expect(shipped).not.toContain('最近没有成功出货过');
+  });
+
   it('早上的开门提示不枚举具体店名（枚举追不上新店：冬14 又冒出哈维诊所）', () => {
     const hints = extractEnvironmentHints(STATE, 6 * 60 + 50, []);
     // 不能依赖枚举：只要说出「09:00 前多数店铺没开」这条可推广的事实。

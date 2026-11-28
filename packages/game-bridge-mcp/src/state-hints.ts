@@ -206,9 +206,27 @@ function listEdibleNames(bag: string): string[] {
   return out.reverse();
 }
 
+/** 从背包提取可以卖钱/出货的物品（排除工具、装备、任务保留物） */
+function listSellableNames(bag: string): string[] {
+  const TOOL_LIKE = /镐|斧|锄|壶|鱼竿|剑|匕首|弹弓|戒指|靴|镰刀|笛|鼓|Pickaxe|Axe|Hoe|Rod|Sword|Ring|Boots/i;
+  const out: string[] = [];
+  for (const line of bag.split('\n')) {
+    const match = /^\s*\d+:\s*(.+)$/.exec(line);
+    if (match?.[1] === undefined) continue;
+    const text = match[1];
+    // 【留着】【保留】是模型自己标的「要交任务/要留着」，不能建议卖
+    if (/【(?:留着|保留)/.test(text)) continue;
+    const hasCount = /x\d+\s*$/.test(text.trim()) || /×\d+/.test(text);
+    if (!hasCount) continue;
+    const name = cleanStackText(text);
+    if (name === '' || TOOL_LIKE.test(name)) continue;
+    out.push(name);
+  }
+  return out.slice(0, 6);
+}
+
 /**
  * 背包里**明确标注会回血**的食物。
- *
  * 真机 2026-11-28 秋10：生命 46/120 时提示「先 eat 黑莓回血」，模型照做了，
  * 回执却是「吃了 黑莓，体力 110 → 135（+25）」——黑莓只回体力，血量一点没动，
  * 之后 4 小时都在 46/120 硬撑。状态里的标注只写了体力（`[可食用 +25体力]`），
@@ -618,6 +636,18 @@ export function extractEnvironmentHints(
   // 回执窗口只有最近 8 条（autodrive-host 保留 recentReceipts.slice(-8)），
   // 且跨重启会清零——「ship_items 被拒」这类事实必须靠跨日账本才留得住。
   const shipRejected = recentReceipts.slice(-8).some((r) => /ship_items[\s\S]{0,120}(?:是社区中心|要交的|留着|卖了就交不了)/.test(r));
+  // 真机 2026-11-28 冬12→冬14：金币连续三天停在 7g 没动过，而 trace 里三天只有 1 次
+  // ship_items（且失败：选了背包里没有的「树液」）。也就是说**根本没有收入动作**：
+  // 既没钱买吃的，也没主动出货换钱，只能靠挖矿/打怪碰运气。
+  // 人类玩家每天收工前都会把能卖的东西丢进出货箱——这里把「背包里有这些可以卖」
+  // 这条事实摊开（只列名字，不指定卖哪个、不判断值不值）。
+  if (money !== null && money < 300 && bag !== null) {
+    const sellable = listSellableNames(bag);
+    const noIncomeRecently = !recentReceipts.slice(-10).some((r) => /COMPLETED\s+ship_items/.test(r));
+    if (sellable.length > 0 && noIncomeRecently) {
+      urgent.push(`背包里有可以卖的：${sellable.join('、')}（标【留着】的不算）。最近没有成功出货过，钱只有 ${money}g——ship_items({"item":"...","count":N}) 放进出货箱，当晚结算换钱；这是零耗体的收入`);
+    }
+  }
   if (money !== null && money < 100) {
     if (shipRejected) {
       urgent.unshift(`钱只有 ${money}g，而刚才 ship_items 被拒（东西要交任务不能卖）：今天要有收入只能靠挖矿出货、捐博物馆或交任务换奖励，别再对同一批东西调 ship_items`);
