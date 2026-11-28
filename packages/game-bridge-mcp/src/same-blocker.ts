@@ -215,6 +215,16 @@ export function detectBlocker(tool: string, summary: string): BlockerHit | null 
     return { kind: '一次性事件已完成', key: what ?? tool, tool, line };
   }
 
+  // 工具升级材料不足（真机 2026-11-29 冬17 11:00）：upgrade_tool 回执
+  // 「升级 十字镐 → 铜十字镐 还不够：材料差 5 个铜锭（要 5 个，背包里有 0 个；
+  //  可以先 list_chests item=铜锭 看看箱子里有没有，矿石放进熔炉加煤炭能炼成锭）」。
+  // 与「合成材料不足」同类：**只认背包**，而东西往往在箱子里（冬15 那个箱子就有铜锭x12）。
+  // 回执本身已经把两条解法给出了，这里只把它归成门槛别让模型重复撞。
+  const upgradNeed = /还不够[：:]\s*材料差\s*(\d+)\s*个\s*([^\s（(，。]{1,16})/.exec(first);
+  if (upgradNeed !== null) {
+    return { kind: '升级材料不足', key: upgradNeed[2] ?? '', tool, line };
+  }
+
   return null;
 }
 
@@ -300,6 +310,8 @@ export function buildSameBlockerSection(recentReceipts: readonly string[]): stri
                           ? '\n  craft 只认**背包**里的材料。而回到农场时回执会写「顺手把战利品收进了箱子」——东西被自动存进箱子后背包就是 0，所以「刚捡到」的材料不在手上。要合成先 take_items 从箱子取出来，或先别回农场就近合成；别以为材料丢了又去砍树。'
                           : a.kind === '一次性事件已完成'
                           ? '\n  这是**存档级一次性**内容：同一存档里再调多少次都不会有新产出（回执说「每个存档只有一次」）。把它从今天的计划里划掉，或标成 done，别再排进后续日程。'
+                          : a.kind === '升级材料不足'
+                          ? '\n  upgrade_tool 只认**背包**里的锭/矿。回执已给出两条解法：先 list_chests({"item":"..."}) 查箱子里有没有现成的，或把矿石放进熔炉（还要煤炭）炼成锭再取出来。别对着铁匠柜台反复升级。'
                           : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
     return `- ${a.kind}${who} 已在最近 ${a.count} 次失败里反复挡路（用过 ${a.tools.join(' / ')}），最近一次：${a.lastLine}${extra}`;
   });

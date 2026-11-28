@@ -61,6 +61,16 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     expect(section).not.toContain('回执每次括号里都列了');
   });
 
+  it('认得出升级材料不足（冬17 11:00 铜锭 0 个但箱子里有 12 个）', () => {
+    const line = '失败：升级 十字镐 → 铜十字镐 还不够：材料差 5 个铜锭（要 5 个，背包里有 0 个；可以先 list_chests item=铜锭 看看箱子里有没有，矿石放进熔炉加煤炭能炼成锭）（这次没有出门）';
+    const hit = detectBlocker('upgrade_tool', line);
+    expect(hit?.kind).toBe('升级材料不足');
+    expect(hit?.key).toBe('铜锭');
+    const section = buildSameBlockerSection([`FAILED upgrade_tool: ${line}`, `FAILED upgrade_tool: ${line}`]);
+    expect(section).toContain('升级材料不足');
+    expect(section).toContain('upgrade_tool 只认**背包**');
+  });
+
   it('认得出一次性事件已完成（冬16 19:10 美人鱼表演已看过）', () => {
     const hit = detectBlocker('mermaid_show', '失败：美人鱼表演已经看过、珍珠也拿过了（每个存档只有一次），不用再去。真想再看一遍传 again=true');
     expect(hit?.kind).toBe('一次性事件已完成');
