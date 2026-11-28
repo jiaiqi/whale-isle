@@ -212,3 +212,11 @@
 - **诚实的现状**：现有 `Vrm3dStageAdapter` / `Live2dStageAdapter` **只有 BlendShape 数据结构、没有任何真实渲染**；`Embodiment` 域当前仅支持单形态指针，「多形象并存」的数据模型未定义。阶段一要补的是**真实 WebGL VRM 运行时**，不是把现有 stub 接得更漂亮。
 - **阶段一的硬前置（缺任一项即 `BLOCKED`，不得绕过）**：① owner 提供的**授权声源**（商用直播 / 衍生模型 / 再分发三项授权分别留档）；② 合规 `.vrm` 资产（owner 提供或经 `V2-P2-04` 流水线产出）；③ 歌声模型权重的**逐文件许可**核实结论。
 - **验收铁律**：owner 明确「PoC 通过 ≠ 需求达成」——歌声/形象类工单最高只能标 `IMPLEMENTED_UNVERIFIED`，直到有真实素材 + 真实听感/真机画面证据。
+
+## 8. 2026-11-28：V2-P2-11E 睡眠三段清单 + 全链路 REAL-DEVICE 验收（owner 选定）
+
+- **要补的缺口**：V2-P2-11D 的诚实边界里写着「剧本三段接力仍未真机验证」——根因是**仓内没有任何带 `scripts` 的清单**，三段剧本根本不存在，`decideScriptCue` 的 ENTER→advance 分支永远走不到。
+- **做法**：① 契约先行（`PetActionScript` 增**可选** `segmentRole`，缺省行为逐位不变）；② 生成器把 start/loop/end 三段放进同一个 `sleep_mute` 槽位（**loop 段首位 weight=1 保旧路径不变**，start/end weight=0 只走剧本通道）并写出三段剧本（start/end 同时退出 ambientPool——此前它们在 ambientPool 里 weight=0 **永不播放**）；③ 运行时 `clipOf()` 段位感知；④ 宿主 `toggleSleep`/`wakeUp` 走剧本通道，含 dsh-pet「**入睡被打断不播 end**」语义（移植）与「剧本独占舞台 / 陈旧剧本上下文清理 / 片段归属槽位」（自研）。
+- **验证**：真实 Electron + **真实内置清单** + 真实 WebM（各 10.042s，**1× 不加速**）走完「入睡 → 播完 → 续播 → 播完 → 回 idle」，**3/3 全绿**（49.08s）；两道反向对照分别命中「选段」「接力」环节，证明断言非空；门禁 **8/8 PASS**；pet-renderer 316/316、shared-protocol 232/232、desktop-host 单元 938/938。
+- **仍未做**：弹幕事件未直达渲染进程（剧本通道现只有 `sleep_enter`/`sleep_exit` 两个真实事件源）；小星资产包未产出（本轮验的是**机制**，不是**小星素材**）；三段衔接的观感质量未评；「入睡被打断」未做真机专项。
+- **🔴 仍阻塞**：114 项动作清单 V2.0 原文缺失；视频生成 Provider 未指定。

@@ -325,9 +325,40 @@ export function createScriptPlayer(deps: ScriptPlayerDeps): ScriptPlayer {
   let lastScriptId: string | null = null;
   let lastError: string | null = null;
 
-  const clipOf = (manifest: PetAvatarManifest, actionState: string): PetAvatarClip | null => {
-    const action = manifest.actions.find((a) => a.actionState === actionState);
-    return action?.clips[0] ?? null;
+  /**
+   * 槽位内取片段：给了 clipId 就精确命中，否则取首个。
+   *
+   * 用于 `fallback`（回退策略允许点名具体片段）。
+   */
+  const clipInSlot = (
+    manifest: PetAvatarManifest,
+    actionState: string,
+    clipId?: string,
+  ): PetAvatarClip | null => {
+    const slot = manifest.actions.find((a) => a.actionState === actionState);
+    if (slot === undefined) return null;
+    if (clipId !== undefined) {
+      const matched = slot.clips.find((c) => c.clipId === clipId);
+      if (matched !== undefined) return matched;
+    }
+    return slot.clips[0] ?? null;
+  };
+
+  /**
+   * 按剧本选片段：**优先按剧本的 segmentRole 精确命中**（分段接力）。
+   *
+   * ★ 背景（V2-P2-11E 睡眠三段）：start / loop / end 三段同属一个语义槽位，
+   *   靠「取槽位首个 clip」无法区分三段——必须显式标段。
+   * ★ 缺省（剧本无 segmentRole）→ 取槽位首个 clip，与既有行为**逐位一致**。
+   */
+  const clipOf = (manifest: PetAvatarManifest, script: PetActionScript): PetAvatarClip | null => {
+    const slot = manifest.actions.find((a) => a.actionState === script.actionState);
+    if (slot === undefined) return null;
+    if (script.segmentRole !== undefined) {
+      const matched = slot.clips.find((c) => c.segmentRole === script.segmentRole);
+      if (matched !== undefined) return matched;
+    }
+    return slot.clips[0] ?? null;
   };
 
   /** 播放一个已选定的剧本（trigger / playById / replayCurrent 共用同一条路径）。 */
@@ -337,9 +368,9 @@ export function createScriptPlayer(deps: ScriptPlayerDeps): ScriptPlayer {
       lastError = 'no-manifest';
       return null;
     }
-    let clip = clipOf(manifest, script.actionState);
+    let clip = clipOf(manifest, script);
     if (clip === null && script.fallback !== undefined) {
-      clip = clipOf(manifest, script.fallback.actionState);
+      clip = clipInSlot(manifest, script.fallback.actionState, script.fallback.clipId);
       if (clip !== null) lastError = 'fallback-used';
     }
     if (clip === null) {

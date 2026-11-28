@@ -355,7 +355,29 @@
           "loop": true,
           "playbackRate": 1,
           "fps": 24,
-          "weight": 1
+          "weight": 1,
+          "kind": "LOOP",
+          "segmentRole": "loop"
+        },
+        {
+          "clipId": "睡觉-开始",
+          "webmPath": "assets/blue-whale-maid/睡觉-开始.webm",
+          "loop": false,
+          "playbackRate": 1,
+          "fps": 24,
+          "weight": 0,
+          "kind": "ENTER",
+          "segmentRole": "start"
+        },
+        {
+          "clipId": "睡觉-起来",
+          "webmPath": "assets/blue-whale-maid/睡觉-起来.webm",
+          "loop": false,
+          "playbackRate": 1,
+          "fps": 24,
+          "weight": 0,
+          "kind": "EXIT",
+          "segmentRole": "end"
         }
       ]
     }
@@ -710,18 +732,6 @@
       "weight": 10
     },
     {
-      "clipId": "睡觉-开始",
-      "webmPath": "assets/blue-whale-maid/睡觉-开始.webm",
-      "category": "睡眠接力",
-      "weight": 0
-    },
-    {
-      "clipId": "睡觉-起来",
-      "webmPath": "assets/blue-whale-maid/睡觉-起来.webm",
-      "category": "睡眠接力",
-      "weight": 0
-    },
-    {
       "clipId": "碎碎念-发呆碎碎念",
       "webmPath": "assets/blue-whale-maid/碎碎念-发呆碎碎念.webm",
       "category": "小动作",
@@ -822,6 +832,86 @@
       "webmPath": "assets/blue-whale-maid/鲸鱼吐泡泡特效.webm",
       "category": "玩",
       "weight": 18
+    }
+  ],
+  "scripts": [
+    {
+      "scriptId": "sleep-start",
+      "characterId": "blue-whale-maid",
+      "actionState": "sleep_mute",
+      "kind": "ENTER",
+      "segmentRole": "start",
+      "semantic": "入睡过渡：合眼躺下（一次性；播完自动接循环段）",
+      "trigger": {
+        "event": "sleep_enter",
+        "conditions": []
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24,
+        "keyframes": []
+      },
+      "facing": "none",
+      "mirrorAllowed": true,
+      "props": [],
+      "interruptible": true,
+      "weight": 10,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "generationRecord": [],
+      "reviewStatus": "draft"
+    },
+    {
+      "scriptId": "sleep-loop",
+      "characterId": "blue-whale-maid",
+      "actionState": "sleep_mute",
+      "kind": "LOOP",
+      "segmentRole": "loop",
+      "semantic": "睡眠循环（循环段；若被外来动画顶掉，ended 到达时重新点名本段）",
+      "trigger": {
+        "event": "sleep_loop",
+        "conditions": []
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24,
+        "keyframes": []
+      },
+      "facing": "none",
+      "mirrorAllowed": true,
+      "props": [],
+      "interruptible": true,
+      "weight": 10,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "generationRecord": [],
+      "reviewStatus": "draft"
+    },
+    {
+      "scriptId": "sleep-end",
+      "characterId": "blue-whale-maid",
+      "actionState": "sleep_mute",
+      "kind": "EXIT",
+      "segmentRole": "end",
+      "semantic": "醒来过渡（一次性；播完回到 idle）",
+      "trigger": {
+        "event": "sleep_exit",
+        "conditions": []
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24,
+        "keyframes": []
+      },
+      "facing": "none",
+      "mirrorAllowed": true,
+      "props": [],
+      "interruptible": true,
+      "weight": 10,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "generationRecord": [],
+      "reviewStatus": "draft"
     }
   ]
 }

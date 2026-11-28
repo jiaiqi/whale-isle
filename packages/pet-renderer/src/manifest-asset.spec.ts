@@ -32,16 +32,53 @@ describe('T-M5-01 blue-whale-maid 入库素材', () => {
     }
   });
 
-  it('sleep_mute 为循环段；ambientPool ≥70 条且含睡眠接力（weight 0 不参与抽取）', () => {
+  it('sleep_mute 为三段接力（start/loop/end 同槽位，按 segmentRole 区分）', () => {
     const manifest = loadRealManifest();
     const sleep = manifest.actions.find((a) => a.actionState === 'sleep_mute');
-    expect(sleep?.clips).toHaveLength(1);
-    expect(sleep?.clips[0]?.loop).toBe(true);
+    expect(sleep?.clips).toHaveLength(3);
+    // loop 段排首位且 weight=1 → 槽位加权随机恒命中它（旧路径 renderer.play('sleep_mute') 行为不变）
     expect(sleep?.clips[0]?.clipId).toBe('睡觉-循环');
+    expect(sleep?.clips[0]?.loop).toBe(true);
+    expect(sleep?.clips[0]?.weight).toBe(1);
+    expect(sleep?.clips[0]?.segmentRole).toBe('loop');
+    expect(sleep?.clips[0]?.kind).toBe('LOOP');
+    // start/end 段 weight=0 → 不参与槽位随机，只由剧本通道按 segmentRole 精确选中
+    const start = sleep?.clips.find((c) => c.segmentRole === 'start');
+    const end = sleep?.clips.find((c) => c.segmentRole === 'end');
+    expect(start?.clipId).toBe('睡觉-开始');
+    expect(start?.loop).toBe(false);
+    expect(start?.weight).toBe(0);
+    expect(start?.kind).toBe('ENTER');
+    expect(end?.clipId).toBe('睡觉-起来');
+    expect(end?.loop).toBe(false);
+    expect(end?.weight).toBe(0);
+    expect(end?.kind).toBe('EXIT');
     expect(manifest.ambientPool.length).toBeGreaterThanOrEqual(70);
-    const sleep接力 = manifest.ambientPool.filter((c) => c.category === '睡眠接力');
-    expect(sleep接力).toHaveLength(2); // 睡觉-开始/起来，weight 0
-    for (const c of sleep接力) expect(c.weight).toBe(0);
+    // V2-P2-11E：start/end 已退出氛围池（此前落在 ambientPool 且 weight 0 → 永不播放，
+    // 是「睡眠三段素材齐但契约未闭环」的根因）。
+    expect(manifest.ambientPool.filter((c) => c.category === '睡眠接力')).toHaveLength(0);
+  });
+
+  it('睡眠三段剧本登记在 manifest.scripts（V2-P2-11E）', () => {
+    const manifest = loadRealManifest();
+    expect(manifest.scripts).toHaveLength(3);
+    const start = manifest.scripts.find((s) => s.scriptId === 'sleep-start');
+    const loop = manifest.scripts.find((s) => s.scriptId === 'sleep-loop');
+    const end = manifest.scripts.find((s) => s.scriptId === 'sleep-end');
+    expect(start?.kind).toBe('ENTER');
+    expect(start?.segmentRole).toBe('start');
+    expect(start?.actionState).toBe('sleep_mute');
+    expect(start?.trigger.event).toBe('sleep_enter');
+    expect(loop?.kind).toBe('LOOP');
+    expect(loop?.segmentRole).toBe('loop');
+    expect(loop?.actionState).toBe('sleep_mute');
+    expect(end?.kind).toBe('EXIT');
+    expect(end?.segmentRole).toBe('end');
+    expect(end?.actionState).toBe('sleep_mute');
+    expect(end?.trigger.event).toBe('sleep_exit');
+    // 三段同属一个语义槽位 → ENTER 段播完能按同 actionState 找到 LOOP 段接力
+    expect(start?.actionState).toBe(loop?.actionState);
+    expect(start?.actionState).toBe(end?.actionState);
   });
 
   it('pickAmbient：weight 加权抽取 + weight 0 永不被抽中 + 确定性', () => {
@@ -53,7 +90,7 @@ describe('T-M5-01 blue-whale-maid 入库素材', () => {
     expect(first.clipId).toBe(pool[0]?.clipId);
     expect(last.clipId).toBe(pool[pool.length - 1]?.clipId);
     expect(() => pickAmbient(manifest, () => 0)).not.toThrow();
-    // 睡眠接力（weight 0）不可达
+    // 睡眠三段已退出氛围池（V2-P2-11E）→ 抽取结果里不可能出现
     const seen = new Set<string>();
     for (let i = 0; i < 200; i++) {
       seen.add(pickAmbient(manifest, Math.random).clipId);

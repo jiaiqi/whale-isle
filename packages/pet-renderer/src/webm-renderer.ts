@@ -123,8 +123,9 @@ export class WebmVideoRenderer implements PetAvatarRenderer {
   }
 
   /** 播放任意单条 clip（T-M5-16 动作库预览：ambient 池条目不在槽位内，走此 API）。
-   *  与 play 同一条零黑帧链路；不写 activeAction（预览回落 idle 不受同动作短路影响）。 */
-  async playClip(clip: PetAvatarClip): Promise<void> {
+   *  与 play 同一条零黑帧链路；不传 action 时不写 activeAction（预览回落 idle 不受同动作短路影响）；
+   *  剧本通道传 action → 片段归属该语义槽位（V2-P2-11E）。 */
+  async playClip(clip: PetAvatarClip, action?: PetActionState): Promise<void> {
     if (!this.factory) throw new PetRendererError('NO_FACTORY', '缺少 videoFactory（真实工厂由 desktop-host 注入）');
     if (this.switching) return; // 预览不因并发切换抛错（静默让位）
     this.switching = true;
@@ -143,6 +144,10 @@ export class WebmVideoRenderer implements PetAvatarRenderer {
         this.options.host.detachVideo(this.active);
       }
       this.active = standby;
+      // V2-P2-11E：剧本片段要**归属到语义槽位**。否则 activeAction 停留在旧值，
+      // 醒来后 safePlayAction('idle') 会被「同动作短路」吃掉 → 舞台卡在末帧回不到 idle。
+      // 不传 action 时行为与既有单条预览**逐位不变**（不更新 activeAction/entry 缓存）。
+      if (action !== undefined) this.activeAction = action;
       this.ended.bind(standby, {
         loop: clip.loop,
         isCurrentEpoch: () => epoch === this.loadEpoch,

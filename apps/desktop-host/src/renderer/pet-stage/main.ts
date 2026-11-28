@@ -4,7 +4,7 @@
  */
 import { createActionCooldownTable, createScriptPlayer, handleScriptEnded, mergePoseEffects, normalizePoseEffect, pickWeightedDistinct, PoseSkinRenderer, resolveMirrorAllowed, SpritesheetRenderer, WebmVideoRenderer, pickAmbient, poseEffectOffsets, poseEffectSvg, spriteFrameIndex, spriteFrameRect, type RendererHost, type ScriptPlayer, type SpriteAudioController, type VideoFactory, type VideoHandle } from '@workbench/pet-renderer';
 import { classifyAutodriveReceipt, GAME_EVENT_ACTION_MAP, RICE_LEVEL_ACTION_MAP } from '@workbench/pet-renderer/emotion-map';
-import type { PetActionState, PetAvatarClip, PetBubbleKind, PetBubbleMood } from '@workbench/shared-protocol';
+import { PetActionStateSchema, type PetActionState, type PetAvatarClip, type PetBubbleKind, type PetBubbleMood } from '@workbench/shared-protocol';
 import { ALPHA_THRESHOLD, createAlphaProbe } from './alpha-probe';
 import { bubbleTick, createBubbleLifecycle, showBubble, speakerIdle, speechResult, speechStarted, type BubbleLifecycleState } from './bubble-lifecycle';
 import { createInteractionState, DIZZY_ACTIONS, dockEdgeFor, headPat, recordShake, setAsleep, settleWorkGrudge, shouldBlockWhileAsleep, shouldEnterPowerSaver, type ShakeContext } from './interaction';
@@ -362,10 +362,20 @@ const scriptPlayer: ScriptPlayer = createScriptPlayer({
   manifest: () => renderer.manifest,
   playClip: async (clip, script) => {
     try {
+      // V2-P2-11E：剧本段**独占舞台**——先取消待播的氛围回落计时器，
+      // 否则它会在 6s 后把剧片段顶成 idle，掐断「播完 → 续播」链路。
+      if (previewTimer !== null) {
+        clearTimeout(previewTimer);
+        previewTimer = null;
+      }
+      // V2-P2-11E：片段归属到剧本的语义槽位（契约层 actionState 是 string，
+      // 这里按契约枚举校验后再传给渲染器；不是合法槽位就不归属，保持原行为）。
+      const slot = PetActionStateSchema.safeParse(script.actionState);
+      const owner = slot.success ? slot.data : undefined;
       if (renderer instanceof SpritesheetRenderer) {
-        await renderer.playClip(clip);
+        await renderer.playClip(clip, owner);
       } else if (renderer instanceof WebmVideoRenderer) {
-        await renderer.playClip(clip);
+        await renderer.playClip(clip, owner);
       } else {
         throw new Error('POSE_SKIN_NO_CLIP_CHANNEL');
       }
@@ -1424,25 +1434,51 @@ const wakeUp = (): void => {
   if (!interaction.asleep) return;
   setAsleep(interaction, false);
   bridge.sleepState?.(dockedAgentId, false);
-  const startled = findSpecialClip(/打瞌睡被惊醒/);
-  if (startled !== null) {
-    playSleepTransition(startled, 2_000, () => { void renderer.play('idle').catch(() => undefined); });
-  } else {
+  // V2-P2-11E：移植 dsh-pet 睡眠状态机的「入睡被打断不播起来」语义——
+  // 当前还停在入睡过渡（ENTER 段没播完）就取消这次入睡，不播「起来」段。
+  const current = scriptPlayer.currentScript();
+  if (current?.kind === 'ENTER') {
+    // V2-P2-11E：入睡被打断 → 当前剧片段（ENTER 段）作废。
+    // 必须清掉剧本上下文：否则陈旧的 ENTER 剧本会在下一次「任意片段播完」时
+    // 误推进到 LOOP 段，把**清醒**的桌宠拉进睡眠循环。
+    activeScriptId = null;
     void renderer.play('idle').catch(() => undefined);
+    lastEventAt = Date.now();
+    return;
   }
-  lastEventAt = Date.now();
+  // 清单有睡眠三段剧本 → 走剧本通道（end 段播完 → 真实 ended → 自动回 idle）
+  void triggerScript('sleep_exit').then((handled) => {
+    if (handled) {
+      lastEventAt = Date.now();
+      return;
+    }
+    // 清单没有睡眠剧本 → 旧路径
+    const startled = findSpecialClip(/打瞌睡被惊醒/);
+    if (startled !== null) {
+      playSleepTransition(startled, 2_000, () => { void renderer.play('idle').catch(() => undefined); });
+    } else {
+      void renderer.play('idle').catch(() => undefined);
+    }
+    lastEventAt = Date.now();
+  });
 };
 const toggleSleep = (): void => {
   if (interaction.asleep) { wakeUp(); return; }
   setAsleep(interaction, true);
   bridge.sleepState?.(dockedAgentId, true);
   headPat(interaction);
-  const transition = findSpecialClip(/原地小憩沉眠|哈欠连天/);
-  if (transition !== null) {
-    playSleepTransition(transition, 2_500, () => { void renderer.play('sleep_mute').catch(() => undefined); });
-  } else {
-    void renderer.play('sleep_mute').catch(() => undefined);
-  }
+  // V2-P2-11E：清单有睡眠三段剧本 → 走剧本通道
+  // （start 段一次性播完 → 真实 ended → 自动接 loop 段）
+  void triggerScript('sleep_enter').then((handled) => {
+    if (handled) return;
+    // 清单没有睡眠剧本 → 旧路径（过渡片段 → sleep_mute 槽位）
+    const transition = findSpecialClip(/原地小憩沉眠|哈欠连天/);
+    if (transition !== null) {
+      playSleepTransition(transition, 2_500, () => { void renderer.play('sleep_mute').catch(() => undefined); });
+    } else {
+      void renderer.play('sleep_mute').catch(() => undefined);
+    }
+  });
 };
 /** 右键「戳一下」：自定义角色优先用自己的 pokePose，缺图才回退内置 rage_spray。 */
 const playPokePose = (): void => {
@@ -2035,6 +2071,9 @@ void bridge.appMeta().then((meta) => {
       resetEndedEvents: () => {
         endedProbeLog.length = 0;
       },
+      // V2-P2-11E：睡眠三段链路的真实用户路径（入睡 / 醒来）+ 当前睡眠态
+      toggleSleep: () => toggleSleep(),
+      sleepState: () => interaction.asleep,
       showBubbles(input: { thought: string; dialog: string }) {
         widgets?.showThought(input.thought);
         widgets?.showDialog(input.dialog);
@@ -2105,6 +2144,9 @@ void bridge.appMeta().then((meta) => {
 // ambient 空闲随机链：30s 无事件 → 自定义 idleActions 与内置氛围池混播 6s 回 idle（T-M6-55）
 const ambientLoop = setInterval(() => {
   if (shouldBlockWhileAsleep(interaction, 'ambient') || powerSaver) return;
+  // V2-P2-11E：剧本段独占舞台——氛围链不得抢台。
+  // 否则氛围片段会顶掉正在播的剧片段，「播完 → 续播」链路当场断掉。
+  if (activeScriptId !== null) return;
   if (Date.now() - lastEventAt < AMBIENT_IDLE_MS) return;
   if (previewTimer) return; // 预览播放中不抢
   const manifest = renderer.manifest;

@@ -357,6 +357,19 @@ describe('playClip 单条预览（T-M5-16）', () => {
     expect(walkShow).toBeDefined(); // 接管正常（walk 片上屏）
   });
 
+  it('剧本通道传入 action → 片段归属该语义槽位（V2-P2-11E）', async () => {
+    const { host, renderer, load } = makeRenderer(MANIFEST);
+    await load();
+    await renderer.play('idle');
+    await renderer.playClip(
+      { clipId: 'sleep-start', webmPath: 'webm/sleep-start.webm', loop: false, playbackRate: 1, fps: 24, weight: 1 },
+      'sleep_mute',
+    );
+    // 归属生效：activeAction 变成 sleep_mute（否则醒来后 idle 会被「同动作短路」吃掉）
+    expect(renderer.currentAction()).toBe('sleep_mute');
+    expect(host.ops).toContain('show(webm/sleep-start.webm)');
+  });
+
   it('加载失败：CLIP_PLAY_FAILED + 旧画面保留（detach 失败备片，绝不空屏）', async () => {
     const { host, renderer, load } = makeRenderer(MANIFEST, ['webm/ambient-bad.webm']);
     await load();

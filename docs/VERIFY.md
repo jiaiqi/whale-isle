@@ -686,3 +686,25 @@
 | V2-P2-11D 剧本三段接力真机观察 | `[REAL-DEVICE]` | ⏳ 未做——需带 `scripts` 的清单（睡眠 start/loop/end 三段）就位后，确认「ENTER 段播完自动接 LOOP 段、LOOP 段播完自动重播、ONE_SHOT 段播完回 idle」；当前小鲸清单 `scripts` 为空，行为走原路径 |
 | V2-P2-11 114 项动作清单 V2.0 原文 | — | 🔴 **缺失**，需 owner 提供；否则无法逐项编写 `PetActionScript` |
 | V2-P2-11D 视频生成 Provider 指定 | — | 🔴 **未指定**，需已授权 API / 凭据状态 / 首期预算上限 |
+
+## 2026-11-28 批次（V2-P2-11E 睡眠三段清单 + 全链路 REAL-DEVICE 验收）
+
+### Mock/沙盒验证已通过项
+
+| 项 | 等级 | 证据 | 日期 |
+| --- | --- | --- | --- |
+| V2-P2-11E 契约先行：剧本段位 `segmentRole` | `[SIMULATION]` | `PetActionScript` 增**可选** `segmentRole`（start/loop/end，与既有 `PetAvatarClip.segmentRole` 配对）→ 缺省 = 不参与分段编排、取槽位首个片段，**既有清单与全部既有角色行为逐位不变**；`pnpm gen:contracts` 已重生成契约 JSON Schema + `protocol_models.py`；shared-protocol 单测 **232/232** | 2026-11-28 |
+| V2-P2-11E 生成器：三段进同一槽位 + 三段剧本 | `[SIMULATION]` | `tools/scripts/gen-pet-manifest.mjs`：`sleep_mute` 槽位登记三段——**loop 段排首位且 weight=1**（槽位加权随机恒命中 → 旧路径 `renderer.play('sleep_mute')` 逐位不变）、start/end 段 weight=0（只由剧本通道按段位精确选中）；start/end 段同时**退出 ambientPool**（此前在 ambientPool 里 weight=0 → **永不播放**，正是「三段接力契约未闭环」的根因）；清单新增 `scripts` 三段剧本（ENTER/LOOP/EXIT，触发 `sleep_enter`/`sleep_loop`/`sleep_exit`，durationMs 10042 = ffprobe 实测）。清单规模：114 素材 → 11 槽位 / 39 clips + ambientPool 75 + scripts 3 | 2026-11-28 |
+| V2-P2-11E 运行时段位选择 | `[SIMULATION]` | `action-runtime.ts` 的 `clipOf()` 改为**段位感知**：按剧本 `segmentRole` 精确命中槽位内片段，缺省取槽位首个（既有行为不变）；`clipInSlot()` 支持 `fallback.clipId` 点名。新增单测：按段精确选中 / 无 segmentRole 取首个 / 槽位无该段回落首个 / 三段同槽位 ENTER→LOOP 接力。pet-renderer 全量 **316/316** | 2026-11-28 |
+| V2-P2-11E 宿主接线与移植语义 | `[SIMULATION]` | `pet-stage/main.ts`：`toggleSleep()` → `triggerScript('sleep_enter')`、`wakeUp()` → `triggerScript('sleep_exit')`（清单无剧本则**回落旧路径**）；**移植** dsh-pet `client/pet/card/sleep-machine.ts` 的三段接力骨架与「**入睡被打断不播 end**」语义（按本仓契约重写，非整段复制）；**鲸屿自研**三条：剧本段独占舞台（氛围链不抢台 + 剧本接管时取消待播的氛围回落计时器）、陈旧剧本上下文清理（否则清醒桌宠会被误推进进睡眠循环）、片段归属语义槽位（否则醒来后 `safePlayAction('idle')` 被「同动作短路」吃掉 → 舞台卡在末帧回不到 idle） | 2026-11-28 |
+
+### 待人类宿主真机验收项
+
+| 项 | 等级 | 状态 |
+| --- | --- | --- |
+| V2-P2-11E 睡眠三段全链路真机观察 | `[REAL-DEVICE]` | ✅ **已做**（2026-11-28 21:25~21:30，真实 Electron + 真实内置清单 + 真实 VP9-alpha WebM）——新增 `apps/desktop-host/e2e/pet-stage-sleep-chain.e2e.spec.ts`：入睡 → 舞台播「睡觉-开始」→ **真实 DOM `ended`**（耗时 >8.5s，媒体实长 10.042s）→ **自动**接「睡觉-循环」→ 醒来 → 舞台播「睡觉-起来」→ 真实 `ended` → **自动**回 idle「待机呼吸休闲」。断言读**舞台真实 `<video src>`**（不读内部状态冒充），播放速度 **1×**（不为了缩短验收时间而失真）。**反向对照**两条：删掉剧本 `segmentRole`（起手段选不中）与把入睡剧本改 `ONE_SHOT`（播完不接力）→ 各自命中「选段」「接力」环节，证明断言非空。整文件 **3/3 全绿**（49.08s），已接入 CI macOS job（三段 WebM 已入库 → 干净 checkout 可跑） |
+| V2-P2-11E 三段衔接观感 | `[REAL-DEVICE]` | ⏳ 未做——本轮只验「播哪段 / 何时接力」，**未**评估「衔接是否自然、是否穿帮」（需人工看片） |
+| V2-P2-11E「入睡被打断不播 end」真机专项 | `[REAL-DEVICE]` | ⏳ 未做——该移植语义只有代码路径与单测，E2E 未安排 10s 内打断的专项场景 |
+| V2-P2-11E 小星（Gemini 娘）清单三段 | `[REAL-DEVICE]` | ⏳ 未做——小星资产包未产出；本轮验的是**机制**成立，不是**小星素材**就绪 |
+| V2-P2-11 114 项动作清单 V2.0 原文 | — | 🔴 **缺失**，需 owner 提供 |
+| V2-P2-11E 视频生成 Provider 指定 | — | 🔴 **未指定**，需已授权 API / 凭据状态 / 首期预算上限 |

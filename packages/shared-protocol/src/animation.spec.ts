@@ -144,6 +144,43 @@ describe('V2-P2-11 动画契约', () => {
     expect(legacy.segmentRole).toBeUndefined();
   });
 
+  it('剧本可标注 segmentRole（V2-P2-11E：与 clip 段位配对）', () => {
+    const start = PetActionScriptSchema.parse({
+      scriptId: 'sleep-start',
+      characterId: 'char_gemini_astral',
+      actionState: 'sleep_mute',
+      kind: 'ENTER',
+      segmentRole: 'start',
+      semantic: '入睡过渡',
+      trigger: { event: 'sleep_enter', conditions: [] },
+      timeline: { durationMs: 10042, fps: 24, keyframes: [] },
+    });
+    expect(start.segmentRole).toBe('start');
+    expect(start.kind).toBe('ENTER');
+    // 缺省 = 该剧本不参与分段编排（既有剧本行为逐位不变）
+    const legacy = PetActionScriptSchema.parse({
+      scriptId: 's1',
+      characterId: 'char_gemini_astral',
+      actionState: 'idle',
+      kind: 'ONE_SHOT',
+      semantic: '测试动作',
+      trigger: { event: 'danmaku', conditions: [] },
+      timeline: { durationMs: 1000, fps: 24, keyframes: [] },
+    });
+    expect(legacy.segmentRole).toBeUndefined();
+    // 非法段位拒绝
+    expect(() => PetActionScriptSchema.parse({
+      scriptId: 's2',
+      characterId: 'char_gemini_astral',
+      actionState: 'idle',
+      kind: 'ONE_SHOT',
+      segmentRole: 'middle',
+      semantic: '非法段位',
+      trigger: { event: 'danmaku', conditions: [] },
+      timeline: { durationMs: 1000, fps: 24, keyframes: [] },
+    })).toThrow();
+  });
+
   it('视频 Provider 能力位诚实：尾帧锁定默认 false，不得凭空宣称', () => {
     const cap = MediaVideoProviderCapabilitySchema.parse({
       providerId: 'p1',

@@ -329,6 +329,23 @@ describe('createScriptPlayer：playScript 通道', () => {
     expect(noFallback.lastError).toBe('no-clip');
   });
 
+  it('fallback 点名 clipId → 精确命中该片段（V2-P2-11E）', async () => {
+    const played: string[] = [];
+    const player = createScriptPlayer({
+      manifest: () => manifestOf(
+        [script({ scriptId: 'f3', actionState: 'missing', fallback: { actionState: 'sleep_mute', clipId: '睡觉-起来' } })],
+        [{ actionState: 'sleep_mute', clips: [clip('睡觉-循环'), clip('睡觉-起来')] }],
+      ),
+      playClip: async (c) => { played.push(c.clipId); },
+      cooldown: createActionCooldownTable(),
+      now: () => 0,
+    });
+    expect((await player.trigger('danmaku'))?.scriptId).toBe('f3');
+    // 点名命中「睡觉-起来」而不是槽位首个「睡觉-循环」
+    expect(played).toEqual(['睡觉-起来']);
+    expect(player.lastError).toBe('fallback-used');
+  });
+
   it('播放失败 → 不记冷却、lastError 如实回填', async () => {
     const table = createActionCooldownTable();
     const player = createScriptPlayer({
@@ -547,5 +564,87 @@ describe('handleScriptEnded：播完自动续播', () => {
     expect(h.played).toEqual(['enter-1']);
     expect(await h.run()).toBe('none');
     expect(h.idles).toBe(0);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// 6. segment 感知的片段选择（V2-P2-11E 睡眠三段）
+// ─────────────────────────────────────────────────────────────────────────
+describe('segmentRole：分段接力的片段选择', () => {
+  /** 睡眠三段槽位：loop 段排首位（weight 1），start/end 段 weight 0。 */
+  const sleepManifest = (): PetAvatarManifest =>
+    manifestOf(
+      [
+        script({ scriptId: 'sleep-start', kind: 'ENTER', segmentRole: 'start', actionState: 'sleep_mute' }),
+        script({ scriptId: 'sleep-loop', kind: 'LOOP', segmentRole: 'loop', actionState: 'sleep_mute' }),
+        script({ scriptId: 'sleep-end', kind: 'EXIT', segmentRole: 'end', actionState: 'sleep_mute' }),
+      ],
+      [
+        {
+          actionState: 'sleep_mute',
+          clips: [
+            { ...clip('睡觉-循环'), segmentRole: 'loop', kind: 'LOOP' },
+            { ...clip('睡觉-开始'), segmentRole: 'start', kind: 'ENTER', loop: false, weight: 0 },
+            { ...clip('睡觉-起来'), segmentRole: 'end', kind: 'EXIT', loop: false, weight: 0 },
+          ],
+        },
+      ],
+    );
+
+  const playerOf = (manifest: PetAvatarManifest, played: string[]): ReturnType<typeof createScriptPlayer> =>
+    createScriptPlayer({
+      manifest: () => manifest,
+      playClip: async (c) => {
+        played.push(c.clipId);
+      },
+      cooldown: createActionCooldownTable(),
+      now: () => 0,
+    });
+
+  it('按剧本 segmentRole 精确选中对应片段（三段各归其位）', async () => {
+    const played: string[] = [];
+    const player = playerOf(sleepManifest(), played);
+    await player.playById('sleep-start');
+    await player.playById('sleep-loop');
+    await player.playById('sleep-end');
+    expect(played).toEqual(['睡觉-开始', '睡觉-循环', '睡觉-起来']);
+  });
+
+  it('剧本无 segmentRole → 取槽位首个片段（既有行为逐位不变）', async () => {
+    const played: string[] = [];
+    const manifest = manifestOf([script({ scriptId: 'plain', actionState: 'sleep_mute' })], [
+      {
+        actionState: 'sleep_mute',
+        clips: [
+          { ...clip('睡觉-循环'), segmentRole: 'loop' },
+          { ...clip('睡觉-开始'), segmentRole: 'start' },
+        ],
+      },
+    ]);
+    await playerOf(manifest, played).playById('plain');
+    expect(played).toEqual(['睡觉-循环']);
+  });
+
+  it('槽位内没有该 segmentRole 的片段 → 回落到槽位首个片段（不报错）', async () => {
+    const played: string[] = [];
+    const manifest = manifestOf([script({ scriptId: 's', segmentRole: 'end', actionState: 'sleep_mute' })], [
+      {
+        actionState: 'sleep_mute',
+        clips: [{ ...clip('睡觉-循环'), segmentRole: 'loop' }],
+      },
+    ]);
+    await playerOf(manifest, played).playById('s');
+    expect(played).toEqual(['睡觉-循环']);
+  });
+
+  it('三段同槽位 → ENTER 段播完能按同 actionState 找到 LOOP 段接力', () => {
+    const manifest = sleepManifest();
+    const enter = manifest.scripts.find((s) => s.scriptId === 'sleep-start');
+    const loop = manifest.scripts.find((s) => s.scriptId === 'sleep-loop');
+    expect(enter?.actionState).toBe(loop?.actionState);
+    expect(decideScriptCue({ script: enter ?? null, scripts: manifest.scripts })).toEqual({
+      kind: 'advance',
+      scriptId: 'sleep-loop',
+    });
   });
 });

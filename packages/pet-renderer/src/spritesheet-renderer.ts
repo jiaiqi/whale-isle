@@ -136,10 +136,12 @@ export class SpritesheetRenderer implements PetAvatarRenderer {
     await this.switchTo(clip, action);
   }
 
-  /** 动作库预览/空闲氛围池（不写 activeAction，保持后续 play 可接管） */
-  async playClip(clip: PetAvatarClip): Promise<void> {
+  /** 动作库预览/空闲氛围池（不传 action 时不写 activeAction，保持后续 play 可接管；
+   *  剧本通道传 action → 片段归属该语义槽位，V2-P2-11E） */
+  async playClip(clip: PetAvatarClip, action?: PetActionState): Promise<void> {
     if (this.switching) return;
-    await this.switchTo(clip, null);
+    // V2-P2-11E：剧本片段归属语义槽位（不传 action 时与既有预览行为逐位不变）
+    await this.switchTo(clip, action ?? null);
   }
 
   squashPoseAt(tMs: number, impact = 1): SquashPose {

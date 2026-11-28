@@ -161,6 +161,18 @@ export const PetActionScriptSchema = z.object({
   actionState: z.string().min(1),
   /** 播放类型 */
   kind: PetActionKindSchema,
+  /**
+   * 分段接力中的角色（V2-P2-11E）。
+   *
+   * ★ 与 `PetAvatarClip.segmentRole` 配对：剧本声明「我是哪一段」，
+   *   槽位里的片段声明「我是哪一段」，运行时据此**精确选中**对应片段。
+   *
+   * 背景（dsh-pet 睡眠三段）：start / loop / end 三段素材齐备，但同属一个语义槽位，
+   *   靠「取槽位第一个 clip」无法区分三段——必须显式标段。
+   *
+   * 语义：缺省 = 该剧本不参与分段编排（取槽位首个片段，与既有行为逐位一致）。
+   */
+  segmentRole: AnimationSegmentRoleSchema.optional(),
   /** 动作语义（人话描述这个动作在演什么） */
   semantic: z.string().min(1),
   /** 触发条件 */

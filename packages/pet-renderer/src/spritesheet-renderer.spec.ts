@@ -70,6 +70,21 @@ describe('SpritesheetRenderer', () => {
     expect(f.events.indexOf('show:file:///amb.webp')).toBeLessThan(f.events.indexOf('detach:file:///idle.webp'));
   });
 
+  it('剧本通道传入 action → 片段归属该语义槽位（V2-P2-11E）', async () => {
+    const f = fakes();
+    const surfaceFactory = (src: string): VideoHandle => ({
+      src,
+      play: async () => undefined,
+      pause: () => undefined,
+      detach: () => undefined,
+    });
+    const renderer = new SpritesheetRenderer({ host: f.host, surfaceFactory, audio: f.audio, sfxVolume: 0.7 });
+    await renderer.load(manifest);
+    await renderer.play('idle');
+    await renderer.playClip({ ...manifest.ambientPool[0]!, loop: false, playbackRate: 1, fps: 12 }, 'sleep_mute');
+    expect(renderer.currentAction()).toBe('sleep_mute');
+  });
+
   it('speaker 发言时原声 duck 到 15%，关闭音效后静音；发言结束恢复', async () => {
     const f = fakes();
     const renderer = new SpritesheetRenderer({
