@@ -30,9 +30,12 @@ import {
   evaluateBudgetGate,
   isQuotaExhausted,
   listBatches,
+  matchActionByFileName,
   planBatch,
   readActionList,
   registerMediaBudgetIpc,
+  sanitizeFileNamePart,
+  suggestFileName,
 } from './media-budget-host';
 import type { XiaoxingActionList } from './xiaoxing-prompt-export';
 
@@ -398,5 +401,76 @@ describe('V2-P2-11P IPC 装配', () => {
     const result = handler({}, { platformId: 'doubao', batchIds: ['B0-管线验证'], ledgerEntry: entry() });
     expect(result.ok).toBe(false);
     expect(result.error).toBeTruthy();
+  });
+});
+
+describe('V2-P2-11R 按文件名反查动作', () => {
+  it('建议文件名 = 3 位序号 + 规范化显示名（不含扩展名，Owner 保留原扩展名）', () => {
+    expect(suggestFileName(2, '螃蟹式横挪', '')).toBe('002-螃蟹式横挪');
+    expect(suggestFileName(114, '星辰吐泡泡特效', '.mp4')).toBe('114-星辰吐泡泡特效.mp4');
+  });
+
+  it('文件名非法字符被替换、首尾空白与开头的点被去掉', () => {
+    expect(sanitizeFileNamePart('a/b\\c:d*e?f"g<h>i|j')).toBe('a-b-c-d-e-f-g-h-i-j');
+    expect(sanitizeFileNamePart('  前后空白  ')).toBe('前后空白');
+    expect(sanitizeFileNamePart('...开头有点')).toBe('开头有点');
+  });
+
+  it('按约定文件名能反查到动作', () => {
+    const list = readActionList(REAL_LIST_PATH);
+    const hit = matchActionByFileName(list, '/tmp/out/002-螃蟹式横挪.mp4');
+    expect(hit?.actionId).toBe('螃蟹走路');
+    expect(hit?.displayName).toBe('螃蟹式横挪');
+    expect(hit?.index).toBe(2);
+  });
+
+  it('容忍平台自己加的后缀，但序号必须与显示名严格对应（同名不同序号不误配）', () => {
+    const list = readActionList(REAL_LIST_PATH);
+    expect(matchActionByFileName(list, '/tmp/out/002-螃蟹式横挪_1.mp4')?.actionId).toBe('螃蟹走路');
+    expect(matchActionByFileName(list, '/tmp/out/112-螃蟹式横挪.mp4')).toBeNull();
+  });
+
+  it('匹配不上就返回 null（**绝不猜**）', () => {
+    const list = readActionList(REAL_LIST_PATH);
+    expect(matchActionByFileName(list, '/tmp/out/doubao_20240101.mp4')).toBeNull();
+    expect(matchActionByFileName(list, '/tmp/out/999-不存在.mp4')).toBeNull();
+    expect(matchActionByFileName(list, '')).toBeNull();
+  });
+
+  it('作业单每条都带建议文件名', () => {
+    const result = planBatch({
+      actionList: readActionList(REAL_LIST_PATH),
+      request: request({ batchIds: ['B0-管线验证'], estimatedCostPerJobUsd: 0.5 }),
+      now: 1,
+      planId: 'plan-test',
+      compile: fakeCompile,
+    });
+    const names = result.plan?.items.map((item) => item.suggestedFileName) ?? [];
+    expect(names).toHaveLength(5);
+    // 闭环断言：作业单给出的建议文件名**一定能反查回同一个动作**
+    const list = readActionList(REAL_LIST_PATH);
+    for (const name of names) {
+      const hit = matchActionByFileName(list, '/tmp/out/' + name + '.mp4');
+      expect(hit).not.toBeNull();
+    }
+    expect(matchActionByFileName(list, '/tmp/out/002-螃蟹式横挪.mp4')?.actionId).toBe('螃蟹走路');
+  });
+
+  it('IPC pet:match-action：命中返回动作，未命中返回空串，缺路径如实报错', () => {
+    registerMediaBudgetIpc({
+      actionListPath: REAL_LIST_PATH,
+      provenancePath: REAL_PROVENANCE_PATH,
+      petAssetsRoot: REAL_ASSETS_ROOT,
+    });
+    const handler = vi.mocked(ipcMain.handle).mock.calls[1]?.[1] as (e: unknown, input: unknown) => { ok: boolean; actionId?: string; error?: string };
+    const hit = handler({}, { filePath: '/tmp/out/002-螃蟹式横挪.mp4' });
+    expect(hit.ok).toBe(true);
+    expect(hit.actionId).toBe('螃蟹走路');
+    const miss = handler({}, { filePath: '/tmp/out/random.mp4' });
+    expect(miss.ok).toBe(true);
+    expect(miss.actionId).toBe('');
+    const empty = handler({}, '');
+    expect(empty.ok).toBe(false);
+    expect(empty.error).toBeTruthy();
   });
 });

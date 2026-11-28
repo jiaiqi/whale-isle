@@ -920,6 +920,12 @@ export const MediaBatchPlanItemSchema = z.object({
   })),
   /** 生成规格（画幅 / fps / 时长 / 归一化 / 编码等） */
   spec: z.record(z.string(), z.unknown()),
+  /**
+   * 建议文件名（Owner 在平台下载后按此重命名）。
+   * 11L 导入时按文件名**反查**动作——批量生产 114 项时，
+   * 「从下拉里手工找动作」是最容易错的一步，改名比选对更不容易出错。
+   */
+  suggestedFileName: z.string().min(1),
 });
 export type MediaBatchPlanItem = z.infer<typeof MediaBatchPlanItemSchema>;
 

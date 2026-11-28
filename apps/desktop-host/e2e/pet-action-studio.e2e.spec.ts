@@ -465,4 +465,38 @@ describe.skipIf(!HAS_FFMPEG)('[E2E-HOST] V2-P2-11K/L 工坊视频动作注册（
     expect(afterUsage).toContain('剩余预算 7.5 USD');
     expect(afterUsage).toContain('剩余件数 15');
   });
+
+  it('按文件名反查动作：约定文件名自动匹配动作，匹配不上就如实说不猜', { timeout: 180_000 }, async () => {
+    const electronApp = app;
+    if (electronApp === null) throw new Error('Electron 未启动');
+    const page = await waitForWindow(electronApp, 'director');
+
+    await page.click('[data-tab="pet"]');
+    await page.waitForSelector('[data-pet-studio]', { timeout: 15_000 });
+    await page.click('[data-pet-studio-tab="video"]');
+    await page.waitForSelector('[data-media-candidate-panel]', { timeout: 15_000 });
+
+    // ① 填入作业单的约定文件名 → 失焦 → 自动匹配动作（不用从 114 项下拉里手工挑）
+    await page.fill('[data-media-source-path]', '/tmp/xiaoxing-out/002-螃蟹式横挪.mp4');
+    await page.locator('[data-media-source-path]').blur();
+    await page.waitForFunction(
+      () => document.querySelector('[data-media-action]')?.value === '螃蟹走路',
+      { timeout: 15_000 },
+    );
+    expect(await page.locator('[data-media-action]').inputValue()).toBe('螃蟹走路');
+    const note = await page.locator('[data-media-action-match-note]').innerText();
+    expect(note).toContain('自动匹配');
+    expect(note).toContain('螃蟹式横挪');
+
+    // ② **匹配不上就如实说不猜**（平台默认文件名 → 不预填、不覆盖已有选择）
+    await page.fill('[data-media-source-path]', '/tmp/xiaoxing-out/doubao_20240101.mp4');
+    await page.locator('[data-media-source-path]').blur();
+    await page.waitForFunction(
+      () => document.querySelector('[data-media-action-match-note]')?.textContent?.includes('未匹配到清单') === true,
+      { timeout: 15_000 },
+    );
+    const missNote = await page.locator('[data-media-action-match-note]').innerText();
+    expect(missNote).toContain('不猜');
+    expect(await page.locator('[data-media-action]').inputValue()).toBe('螃蟹走路');
+  });
 });

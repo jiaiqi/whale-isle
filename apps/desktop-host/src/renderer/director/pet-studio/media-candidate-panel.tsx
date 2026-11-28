@@ -110,6 +110,8 @@ export function MediaCandidatePanel(props: {
   const [fps, setFps] = useState('24');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // V2-P2-11R：按文件名反查动作的结果提示（匹配不上就如实说匹配不上，绝不猜）
+  const [matchNote, setMatchNote] = useState<string | null>(null);
 
   const reloadJobs = useCallback(async (): Promise<void> => {
     if (characterId === '') return;
@@ -139,10 +141,32 @@ export function MediaCandidatePanel(props: {
     if (item.kind === 'LOOP') setDurationMs('10042');
   };
 
+  /**
+   * V2-P2-11R：按约定文件名反查动作 → 自动预填。
+   * 批量生产 114 项时，「从 114 项下拉里手工找」是最容易错的一步。
+   * **匹配不上就如实说匹配不上**，绝不猜一个动作顶上。
+   */
+  const matchByPath = async (path: string): Promise<void> => {
+    try {
+      const matched = await window.directorBridge.petMatchAction(path);
+      if (matched.ok && matched.actionId !== undefined && matched.actionId !== '') {
+        setActionId(matched.actionId);
+        setMatchNote('已按文件名自动匹配到「' + (matched.displayName ?? matched.actionId) + '」——如不对请手工改');
+        const item = catalog.find((entry) => entry.actionId === matched.actionId);
+        if (item?.kind === 'LOOP') setDurationMs('10042');
+      } else {
+        setMatchNote('文件名未匹配到清单（需形如「002-螃蟹式横挪」），请手工选择动作——不猜');
+      }
+    } catch {
+      setMatchNote('文件名匹配失败，请手工选择动作');
+    }
+  };
+
   const pickFile = async (): Promise<void> => {
     const res = await window.directorBridge.petActionPickVideo();
     if (!res.ok || res.path === undefined) return;
     setSourcePath(res.path);
+    await matchByPath(res.path);
   };
 
   const submit = async (): Promise<void> => {
@@ -277,7 +301,8 @@ export function MediaCandidatePanel(props: {
               <input
                 data-media-source-path
                 value={sourcePath}
-                onChange={(event) => setSourcePath(event.target.value)}
+                onChange={(event) => { setSourcePath(event.target.value); }}
+                onBlur={(event) => { void matchByPath(event.target.value); }}
                 placeholder="绝对路径"
                 className="min-w-0 flex-1 rounded-xl px-3 py-1.5 text-[12px] outline-none"
                 style={{ border: '1px solid var(--stroke-2)', background: 'var(--bg-elev)', color: 'var(--text-1)' }}
@@ -304,6 +329,14 @@ export function MediaCandidatePanel(props: {
                 </option>
               ))}
             </select>
+            {matchNote !== null && (
+              <p data-media-action-match-note className="mt-1 text-[10.5px]" style={{ color: 'var(--text-3)' }}>
+                {matchNote}
+              </p>
+            )}
+            <p className="mt-0.5 text-[10.5px]" style={{ color: 'var(--text-3)' }}>
+              批量生成时按作业单的「建议文件名」改名（如 002-螃蟹式横挪.mp4），选文件即可自动匹配动作。
+            </p>
           </label>
 
           {/* V2-P2-11N：选中动作后直接给出该动作的提示词包（复制到外部平台生成） */}

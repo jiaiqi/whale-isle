@@ -631,6 +631,11 @@ export interface DirectorBridge {
    */
   petBatchPlan(input: unknown): Promise<import('../../main/media-budget-host').MediaBatchPlanResponse>;
   /**
+   * V2-P2-11R：按文件名反查动作（用于手动导入时自动预填动作）。
+   * **匹配不上就如实返回空**，绝不猜。
+   */
+  petMatchAction(input: unknown): Promise<import('../../main/media-budget-host').MediaActionMatchResponse>;
+  /**
    * V2-P2-11L：手动导入视频（处理段）——探测 → 抠像 → 归一化 → 转码 → **像素级 alpha 实测**
    * → 落成候选资产（带实测报告），复用人工审核链路。
    * **不发起任何生成调用**：只处理用户从外部平台带回的产物。

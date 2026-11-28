@@ -240,6 +240,7 @@ describe('shared-protocol V2-P2-11P 预算闸门与生产计划契约', () => {
         mirrorAllowed: false,
         prompt: '主提示词正文',
         negativePrompt: '负面词正文',
+        suggestedFileName: '002-螃蟹式横挪',
         references: [{ id: 'anchor', usage: '身份锚', sha256: 'abc123', fileUrl: 'file:///tmp/anchor.png' }],
         spec: { fps: 24, durationMs: 10042 },
       },

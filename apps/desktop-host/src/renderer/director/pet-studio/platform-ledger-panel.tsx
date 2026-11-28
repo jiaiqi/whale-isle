@@ -722,6 +722,7 @@ function BatchPlanGate(props: {
                 <span style={{ color: 'var(--text-3)' }}>
                   {' '}· {item.batch} · {item.durationMs}ms · {item.fps}fps · 预估 {item.estimatedCostUsd} USD
                   {' '}· 参考图 {item.references.length} 张
+                  {' '}· 建议改名 {item.suggestedFileName}（保留原扩展名 → 导入时自动匹配动作）
                 </span>
               </summary>
               <div className="mt-1.5 flex flex-col gap-1">

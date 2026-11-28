@@ -126,6 +126,52 @@ export function listBatches(actionList: XiaoxingActionList): Array<{ batchId: st
   return Array.from(counts.entries()).map(([batchId, itemCount]) => ({ batchId, itemCount }));
 }
 
+/** 文件系统非法字符（取 Windows 最严的一组） */
+const ILLEGAL_FILE_CHARS = /[\\/:*?"<>|]/g;
+
+/** 规范化文件名片段：保留中文，去掉非法字符、折叠空白、去掉开头的点 */
+export function sanitizeFileNamePart(text: string): string {
+  return String(text)
+    .replace(ILLEGAL_FILE_CHARS, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^\.+/, '')
+    .slice(0, 60);
+}
+
+/** 约定文件名：<3 位序号>-<规范化显示名>.<ext> */
+export function suggestFileName(index: number, displayName: string, ext: string): string {
+  const seq = String(index).padStart(3, '0');
+  const safe = sanitizeFileNamePart(displayName);
+  const suffix = ext.trim().replace(/^\./, '');
+  return seq + '-' + safe + (suffix === '' ? '' : '.' + suffix);
+}
+
+/**
+ * 按文件名**反查**动作。
+ *
+ * 只认「3 位序号前缀 + 该序号对应的显示名」这一种形态——**绝不模糊猜**。
+ * 平台下载的文件名常带自己的后缀（如 _1、_final），因此允许其后缀，
+ * 但序号必须与显示名严格对应：112-同名 不会误配到 012。
+ *
+ * 返回 null = 文件名不来自本仓作业单，如实让 Owner 手工选动作。
+ */
+export function matchActionByFileName(
+  actionList: XiaoxingActionList,
+  filePath: string,
+): { actionId: string; displayName: string; index: number } | null {
+  const base = filePath.split(/[\\/]/).pop() ?? '';
+  const stem = base.replace(/\.[^.]+$/, '');
+  const matched = /^(\d{3})-/.exec(stem);
+  if (!matched) return null;
+  const index = Number(matched[1]);
+  const item = actionList.items.find((entry) => entry.index === index);
+  if (!item) return null;
+  const prefix = matched[1] + '-' + sanitizeFileNamePart(item.displayName);
+  if (!stem.startsWith(prefix)) return null;
+  return { actionId: item.actionId, displayName: item.displayName, index };
+}
+
 /**
  * 单条动作的生成作业（编译好的提示词包）。
  *
@@ -191,6 +237,8 @@ export function planBatch(input: BatchPlanInput): BatchPlanResult {
       negativePrompt: job.negativePrompt,
       references: job.references,
       spec: job.spec,
+      // 建议文件名主干（不含扩展名：Owner 保留平台下载的原始扩展名即可）
+      suggestedFileName: suggestFileName(item.index, item.displayName, ''),
     };
   });
 
@@ -218,6 +266,15 @@ export function readActionList(actionListPath: string): XiaoxingActionList {
     throw new Error('动作清单格式异常：items 为空');
   }
   return parsed;
+}
+
+/** 按文件名反查动作的响应（actionId 为空串 = 未匹配，如实让 Owner 手工选） */
+export interface MediaActionMatchResponse {
+  ok: boolean;
+  actionId?: string;
+  displayName?: string;
+  index?: number;
+  error?: string;
 }
 
 /** IPC 响应 */
@@ -289,6 +346,23 @@ export function registerMediaBudgetIpc(options: MediaBudgetHostOptions): void {
         compile,
       });
       return { ok: true, decision: result.decision, plan: result.plan, batches };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  });
+
+  // 按文件名反查动作（11R）：批量生产 114 项时，「从下拉里手工找动作」最易错——
+  // 改成按约定文件名反查；**匹配不上就如实说匹配不上，绝不猜**。
+  ipcMain.handle('pet:match-action', (_e, rawInput: unknown): MediaActionMatchResponse => {
+    try {
+      const filePath = typeof rawInput === 'string'
+        ? rawInput
+        : String((rawInput as { filePath?: unknown } | null | undefined)?.filePath ?? '');
+      if (filePath.trim() === '') return { ok: false, error: '缺少文件路径' };
+      const actionList = readActionList(options.actionListPath);
+      const matched = matchActionByFileName(actionList, filePath);
+      if (matched === null) return { ok: true, actionId: '', displayName: '', index: 0 };
+      return { ok: true, ...matched };
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }

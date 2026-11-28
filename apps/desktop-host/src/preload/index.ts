@@ -125,6 +125,8 @@ contextBridge.exposeInMainWorld('directorBridge', {
   petActionPrompt: (actionId: string): Promise<unknown> => ipcRenderer.invoke('pet:action-prompt', actionId),
   // V2-P2-11P：批量生成预检（预算闸门 + 生产计划；**不调用任何平台、不产生费用**）
   petBatchPlan: (input: unknown): Promise<unknown> => ipcRenderer.invoke('pet:batch-plan', input),
+  // V2-P2-11R：按文件名反查动作（匹配不上就如实说匹配不上，绝不猜）
+  petMatchAction: (input: unknown): Promise<unknown> => ipcRenderer.invoke('pet:match-action', input),
   // 饭碗档位（D16）：投喂与余额查询（autodrive 扣米在主进程）
   riceFeed: (grains: number): Promise<{ ok: boolean; balance: number }> => ipcRenderer.invoke('rice:feed', grains),
   riceStatus: (): Promise<{ balance: number; budget: number; consumedToday: number; level: string }> => ipcRenderer.invoke('rice:status'),
