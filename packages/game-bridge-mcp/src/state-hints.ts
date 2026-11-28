@@ -461,6 +461,25 @@ export function extractEnvironmentHints(
     urgent.push(`最近 ${emptyClears} 次 clear_area 都返回「区域内没有可以清理的东西」：这块地现在确实没有杂物，换尺寸/加 include_trees 也一样，别再清；要做别的事`);
   }
 
+  // ── till_area 说「先 clear_area」、clear_area 说「没东西可清」= 互相甩锅 ────────
+  // 真机 2026-11-29 第2年春7 12:50：连续 3 次 till_area 回执
+  //   「先清理了区域里的杂物：区域内没有可以清理的东西。区域内没有可以开垦的空地：
+  //    15 格有杂草、石头、树枝或长草（先 clear_area），4 格是不能开垦的地面」
+  // 而同一时段 clear_area 回执是「区域内没有可以清理的东西」。
+  // 两条回执**互相矛盾**：一边说有 15 格杂草要清，一边说没东西可清。
+  // 模型于是 clear_area / till_area 来回试，白烧时间。
+  //
+  // 真实情况多半是：**clear_area 的范围没覆盖 till_area 要开垦的那几格**，
+  // 或者那几格是「不能开垦的地面」（路/水/房子旁）。回执已经把格数写清楚了。
+  // 这里只陈述这个矛盾与两个真实数字，不替模型选动作。
+  const tillWantsClear = /先清理了区域里的杂物[\s\S]{0,160}?(\d+)\s*格有杂草[^\n]{0,80}?(\d+)\s*格是不能开垦/.exec(recentReceipts.slice(-10).join('\n'));
+  const clearSaysNothing = /clear_area[\s\S]{0,40}区域内没有可以清理的东西/.test(recentReceipts.slice(-10).join('\n'));
+  if (tillWantsClear !== null && clearSaysNothing) {
+    const weeds = tillWantsClear[1] ?? '';
+    const blocked = tillWantsClear[2] ?? '';
+    mustFacts.push(`两条回执在互相甩锅：till_area 说「${weeds} 格有杂物要先 clear_area」，clear_area 却说「没有可以清理的东西」——多半是清的范围没覆盖要开垦的那几格，或那 ${blocked} 格是不能开垦的地面（路/水/房子旁）。别再 clear_area/till_area 来回试，先换个位置开垦`);
+  }
+
   if (/背包满了，地上的[\s\S]*捡不起来/.test(last3Receipts)) {
     urgent.push('背包0空位无法捡矿：先回 Farm 调 tidy_backpack({"purpose":"mine"}) 或存/出货腾格');
   }
@@ -1102,9 +1121,19 @@ export function extractEnvironmentHints(
   const toolsInBag = bag === null ? null : TOOL_WORDS.filter((t) => inBag(t));
   // 只在**最近一条回执刚撞了工具缺失**时才给（否则属泛泛提醒，会白占 240 字预算把
   // 「买不起」「少挖几层」这些同样重要的必须项挤掉——实测一次就红了 2 个既有断言）。
-  const justHitTool = toolMiss !== null || /背包里没有工具/.test(recentReceipts[recentReceipts.length - 1] ?? '');
+  // 判据包含两种回执形态：①「背包里没有工具"axe"」（use_tool）②「没有锄头」/「没有水壶」
+  // （till_area / water_crops）——后者没有引号，单独一条正则抓。
+  const toolMissBare = /(?:失败[：:]\s*)?没有(锄头|水壶|鱼竿|斧头|十字镐|喷壶|镰刀)(?![^\n]{0,10}有)/.exec(
+    recentReceipts[recentReceipts.length - 1] ?? '',
+  );
+  const justHitTool = toolMiss !== null || toolMissBare !== null
+    || /背包里没有工具/.test(recentReceipts[recentReceipts.length - 1] ?? '');
   if (justHitTool && bag !== null && (toolsInBag?.length ?? 0) === 0) {
     mustFacts.push('背包里一件工具都没有（斧头/镐/锄/喷壶/鱼竿）：先 list_chests + take_items 取回再干活');
+  } else if (toolMissBare !== null && bag !== null) {
+    // 只缺这一件（比如有斧头但没锄头）：点名缺哪件 + 去哪拿
+    const need = toolMissBare[1] ?? '';
+    mustFacts.push(`「${need}」不在背包里（回执说没有${need}）：这工具多半被 tidy_backpack 收进箱子了，先 list_chests 找到并 take_items 取回，再做要用${need}的活`);
   }
   if (toolMiss !== null) {
     const asked = String(toolMiss[1]);

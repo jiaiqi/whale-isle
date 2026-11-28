@@ -591,6 +591,34 @@ describe('extractEnvironmentHints', () => {
     expect(noCoord).not.toContain('planUpdate.remove');
   });
 
+  it('till_area 说「先 clear_area」而 clear_area 说「没东西可清」→ 点出互相甩锅', () => {
+    const state = '时间：第2年春7日 12:50\n金钱：722g  体力：200/270  生命：120/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 斧头\n背包空位：5 个（共 24 格）';
+    const hints = extractEnvironmentHints(state, 12 * 60 + 50, [
+      'COMPLETED clear_area: 成功：区域内没有可以清理的东西',
+      'FAILED till_area: 失败：先清理了区域里的杂物：区域内没有可以清理的东西。区域内没有可以开垦的空地：15 格有杂草、石头、树枝或长草（先 clear_area），4 格是不能开垦的地面（路、水、房子旁边、地图外）',
+    ]);
+    expect(hints).toContain('互相甩锅');
+    expect(hints).toContain('15 格有杂物');
+    expect(hints).toContain('4 格是不能开垦');
+    // 没有 clear_area「没东西可清」这条时不点矛盾（否则是诬告）
+    const onlyTill = extractEnvironmentHints(state, 12 * 60 + 50, [
+      'FAILED till_area: 失败：先清理了区域里的杂物：区域内没有可以开垦的空地：15 格有杂草、石头、树枝或长草（先 clear_area），4 格是不能开垦的地面',
+    ]);
+    expect(onlyTill).not.toContain('互相甩锅');
+  });
+
+  it('「没有锄头/水壶」这类无引号的工具缺失也要点名（第 15 笔只覆盖了带引号的形态）', () => {
+    const state = '时间：第2年春7日 12:50\n金钱：722g  体力：200/270  生命：120/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 斧头\n2: 十字镐\n背包空位：5 个（共 24 格）';
+    const hints = extractEnvironmentHints(state, 12 * 60 + 50, ['FAILED till_area: 失败：没有锄头']);
+    expect(hints).toContain('「锄头」不在背包里');
+    expect(hints).toContain('take_items 取回');
+    // 背包里一件工具都没有 → 走「一件工具都没有」那条，不重复说
+    const noneState = state.replace('1: 斧头\n2: 十字镐', '1: 木材 x5');
+    const none = extractEnvironmentHints(noneState, 12 * 60 + 50, ['FAILED till_area: 失败：没有锄头']);
+    expect(none).toContain('一件工具都没有');
+    expect(none).not.toContain('「锄头」不在背包里');
+  });
+
   it('刚被拒的那一件就点名作废（不要求撞两次）——春7 刘易斯木材两次', () => {
     const state = '时间：第2年春7日 12:10\n金钱：722g  体力：200/270  生命：120/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 木材 x20\n背包空位：5 个（共 24 格）';
     const hints = extractEnvironmentHints(state, 12 * 60 + 10, [
