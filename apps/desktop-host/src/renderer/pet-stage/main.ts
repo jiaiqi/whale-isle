@@ -2,7 +2,7 @@
  * pet-stage 渲染层装配（T-M1-02）：WebmVideoRenderer + alpha 穿透探针 + 拖拽甩抛。
  * 注意：webm 资产不入库（DEV_ONLY_NON_COMMERCIAL），未放置资产时舞台为透明空窗——属预期。
  */
-import { mergePoseEffects, normalizePoseEffect, PoseSkinRenderer, resolveMirrorAllowed, SpritesheetRenderer, WebmVideoRenderer, pickAmbient, poseEffectOffsets, poseEffectSvg, spriteFrameIndex, spriteFrameRect, type RendererHost, type SpriteAudioController, type VideoFactory, type VideoHandle } from '@workbench/pet-renderer';
+import { createActionCooldownTable, createScriptPlayer, mergePoseEffects, normalizePoseEffect, pickWeightedDistinct, PoseSkinRenderer, resolveMirrorAllowed, SpritesheetRenderer, WebmVideoRenderer, pickAmbient, poseEffectOffsets, poseEffectSvg, spriteFrameIndex, spriteFrameRect, type RendererHost, type ScriptPlayer, type SpriteAudioController, type VideoFactory, type VideoHandle } from '@workbench/pet-renderer';
 import { classifyAutodriveReceipt, GAME_EVENT_ACTION_MAP, RICE_LEVEL_ACTION_MAP } from '@workbench/pet-renderer/emotion-map';
 import type { PetActionState, PetAvatarClip, PetBubbleKind, PetBubbleMood } from '@workbench/shared-protocol';
 import { ALPHA_THRESHOLD, createAlphaProbe } from './alpha-probe';
@@ -152,6 +152,13 @@ let patrolEnabled = true;
 let patrolState: PatrolState = createPatrolState(Date.now());
 let patrolClipActive = false;
 let patrolFlipped = false;
+
+// ── V2-P2-11C：动作运行时三件套接线（去重 + 冷却 + 剧本通道） ──
+// 氛围链 per-action 冷却；动作剧本 per-action 冷却（两者互不干扰）。
+const ambientCooldown = createActionCooldownTable();
+const scriptCooldown = createActionCooldownTable();
+// 氛围链去重基准：dsh-pet 三层语义之①「排除当前正播项」。
+let lastAmbientClipId: string | null = null;
 let workBusy = false;
 let workAsking = false;
 let gameDockActive = false;
@@ -333,6 +340,35 @@ const videoFactory: VideoFactory = (src): VideoHandle => {
 };
 
 let renderer: WebmVideoRenderer | SpritesheetRenderer | PoseSkinRenderer = new WebmVideoRenderer({ host, videoFactory });
+
+/**
+ * V2-P2-11C：动作剧本通道（真实软件事件 → 选剧本 → 找片段 → 播放 → 记冷却）。
+ *
+ * 清单 `scripts` 为空时脚本通道返回 null，调用方走原路径 → **既有角色行为逐位不变**。
+ * `manifest` 取值函数而非快照：角色切换会换清单。
+ */
+const scriptPlayer: ScriptPlayer = createScriptPlayer({
+  manifest: () => renderer.manifest,
+  playClip: async (clip) => {
+    if (renderer instanceof SpritesheetRenderer) {
+      await renderer.playClip(clip);
+      return;
+    }
+    if (renderer instanceof WebmVideoRenderer) {
+      await renderer.playClip(clip);
+      return;
+    }
+    throw new Error('POSE_SKIN_NO_CLIP_CHANNEL');
+  },
+  cooldown: scriptCooldown,
+  now: () => Date.now(),
+});
+
+/** 触发一个动作剧本；返回 false 表示没有匹配的剧本（调用方应走原路径）。 */
+async function triggerScript(event: string, options?: { force?: boolean }): Promise<boolean> {
+  const script = await scriptPlayer.trigger(event, options);
+  return script !== null;
+}
 
 /** T-M6-48：CrossPet 姿势图句柄（<img> 交叉淡入）。 */
 class PoseImageSurface implements VideoHandle {
@@ -663,6 +699,7 @@ function playGreeting(characterId: string): void {
 let lastEventAt = Date.now();
 let previewTimer: ReturnType<typeof setTimeout> | null = null;
 const AMBIENT_IDLE_MS = 30_000;   // 空闲 30s 播一条氛围动作
+const AMBIENT_COOLDOWN_MS = 60_000; // 同一氛围动作 60s 内不重复（V2-P2-11C；dsh-pet 无此机制，鲸屿自研）
 const AMBIENT_PLAY_MS = 6_000;    // 播 6s 回 idle
 
 // 预览：Shell 动作库页点击 → main pets:preview → preload 桥 petStage.onPetPreview → 本窗即播
@@ -866,7 +903,15 @@ bridge.onBenchCarousel?.((payload) => {
 // T-M6-48：两只桌宠撞在一起 → Q 弹互撞 + 吐槽（主进程按真实窗口几何触发）
 bridge.onPetBump?.((payload) => {
   if (shouldBlockWhileAsleep(interaction, 'ambient')) return;
-  void renderer.play('clumsy_panic').catch(() => undefined);
+  // V2-P2-11C：先问动作剧本通道有没有匹配「碰撞」的真实事件剧本；
+  // 清单没有 scripts 时直接走原路径 → 既有角色行为逐位不变。
+  if ((renderer.manifest?.scripts.length ?? 0) > 0) {
+    void triggerScript('pet_bump').then((handled) => {
+      if (!handled) void renderer.play('clumsy_panic').catch(() => undefined);
+    });
+  } else {
+    void renderer.play('clumsy_panic').catch(() => undefined);
+  }
   stage.animate(
     [{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }],
     { duration: 260, iterations: 2 },
@@ -2002,15 +2047,39 @@ const ambientLoop = setInterval(() => {
     // T-M6-63：三餐/节日/季节过滤 + 余额隔离；只从保留池按权重抽一条真实动画
     const pool = filterAmbientClips(manifest.ambientPool, new Date());
     if (pool.length === 0) return;
-    const total = pool.reduce((sum, entry) => sum + entry.weight, 0);
-    let roll = Math.random() * total;
-    const picked = pool.find((entry) => (roll -= entry.weight) <= 0) ?? pool[pool.length - 1]!;
-    playAmbientClip(picked.clip, false);
+    // V2-P2-11C：先排除「上一条」与「冷却中」的，再按权重抽
+    //（dsh-pet 三层语义「排除当前正播项」+ 鲸屿自研 per-action 冷却；候选被筛空则退回全池）
+    const now = Date.now();
+    const eligible = pool.filter(
+      (entry) => entry.clip.clipId !== lastAmbientClipId && !ambientCooldown.isCoolingDown(entry.clip.clipId, now),
+    );
+    const source = eligible.length > 0 ? eligible : pool;
+    const picked = pickWeightedDistinct(source, null, {
+      rng: Math.random,
+      weightOf: (entry) => entry.weight,
+    });
+    if (picked === null) return;
+    playAmbientClip(picked.item.clip, false);
+    lastAmbientClipId = picked.item.clip.clipId;
+    ambientCooldown.markPlayed(picked.item.clip.clipId, now, AMBIENT_COOLDOWN_MS);
     return;
   } else {
-    const picked = pickAmbient(manifest);
-    if (!picked.webmPath) return;
-    void renderer.play(previewActionFor(picked.clipId) ?? 'idle').catch(() => undefined);
+    // V2-P2-11C：冷却 + 去重后按权重抽一条氛围片段（webm-alpha 路径）
+    const now = Date.now();
+    const eligible = manifest.ambientPool.filter(
+      (entry) => entry.clipId !== lastAmbientClipId && !ambientCooldown.isCoolingDown(entry.clipId, now),
+    );
+    const source = eligible.length > 0 ? eligible : manifest.ambientPool;
+    const picked = pickWeightedDistinct(source, null, {
+      rng: Math.random,
+      weightOf: (entry) => entry.weight,
+    });
+    if (picked === null) return;
+    const clipId = picked.item.clipId;
+    if (!picked.item.webmPath) return;
+    void renderer.play(previewActionFor(clipId) ?? 'idle').catch(() => undefined);
+    lastAmbientClipId = clipId;
+    ambientCooldown.markPlayed(clipId, now, AMBIENT_COOLDOWN_MS);
   }
   previewTimer = setTimeout(() => {
     previewTimer = null;

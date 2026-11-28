@@ -418,4 +418,62 @@ return true;                                           // 缺省允许 → 既�
 3. **动作级 `PetActionScript.mirrorAllowed` 尚未接线**：`playScript()` 通道属后续切片；届时动作级闸门与角色级总闸同为 AND 关系。
 4. **`[REAL-DEVICE]` 未做**：本轮无 Electron 实机镜像截图；DOM 层断言依赖单测与代码路径审读，真机视觉验证待阶段 B 与小星资产包就位后进行。
 
+---
+
+## 13. 动作运行时三件套（V2-P2-11C，2026-11-28 20:25）
+
+### 13.1 口径校准（本轮最重要的一条）
+
+回读 dsh-pet 源码后，**上轮复评里「per-action 冷却属于 dsh-pet 方法」的说法被推翻**：
+
+| 方法项 | dsh-pet 真相 | 鲸屿处置 |
+| --- | --- | --- |
+| **动作去重** | **有**：`shared/pickers.ts:10-15,31-37` 三层——① 排除当前正播名 ② 候选池被排除空时**退回原池**（宁可重复也不返回 undefined）③ 工作状态轮换也排除当前 | **移植**（TS 重写） |
+| **续播决策** | **有**：`animation/cues.ts:41-67` `decideEndedCue` 纯决策，只回答「这段播完该走哪条分支」 | **移植**（按鲸屿契约重写） |
+| **per-action 冷却** | **没有**：全仓唯一 cooldown 是 `client/pet/device-tilt.ts:17` 的 `SHAKE_COOLDOWN_MS`，那是**设备摇晃防抖**（与动作无关），不可当作动作冷却的移植来源 | **鲸屿自研扩展**，依据本仓契约 `PetActionScript.cooldownMs`（V2-P2-11 新增，默认 0 = 不冷却） |
+
+另有一条**未落地**需如实标注：dsh-pet 第 10 项「真实 ended 事件」要求播放器暴露「这一段真的播完了」回调；
+鲸屿 `PetAvatarRenderer.play()` 的 resolve 时机是**新画面已上屏**（零黑帧承诺），**不是播完**。
+因此「播完自动续播」必须先给 renderer 补 ended 回调（结构性改动），本切片只交付**纯决策 + 触发式播放**。
+
+### 13.2 三件套 API（`packages/pet-renderer/src/action-runtime.ts`）
+
+| API | 语义 | 来源 |
+| --- | --- | --- |
+| `pickDistinct(pool, current, opts)` | 等概率去重抽：排除当前 → 排除后池空**退回原池** → 原池空返回 null | 移植 dsh-pet `pick` |
+| `pickWeightedDistinct(pool, current, opts)` | 按权重去重抽；全 0 权重退回等概率（权重配错不导致完全不播） | 移植 dsh-pet `pickCategoryAction` 思想 + 鲸屿权重口径 |
+| `createActionCooldownTable()` | 按动作 id 记录上次播放时刻；`now - lastPlayedAt < cooldownMs` 即冷却中；`cooldownMs=0` 永不冷却 | **鲸屿自研** |
+| `decideScriptCue({script, scripts})` | 纯决策：LOOP→continue-loop / ENTER→advance 到同 actionState 的 LOOP / EVENT→同 actionState 轮换 / 其余→idle | 移植 dsh-pet `decideEndedCue` 结构 |
+| `selectScript({scripts, event, now, currentScriptId, cooldown})` | 事件匹配 → 冷却过滤 → 去重 → 按 weight 抽；**多维筛空时逐级放宽**（先放宽去重 → 再放宽冷却 → 最后全量），放宽结果标 `source:'relaxed'` | 移植 dsh-pet「池空退回原池」精神 + 鲸屿多维扩展 |
+| `createScriptPlayer(deps)` | 事件 → 选剧本 → 找片段（缺失走 `fallback`）→ 播放 → 记冷却；失败如实回填 `lastError` | 鲸屿通道编排 |
+
+### 13.3 运行时接线（`pet-stage/main.ts`）
+
+| 接线点 | 改动 | 既有行为影响 |
+| --- | --- | --- |
+| ambient 随机链（sprite-sheet 分支） | 先排除「上一条 clipId」与「冷却中」的，再按权重抽；候选被筛空退回全池 | 池有 77 条，去重与 60s 冷却几乎不改变现有分布，但**杜绝连续重复** |
+| ambient 随机链（webm-alpha 分支） | 同上（用 `manifest.ambientPool`） | 同上 |
+| `onPetBump`（真实碰撞事件） | 清单 `scripts` 非空时先问剧本通道有没有匹配 `pet_bump` 的剧本，没有则走原路径播 `clumsy_panic` | **清单没有 `scripts` 时走原路径，既有角色行为逐位不变**（小鲸现有清单 `scripts` 为空） |
+
+**冷却窗口**：氛围链用常量 `AMBIENT_COOLDOWN_MS = 60_000`（鲸屿自研口径，dsh-pet 无此参数）；
+剧本冷却用 `PetActionScript.cooldownMs`（契约字段，默认 0 = 不冷却）。
+
+### 13.4 单测与门禁（`[SIMULATION]`）
+
+| 文件 | 覆盖 | 结果 |
+| --- | --- | --- |
+| `packages/pet-renderer/src/action-runtime.spec.ts`（**新增 34 例**） | 去重三层语义与池空兜底 / 对象池 `equals` / 权重分布与全 0 权重兜底 / 冷却窗口边界与按 id 隔离与 `prune` / 七种续播 cue / `selectScript` 的事件匹配·rejected 排除·冷却过滤·逐级放宽·force·非法正则不抛错 / `ScriptPlayer` 的播放·loop 标记·fallback·失败不记冷却·纯决策 | **34/34** |
+| `packages/pet-renderer` 全量 | 22 文件 | **244/244** |
+| `apps/desktop-host/src/renderer/pet-stage` | 14 文件 | **138/138** |
+| `pnpm typecheck`（顶层 `tsc -b`） | 按 project references 顺序构建 | 零错误 |
+
+### 13.5 诚实边界
+
+1. **「播完自动续播」未落地**：需 renderer 的真实 ended 回调（下一片）。本轮 `decideScriptCue` 已就位，接上 ended 即可用。
+2. **冷却是自研**：没有上游可对照实现，其参数（60s / 契约 `cooldownMs`）需按小星实际动作密度再校准。
+3. **剧本通道目前只有一个真实事件源**（`pet_bump`）；弹幕（`danmaku`）事件尚未直达桌宠渲染进程，需主进程侧桥接。
+4. **既有角色行为不变**：小鲸清单 `scripts` 为空 → 剧本通道返回 `no-script` → 全部走原路径。
+5. **`[REAL-DEVICE]` 未做**：本轮无 Electron 实机观察（氛围链去重效果、碰撞剧本触发均未真机验证）。
+
+
 

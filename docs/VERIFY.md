@@ -632,4 +632,24 @@
 | --- | --- | --- |
 | V2-P2-11B 运行时镜像闸门真机视觉验证 | `[REAL-DEVICE]` | ⏳ 未做——本轮无 Electron 实机镜像截图；需小星资产包（含逐条 `facing`）就位后在真实桌宠窗口确认「巡逻时异色瞳方向不变、精灵不带 scaleX(-1)」 |
 | V2-P2-11 114 项动作清单 V2.0 原文 | — | 🔴 **缺失**，需 owner 提供 |
-| V2-P2-11 视频生成 Provider 指定 | — | 🔴 **未指定**，需已授权 API / 凭据状态 / 首期预算上限 |
+
+| V2-P2-11C 视频生成 Provider 指定 | — | 🔴 **未指定**，需已授权 API / 凭据状态 / 首期预算上限 |
+
+## 2026-11-28 批次（V2-P2-11C 动作运行时三件套）
+
+### Mock/沙盒验证已通过项
+
+| 项 | 等级 | 证据 | 日期 |
+| --- | --- | --- | --- |
+| V2-P2-11C 动作运行时三件套（去重 + 冷却 + 剧本选择与续播决策） | `[SIMULATION]` | 新增 `packages/pet-renderer/src/action-runtime.ts`（6 个导出）：**动作去重** `pickDistinct`／`pickWeightedDistinct`（移植 dsh-pet `pickers.ts` 三层语义：排除当前正播名／候选池被排除空时**退回原池**／全 0 权重退回等概率）；**per-action 冷却** `createActionCooldownTable`（**鲸屿自研**——dsh-pet 全仓唯一 cooldown 是设备摇晃的 `SHAKE_COOLDOWN_MS`，与动作无关，不可当移植来源）；**剧本选择与续播决策** `decideScriptCue`／`selectScript`／`createScriptPlayer`（移植 dsh-pet `cues.ts` `decideEndedCue` 的纯决策结构，按 `PetActionScript` 契约重写）。新增单测 **34 例**：去重三层语义与池空兜底、对象池 equals、权重分布与全 0 兜底、冷却窗口边界与按 id 隔离与 prune、七种续播 cue、`selectScript` 的 rejected 排除·冷却过滤·逐级放宽·force·非法正则不抛错、`ScriptPlayer` 的 loop 标记·fallback·失败不记冷却·纯决策。pet-renderer 全量 **244/244**、desktop-host 渲染层 **138/138**、顶层 `pnpm typecheck` 零错误 | 2026-11-28 |
+| V2-P2-11C 运行时接线 | `[SIMULATION]` | `pet-stage/main.ts`：ambient 随机链两条分支先排除「上一条 clipId」与「冷却中」的再按权重抽（候选被筛空退回全池，杜绝连续重复）；`onPetBump` 在清单 `scripts` 非空时先问剧本通道（事件 `pet_bump`），无匹配则走原路径播 `clumsy_panic`——**清单没有 `scripts` 时既有角色行为逐位不变**（小鲸现有清单 `scripts` 为空） | 2026-11-28 |
+| V2-P2-11C 口径纠正（移植 vs 自研） | `[E2E-HOST]`（源码复读 + 文档留档） | 回读 dsh-pet `shared/pickers.ts`／`animation/cues.ts`／`animation/animation.ts`／`client/pet/device-tilt.ts` 确认：**去重**与**续播决策**是移植；**per-action 冷却是鲸屿自研**（上轮复评的说法已纠正）；另确认 dsh-pet 第 10 项「真实 ended 事件」在鲸屿**尚无对应**（鲸屿 `play()` 的 resolve = 已上屏不是播完）。已在 `REFERENCE-dsh-pet.md` 复评表、证据文档 §13.1 与代码头注释三处如实标注 | 2026-11-28 |
+
+### 待人类宿主真机验收项
+
+| 项 | 等级 | 状态 |
+| --- | --- | --- |
+| V2-P2-11C 氛围链去重与冷却真机观察 | `[REAL-DEVICE]` | ⏳ 未做——需真实桌宠窗口连续空闲观察，确认「不连续播同一条氛围动作」且 60s 冷却不致空窗 |
+| V2-P2-11C 剧本通道真机触发 | `[REAL-DEVICE]` | ⏳ 未做——需带 `scripts` 的清单就位后，真实碰撞事件能命中剧本；当前小鲸清单 `scripts` 为空，行为走原路径 |
+| V2-P2-11C 「播完自动续播」 | `[E2E-HOST]` | ⏳ 未做——需先给 renderer 补真实 ended 回调（dsh-pet 第 10 项）；纯决策 `decideScriptCue` 已就位，接上 ended 即可用 |
+| V2-P2-11 114 项动作清单 V2.0 原文 | — | 🔴 **缺失**，需 owner 提供 |
