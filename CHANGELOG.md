@@ -48,6 +48,14 @@
 
 ## [Unreleased] — 2026-11-28
 
+### Added（`ECO-08` 生态中心只读装配与 UI，`[SIMULATION]`）
+
+- **新建 `ecosystem-host.ts` 薄装配**：native（21）/ skill（SkillHost）/ asset（AssetRegistryV2）/ mod（随包 4 Mod）/ adapter（三泳道）五域进 `EcosystemCatalog`，`v2:ecosystem-snapshot` 单通道输出「组件 + pack 解析 + 类型计数 + 失败域」。目录层不做探活——实况连接态由各游戏面板展示，目录给存在性/许可/验证等级/依赖可用性。
+- **renderer 新增「生态与能力中心」只读页**（能力组导航）：统计卡、PACK 01 卡片（缺口逐项列出，不只给红点）、组件表（验证徽章——`none`/`simulation` 永不渲染为「已验证」）、失败域警告。无任何启用/安装动作，那些仍在各自面板。
+- **语义发现**：mod 域表达「未探测」传 `loaded:false` 被投影器判成 degraded「已启用但未加载」——「没探测」与「探测过没加载」必须是两种可见状态，`GameModInput.loaded` 扩为 `boolean | 'unknown'`（unknown→not-running，boolean 行为逐字未变）。
+- **超限如实标注**：本单 10 业务文件超 ≤8 上限 2 个（目录 UI 是完整页面：面板+样式+导航+桥类型四处接线），拆两单会造成「装配完成但不可见」半成品；证据文档已写明待 owner 裁量。
+- **验证**：`ecosystem-host.spec` 7/7（pack 解析吃同一份快照：Skill 装配前后 missing 10→0，mod/adapter 域真实投影让 18 项 requires 只剩资产包 1 项缺失）；catalog 81/81 零破坏；`pnpm typecheck` 零错误；`verify:gate` **8 过 / 0 跳过**。**未验证**：真实 Electron 页面渲染待人工（E2E-HOST）；provider/mcp-server 两域与 Mod 探活留独立小单。证据见 [ECO-08-ecosystem-assembly-ui.md](docs/v2/evidence/ECO-08-ecosystem-assembly-ui.md)。
+
 ### Added（`ECO-17` Whale Stardew Pack——首个能力包，`[SIMULATION]`）
 
 - **契约新增 `CapabilityPackManifestSchema`**（第 109 号契约）：requires/optional/conflicts/entrypoints，每项依赖可带 `minVerification` 与补救 `hint`。
