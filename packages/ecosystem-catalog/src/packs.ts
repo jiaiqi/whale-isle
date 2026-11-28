@@ -135,7 +135,7 @@ export const WHALE_KNOWLEDGE_PACK: CapabilityPackManifest = CapabilityPackManife
   optional: [
     { componentId: 'mcp-server:external:envoy', displayName: 'Envoy 外部知识源（MCP 进程）', hint: 'owner 自行安装的外部引擎（Apache-2.0）；未安装时 knowledge-host 如实 unavailable' },
     { componentId: 'mcp-server:whale:video-understanding', displayName: '视频分镜理解 MCP', hint: '已实现最小工具面（ECO-21）：ffprobe/ffmpeg 等间隔抽帧 + VISION_STORYBOARD 逐帧描述；需本机 ffmpeg 与视觉槽绑定，缺任一如实 ok:false；切点检测待后续' },
-    { componentId: 'mcp-server:whale:asr', displayName: '语音转写 MCP', hint: 'ECO-22（BLOCKED：缺本地 ASR 引擎/模型权重与自有音频样本；audio-ai-worker 目前无转写链路）' },
+    { componentId: 'mcp-server:whale:asr', displayName: '语音转写 MCP', hint: '已实现最小工具面（ECO-22）：本地 whisper.cpp 转写（16k wav → segments+原话，不上传）；需 whisper-cli 与模型权重（~/WhaleIsle/models/whisper），缺任一如实 ok:false' },
     { componentId: 'skill:whale:knowledge-import', displayName: '知识导入 Skill', hint: '随包注入（ECO-14 已交付，未启用时按可选缺失处理）' },
     { componentId: 'skill:whale:knowledge-review', displayName: '知识复盘 Skill', hint: '随包注入（ECO-14 已交付）' },
   ],

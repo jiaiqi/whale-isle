@@ -1686,6 +1686,7 @@ export * from './quota';
 export * from './memory';
 export * from './knowledge';
 export * from './video';
+export * from './asr';
 export * from './knowledge-evidence';
 export * from './ecosystem';
 export * from './media';

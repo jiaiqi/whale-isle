@@ -6,6 +6,7 @@ import {
 import {
   VideoProbeSchema, VideoFrameSchema, VideoStoryboardShotSchema, VideoStoryboardResultSchema,
 } from './video';
+import { AsrSegmentSchema, AsrTranscriptSchema } from './asr';
 import {
   KnowledgeMaterialSchema, MaterialChunkSchema, EvidencePackSchema,
   KnowledgeSourceStatusSchema, KnowledgeApplicabilitySchema, PlayReceiptSchema,
@@ -306,6 +307,8 @@ export const CONTRACT_SCHEMAS: Record<string, ZodType> = {
   PluginSandboxHealth: PluginSandboxHealthSchema,
   EcosystemComponent: EcosystemComponentSchema,
   CapabilityPackManifest: CapabilityPackManifestSchema,
+  AsrSegment: AsrSegmentSchema,
+  AsrTranscript: AsrTranscriptSchema,
   VideoProbe: VideoProbeSchema,
   VideoFrame: VideoFrameSchema,
   VideoStoryboardShot: VideoStoryboardShotSchema,

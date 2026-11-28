@@ -151,6 +151,7 @@ import {
 import { openSqliteStoreWithRecovery } from '@workbench/local-store';
 import type { AutodriveHost } from './autodrive-host';
 import { createVideoStoryboardHost } from './video-storyboard-host';
+import { createAsrHost } from './asr-host';
 import { createSongConsoleHost, loadSongBlacklist, resolveSongBlacklistPath, type SongPlaybackPort } from './song-console-host';
 import { createSingingMaterialsHost } from './singing-materials';
 import type { MemoryHost } from './memory-host';
@@ -2187,12 +2188,26 @@ export async function createV2KernelHost(options: {
   ipcMain.handle('v2:skill-index', () => skillHost.buildPlannerIndex());
   // ECO-08：生态中心只读快照（六域投影 + pack 解析）。无任何写接口——启用/安装
   // 仍走各域自己的 IPC（v2:skill-*、v2:asset-* 等），目录层只负责「看见」。
+  // ECO-22：本地 ASR（whisper.cpp）。模型优先 userData/models/whisper，其次 ~/WhaleIsle/models/whisper；
+  // 缺权重时组件如实不启用、转写如实 ok:false。
+  const asrModelPath = [
+    join(options.userDataDir, 'models', 'whisper', 'ggml-base.bin'),
+    join(app.getPath('home'), 'WhaleIsle', 'models', 'whisper', 'ggml-base.bin'),
+  ].find((candidate) => existsSync(candidate));
+  ipcMain.handle('v2:asr-transcribe', async (_e, rawInput: unknown) => {
+    if (asrModelPath === undefined) {
+      return { ok: false, engine: 'whisper.cpp', modelPath: '', text: '', segments: [], error: '未安装 whisper 模型（userData/models/whisper 或 ~/WhaleIsle/models/whisper）' };
+    }
+    return createAsrHost({ modelPath: asrModelPath }).transcribe(rawInput);
+  });
+
   const ecosystemHost = new EcosystemHost({
     userDataDir: options.userDataDir,
     skillHost,
     assetRegistry,
     repoRoot: options.repoRoot ?? options.userDataDir,
     ...(options.guidesDir === undefined ? {} : { guidesDir: options.guidesDir }),
+    ...(asrModelPath === undefined ? {} : { asrModelPath }),
     // ECO-10：安装 journal 落 workbench.db（按需打开用完即关，与宿主既有模式一致）
     openStore: () => openSqliteStoreWithRecovery(join(options.userDataDir, 'workbench.db')).store,
   });

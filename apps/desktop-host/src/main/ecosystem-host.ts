@@ -97,6 +97,8 @@ export interface EcosystemHostOptions {
   openStore?: () => SqliteStore;
   /** ECO-13：随包攻略目录（与游戏共玩页同一数据源）；缺省时 mcp-server 域如实 skipped */
   guidesDir?: string;
+  /** ECO-22：本地 whisper 模型路径；缺省时 asr 组件如实不启用 */
+  asrModelPath?: string;
   now?: () => Date;
 }
 
@@ -548,8 +550,24 @@ export class EcosystemHost {
       health: { status: 'ok', restarts: 0 },
       verification: { level: 'simulation', at: '2026-11-29', note: 'video-storyboard-host.spec 7/7；真实 ffmpeg+视觉槽 E2E 见 artifacts/eco-video-storyboard-e2e.json；运行时缺 ffmpeg/视觉槽会如实 ok:false' },
     });
+    const asrModelPath = this.options.asrModelPath;
+    const asrComponent = projectMcpServer({
+      namespace: 'whale',
+      serverId: 'asr',
+      displayName: '本地语音转写 MCP（whisper.cpp）',
+      version: '1.0.0',
+      description: '本地 whisper.cpp 转写：任意音频 → 16k wav → JSON segments（ms）+ 原话；不静默上传',
+      toolCount: 1,
+      toolNames: ['asr_transcribe'],
+      enabled: asrModelPath !== undefined,
+      connectionState: asrModelPath === undefined ? 'disconnected' : 'connected',
+      health: asrModelPath === undefined
+        ? { status: 'warn', summary: '未安装 whisper 模型权重（userData/models/whisper 或 ~/WhaleIsle/models/whisper）', restarts: 0 }
+        : { status: 'ok', restarts: 0 },
+      verification: { level: 'simulation', at: '2026-11-29', note: 'asr-host.spec 5/5；真实 whisper-cli 转写 E2E 见 artifacts/eco-asr-e2e.json' },
+    });
     if (guidesDir === undefined || !existsSync(guidesDir)) {
-      const fallback = [project(null, `攻略目录不可用（${guidesDir ?? '未配置'}）——本工具面未加载`), videoComponent];
+      const fallback = [project(null, `攻略目录不可用（${guidesDir ?? '未配置'}）——本工具面未加载`), videoComponent, asrComponent];
       return { domain: 'mcp-server', snapshot: () => fallback };
     }
     try {
@@ -561,10 +579,10 @@ export class EcosystemHost {
       }
       const library = new GuideLibrary(guides);
       const server = new StardewKnowledgeServer(library);
-      return { domain: 'mcp-server', snapshot: () => [project(server, '已加载'), videoComponent] };
+      return { domain: 'mcp-server', snapshot: () => [project(server, '已加载'), videoComponent, asrComponent] };
     } catch (error) {
       const note = error instanceof Error ? error.message : String(error);
-      return { domain: 'mcp-server', snapshot: () => [project(null, `攻略加载失败：${note}`), videoComponent] };
+      return { domain: 'mcp-server', snapshot: () => [project(null, `攻略加载失败：${note}`), videoComponent, asrComponent] };
     }
   }
 
