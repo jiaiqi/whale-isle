@@ -44,8 +44,22 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
       'FAILED take_items: 失败：箱子里没有符合的东西，箱子里（7/36 格）：石头x168',
     ]);
     expect(section).toContain('目标物品不在箱子里');
-    expect(section).toContain('这一样东西现在哪个箱子里都没有');
-    expect(section).toContain('别再逐箱试');
+    // 两次回执都带箱内清单 → 措辞不能说成「哪个箱子里都没有」（回执没说过），
+    // 只能说「你翻过的这些箱子里都没有」，并允许按全览挑下一个箱子。
+    expect(section).toContain('要的东西不在你翻过的这些箱子里');
+    expect(section).toContain('list_chests');
+    expect(section).not.toContain('现在哪个箱子里都没有');
+    expect(section).toContain('别对着同一个箱子重试');
+  });
+
+  it('回执没带箱内清单时，才用「换了箱子还是没有」口径（不点名单箱）', () => {
+    const section = buildSameBlockerSection([
+      'FAILED take_items: 失败：箱子里没有符合的东西',
+      'FAILED take_items: 失败：箱子里没有符合的东西',
+    ]);
+    expect(section).toContain('已经换了箱子还是没有');
+    expect(section).toContain('在你翻过的这些箱子里都没有');
+    expect(section).not.toContain('回执每次括号里都列了');
   });
 
   it('同一门槛被不同工具撞够次数 → 生成事实段，并说明换工具/换坐标无用', () => {

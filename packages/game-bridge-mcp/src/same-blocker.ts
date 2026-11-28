@@ -27,6 +27,12 @@ export interface BlockerHit {
   /** 触发它的工具与回执首行 */
   tool: string;
   line: string;
+  /**
+   * 「目标物品不在箱子里」专用：回执是否列出了该箱子的实际内容清单。
+   * 全窗口都为 true 时才敢说「你翻过的这些箱子都没有」；只要有一次回执没列清单，
+   * 就退回「换了箱子还是没有」这种不点名单箱的措辞。
+   */
+  listed?: boolean;
 }
 
 /** 从一条失败回执里认出「这是硬前置门槛」，认不出返回 null。 */
@@ -91,7 +97,12 @@ export function detectBlocker(tool: string, summary: string): BlockerHit | null 
   }
 
   if (/箱子里没有符合的东西|哪个箱子里都没有/.test(first)) {
-    return { kind: '目标物品不在箱子里', key: 'all-chests', tool, line };
+    // ⚠️ 回执若把**这个箱子**的实际内容列了出来（「箱子里（9/36 格）：太阳镜x1、…」），
+    // 它只否定了「你翻过的这些箱子」。真机 2026-11-28 冬9 10:00 连续两次 take_items 都带清单，
+    // 若措辞写成「哪个箱子里都没有 X」，那就是回执没说过的事实（模型可能只翻了 2 个箱子）。
+    // 归并仍按「同一件事」做（回执不带物品名，跨箱子只能按这句事实归），但措辞必须诚实。
+    const listed = /箱子里[（(]\s*\d{1,3}\s*\/\s*\d{1,3}\s*格[）)]/.test(first);
+    return { kind: '目标物品不在箱子里', key: 'all-chests', tool, line, listed };
   }
 
   // 箱子四周站不进人（真机 2026-11-28 秋25 17:30）：take_items 对 (69,16) 连撞 5 次，
@@ -167,6 +178,8 @@ export interface BlockerAlert {
   tools: string[];
   lastLine: string;
   text: string;
+  /** 见 BlockerHit.listed */
+  listed?: boolean;
 }
 
 /**
@@ -190,11 +203,14 @@ export function buildSameBlockerSection(recentReceipts: readonly string[]): stri
         kind: hit.kind, key: hit.key, count: 1,
         tools: [tool], lastLine: hit.line,
         text: '',
+        ...(hit.listed !== undefined ? { listed: hit.listed } : {}),
       });
     } else {
       prev.count += 1;
       if (!prev.tools.includes(tool)) prev.tools.push(tool);
       prev.lastLine = hit.line;
+      // 只有每一次回执都带箱内清单，才敢说「翻过的这些箱子都没有」。
+      if (hit.listed !== true) prev.listed = false;
     }
   }
 
@@ -210,7 +226,9 @@ export function buildSameBlockerSection(recentReceipts: readonly string[]): stri
       : a.kind === '设备未带投料参数'
         ? '\n  设备是空的不是缺材料：interact 必须带 item（比如 {"x":69,"y":15,"item":"铜矿石"}），不带 item 再按多少次都是同一句话。'
         : a.kind === '目标物品不在箱子里'
-        ? '\n  已经换了箱子还是没有：这一样东西现在哪个箱子里都没有。要么换获取方式（自己种/挖/买/砍树），要么换个目标，别再逐箱试。'
+        ? (a.listed === true
+          ? '\n  回执每次括号里都列了**当时那个箱子**的实际内容：要的东西不在你翻过的这些箱子里。可以按 list_chests({}) 的全览挑下一个没翻过的箱子，也可以换获取方式（自己种/挖/买/砍树）；别对着同一个箱子重试。'
+          : '\n  已经换了箱子还是没有：这一样东西在你翻过的这些箱子里都没有。要么换获取方式（自己种/挖/买/砍树），要么换个目标，别再逐箱试。')
         : a.kind === '箱子不可达'
           ? '\n  这个箱子周围没有能站的位置，换相邻格、换动作都不会变；暂时当它拿不到，改用别的箱子或别的获取方式。'
           : a.kind === '箱子误用 interact'
