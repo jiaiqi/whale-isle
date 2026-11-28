@@ -61,6 +61,22 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     expect(section).not.toContain('回执每次括号里都列了');
   });
 
+  it('认得出送礼次数上限（冬12 每日 / 冬13 每周）', () => {
+    const daily = detectBlocker('give_gift', '失败：今天已经给 乔迪 送过礼了，每人每天只能送一次');
+    expect(daily?.kind).toBe('送礼次数上限');
+    const weekly = detectBlocker('give_gift', '失败：这周已经给 乔迪 送了 2 次，下周一再送（生日当天不受限制）');
+    expect(weekly?.kind).toBe('送礼次数上限');
+    // 每日限额与每周限额是同一个目标（给这个人送礼已用完），必须归并到同一 key
+    expect(daily?.key).toBe('乔迪');
+    expect(weekly?.key).toBe('乔迪');
+    const section = buildSameBlockerSection([
+      'FAILED give_gift: 失败：今天已经给 乔迪 送过礼了，每人每天只能送一次',
+      'FAILED give_gift: 失败：这周已经给 乔迪 送了 2 次，下周一再送（生日当天不受限制）',
+    ]);
+    expect(section).toContain('送礼次数上限');
+    expect(section).toContain('换物品、加 force=true 都不会成功');
+  });
+
   it('认得出「商店还没开门」（冬10 06:00 连撞木匠店 3 次）', () => {
     const line = '失败：木匠的商店（ScienceHouse）还没开门（营业 09:00-20:00，现在 06:00），还要 180 分钟才开，走过去大约 60 分钟，到了还得在门口干等 40 分钟，没有出发。先干别的，07:40 左右再出发';
     const hit = detectBlocker('travel_to', line);

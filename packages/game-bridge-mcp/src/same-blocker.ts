@@ -180,6 +180,20 @@ export function detectBlocker(tool: string, summary: string): BlockerHit | null 
     return { kind: '商店未开门', key: closed[1] ?? '', tool, line };
   }
 
+  // 送礼次数上限（真机 2026-11-28 冬12 16:30 连撞 2 次「今天已经给 乔迪 送过礼了」；
+  // 冬13 06:50 撞「这周已经给 乔迪 送了 2 次，下周一再送（生日当天不受限制）」）。
+  // 这是**游戏硬规则**：每天每 NPC 一次、每周两次；当天/当周内再送结果不会变，
+  // 换物品名、换 force=true 都不行（回执明说生日当天才不受限制）。
+  const giftLimit = /(?:今天已经给\s*([^\s，。]{1,12})\s*送过礼了|这周已经给\s*([^\s，。]{1,12})\s*送了\s*\d+\s*次[^\n]{0,20}下周一再送)/.exec(first);
+  if (giftLimit !== null) {
+    const who = giftLimit[1] ?? giftLimit[2] ?? '';
+    const weekly = giftLimit[1] === undefined;
+    // ⚠️ 每日上限与每周上限是**同一个目标**（给这个人送礼今天/这周已经用完了），
+    // 真机 2026-11-28 冬12/冬13 分别撞过一次；若 kind 或 key 不同就会各自只有 1 次、
+    // 永远达不到阈值，等于没提示。所以 kind 统一、key 只用人名。
+    return { kind: '送礼次数上限', key: who, tool, line };
+  }
+
   return null;
 }
 
@@ -259,6 +273,8 @@ export function buildSameBlockerSection(recentReceipts: readonly string[]): stri
                         ? '\n  这个地点现在没有可达路线（多半要先进条件，比如下水道要先拿到生锈钥匙）。换起点、换说法都不通，别反复 travel_to 同一处。'
                         : a.kind === '商店未开门'
                           ? '\n  回执已经把开门时间、路程和「到了还要干等多久」都算给你了：在开门之前再出发结果只会一样。先做别的事，到回执写的时间再出发。'
+                          : a.kind === '送礼次数上限'
+                          ? '\n  这是游戏的硬规则（每人每天 1 次、每周 2 次）：当天/当周内再送、换物品、加 force=true 都不会成功。回执写的「生日当天不受限制」是唯一例外。'
                           : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
     return `- ${a.kind}${who} 已在最近 ${a.count} 次失败里反复挡路（用过 ${a.tools.join(' / ')}），最近一次：${a.lastLine}${extra}`;
   });
