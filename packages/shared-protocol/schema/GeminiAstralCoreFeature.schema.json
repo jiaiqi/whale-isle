@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "GeminiAstralCoreFeature",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/GeminiAstralCoreFeature",
+  "$defs": {
+    "GeminiAstralCoreFeature": {
+      "type": "string",
+      "enum": [
+        "longBlueVioletHair",
+        "twinHairBuns",
+        "heterochromiaPurpleGold",
+        "catEars",
+        "fluffyCatTail",
+        "aiModelPersonification",
+        "headBodyRatio2_5",
+        "stellarMagicGirlOutfit",
+        "refinedJapaneseMoeStyle"
+      ]
+    }
+  }
+}

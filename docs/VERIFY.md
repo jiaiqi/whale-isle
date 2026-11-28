@@ -551,3 +551,26 @@
 | 真实实玩回执 | 人类在场执行一次 `water_crops` 等动作，记录 BWF 原文与前后状态；不可达记录 `unavailable` | ⏳ 待真实游戏 |
 | 重启复查 | 真实重启后从 SQLite 回查回执与知识状态（04E 页面未做） | ⏳ 待真实游戏 |
 | Windows 子进程回收 | Windows x64 上确认真实 Envoy 子进程退出后无残留 | ⏳ 未验证 |
+
+
+## 2026-11-28 批次（V2-P2-10 Gemini 娘原创定妆候选与角色身份锚点）
+
+### Mock/沙盒验证已通过项
+
+| 项 | 等级 | 证据 | 日期 |
+| --- | --- | --- | --- |
+| V2-P2-10 Gemini 娘身份锁契约 | `[SIMULATION]` | `packages/shared-protocol/src/gemini-astral.spec.ts` **11/11**：固定配色六值逐值一致、九项核心特征齐备、异色瞳左右用 `z.literal` 固化且互换即拒、可变维度越界拒绝（`hairColor/outfit/faceShape` 全拒）、候选五维必填、`generationInput` 强制 `text-only`（拒第三方参考图）、候选态默认、身份锁固定猫耳=1/猫尾=1/丸子头=2/2.5 头身、多耳拒绝。`pnpm gen:contracts` 生成 8 份 JSON Schema + `workbench.schema.json`（**111 契约 / 111 $defs**）+ 重生成 `protocol_models.py` | 2026-11-28 |
+| V2-P2-10 三套定妆候选出图 | `[REAL-DEVICE]`（真实图像服务本机产出，非仿真/非占位） | 首选 `connector__matrix__generate_image` 三项全被 **402 额度闸门**拦下（未重试、未改写提示词绕过，已如实留档）；改走仓内既有免 Key 链路 `codex-imagegen`（T-M6-61 同源）成功出图：A/B/C 各 1024×1536 PNG，耗时 38.7/38.7/38.8s。规格核对：竖幅 2:3、纯暖白背景、单一人物居中、头顶/猫耳/双丸子头/长发/猫尾/双手/裙摆/双脚完整未裁切、不持魔杖、无文字无水印无商标；**三套异色瞳均为观察者左紫/右金未互换**；猫耳一对猫尾一条。SHA-256 已记入 `asset-provenance.json` | 2026-11-28 |
+| V2-P2-10 整体相似性审查 | `[E2E-HOST]`（人工目视比对 + 契约登记） | 基线：`assets/pet-packs/crosspet/characters/gemini/`、`gemini-magician/`、`assets/pet-packs/aboutme-pets/pets/gemini/`。结论 `distinct_enough`：共性元素（蓝紫长发/猫耳/蓬松尾/紫金异色瞳/星主题服装）**全部来自 Owner 明令不可删除的核心特征**；本轮在脸型、发束结构、服装剪影、徽记饰品四维完成独立设计（三套各自不同），徽记由单枚星升级为贯穿发饰/胸前/腰间/靴侧的双星交轨双核体系，构图为纯暖白背景无道具正装定妆。残余风险与商用路径如实留档 | 2026-11-28 |
+
+### 待人类宿主真机验收项
+
+| 项 | 等级 | 状态 |
+| --- | --- | --- |
+| V2-P2-10 Owner 选定最终定妆候选 | `[REAL-DEVICE]`（人工审美验收） | ⏳ 三套候选待 owner 挑选并指出修改点 |
+| V2-P2-10 选定后人工编辑与最终锚点登记 | `[REAL-DEVICE]` | ⏳ 未开始（按 CrossPet 方法只改一个明确变量再生成，不整张重做） |
+| V2-P2-10 最终 Character Bible 实例 + `CharacterRegistry` 注册 | `[E2E-HOST]` | ⏳ 未开始（须待锚点确认；注册还需完整 WebM 资产包与 manifest） |
+| V2-P2-10 Gemini 名称商标与授权审查 | — | ⏳ 公开发布或商业品牌使用前必须完成 |
+| V2-P2-10 生成服务条款留档 | — | ⏳ 需记录本轮所用 `codex-imagegen` 当期条款与输出权利归属 |
+| V2-P2-10 权利人授权（crosspet / aboutme-pets 素材） | — | ⏳ 未取得；未取得前禁止商用（`allowCommercial=false`） |
+| V2-P2-10 大批量资源生产闸门 | — | 🚫 Owner 确认正式定妆前禁止（三视图/12 表情/24 姿态/WebM/Live2D/VRM） |

@@ -4551,6 +4551,225 @@ class StardewLaunchPrefs(BaseModel):
     syncPixelAvatar: bool | None = True
 
 
+class GeminiAstralPaletteKey(StrEnum):
+    deepSpaceBlue = 'deepSpaceBlue'
+    starViolet = 'starViolet'
+    nebulaViolet = 'nebulaViolet'
+    moonlightWhite = 'moonlightWhite'
+    starlightGold = 'starlightGold'
+    auroraCyan = 'auroraCyan'
+
+
+class GeminiAstralCoreFeature(StrEnum):
+    longBlueVioletHair = 'longBlueVioletHair'
+    twinHairBuns = 'twinHairBuns'
+    heterochromiaPurpleGold = 'heterochromiaPurpleGold'
+    catEars = 'catEars'
+    fluffyCatTail = 'fluffyCatTail'
+    aiModelPersonification = 'aiModelPersonification'
+    headBodyRatio2_5 = 'headBodyRatio2_5'
+    stellarMagicGirlOutfit = 'stellarMagicGirlOutfit'
+    refinedJapaneseMoeStyle = 'refinedJapaneseMoeStyle'
+
+
+class GeminiAstralMutableDimension(StrEnum):
+    pose = 'pose'
+    expression = 'expression'
+    viewpoint = 'viewpoint'
+    scene = 'scene'
+    optionalProps = 'optionalProps'
+
+
+class GeminiAstralHeterochromia(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    viewerLeftEye: Literal['starViolet']
+    viewerRightEye: Literal['starlightGold']
+    irisDetail: Annotated[str, Field(min_length=1)]
+
+
+class Variant2(StrEnum):
+    a = 'a'
+    b = 'b'
+    c = 'c'
+
+
+class GeminiAstralCandidateDesign(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    variant: Variant2
+    faceShape: Annotated[str, Field(min_length=1)]
+    hairStrandStructure: Annotated[str, Field(min_length=1)]
+    outfitSilhouette: Annotated[str, Field(min_length=1)]
+    emblemStructure: Annotated[str, Field(min_length=1)]
+    accessoryStructure: Annotated[str, Field(min_length=1)]
+
+
+class Design(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    variant: Variant2
+    faceShape: Annotated[str, Field(min_length=1)]
+    hairStrandStructure: Annotated[str, Field(min_length=1)]
+    outfitSilhouette: Annotated[str, Field(min_length=1)]
+    emblemStructure: Annotated[str, Field(min_length=1)]
+    accessoryStructure: Annotated[str, Field(min_length=1)]
+
+
+class BaselineAsset(RootModel[str]):
+    root: Annotated[str, Field(min_length=1)]
+
+
+class Verdict(StrEnum):
+    distinct_enough = 'distinct_enough'
+    needs_redesign = 'needs_redesign'
+
+
+class SimilarityReview(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    reviewedAt: Annotated[str, Field(min_length=1)]
+    baselineAssets: Annotated[list[BaselineAsset], Field(min_length=1)]
+    verdict: Verdict
+    notes: list[str] | None = []
+
+
+class Status15(StrEnum):
+    candidate = 'candidate'
+    approved = 'approved'
+    rejected = 'rejected'
+
+
+class GeminiAstralCostumeCandidate(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    candidateId: Annotated[str, Field(min_length=1)]
+    characterId: Literal['char_gemini_astral']
+    variant: Variant2
+    filePath: Annotated[str, Field(min_length=1)]
+    sha256: Annotated[str, Field(min_length=1)]
+    width: Annotated[int, Field(gt=0)]
+    height: Annotated[int, Field(gt=0)]
+    mimeType: Literal['image/png']
+    generationInput: Literal['text-only']
+    promptPath: Annotated[str, Field(min_length=1)]
+    design: Design
+    similarityReview: SimilarityReview
+    status: Status15
+    createdAt: Annotated[str, Field(min_length=1)]
+
+
+class CoreFeature(StrEnum):
+    longBlueVioletHair = 'longBlueVioletHair'
+    twinHairBuns = 'twinHairBuns'
+    heterochromiaPurpleGold = 'heterochromiaPurpleGold'
+    catEars = 'catEars'
+    fluffyCatTail = 'fluffyCatTail'
+    aiModelPersonification = 'aiModelPersonification'
+    headBodyRatio2_5 = 'headBodyRatio2_5'
+    stellarMagicGirlOutfit = 'stellarMagicGirlOutfit'
+    refinedJapaneseMoeStyle = 'refinedJapaneseMoeStyle'
+
+
+class PaletteEnum(StrEnum):
+    deepSpaceBlue = 'deepSpaceBlue'
+    starViolet = 'starViolet'
+    nebulaViolet = 'nebulaViolet'
+    moonlightWhite = 'moonlightWhite'
+    starlightGold = 'starlightGold'
+    auroraCyan = 'auroraCyan'
+
+
+class Heterochromia(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    viewerLeftEye: Literal['starViolet']
+    viewerRightEye: Literal['starlightGold']
+    irisDetail: Annotated[str, Field(min_length=1)]
+
+
+class Hair(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    color: Annotated[str, Field(min_length=1)]
+    length: Annotated[str, Field(min_length=1)]
+    buns: Literal[2]
+    ahoge: bool
+    bangStyle: Annotated[str, Field(min_length=1)]
+
+
+class Outfit(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    top: Annotated[str, Field(min_length=1)]
+    collar: Annotated[str, Field(min_length=1)]
+    shoulderCape: Annotated[str, Field(min_length=1)]
+    chestEmblem: Annotated[str, Field(min_length=1)]
+    waist: Annotated[str, Field(min_length=1)]
+    skirt: Annotated[str, Field(min_length=1)]
+    socks: Annotated[str, Field(min_length=1)]
+    shoes: Annotated[str, Field(min_length=1)]
+
+
+class Props(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    wand: Annotated[str, Field(min_length=1)]
+    book: Annotated[str, Field(min_length=1)]
+    note: Annotated[str, Field(min_length=1)]
+
+
+class MutableDimension(StrEnum):
+    pose = 'pose'
+    expression = 'expression'
+    viewpoint = 'viewpoint'
+    scene = 'scene'
+    optionalProps = 'optionalProps'
+
+
+class AnchorImage(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    path: Annotated[str, Field(min_length=1)]
+    sha256: Annotated[str, Field(min_length=1)]
+    approvedAt: Annotated[str, Field(min_length=1)]
+
+
+class GeminiAstralIdentityLock(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    characterId: Literal['char_gemini_astral']
+    displayName: Literal['Gemini 娘']
+    title: Literal['双子星灵 / Astral Gemini']
+    version: Annotated[int | None, Field(gt=0)] = 1
+    coreFeatures: Annotated[list[CoreFeature], Field(min_length=1)]
+    palette: Annotated[list[PaletteEnum], Field(min_length=1)]
+    heterochromia: Heterochromia
+    hair: Hair
+    catEars: Literal[1]
+    catTail: Literal[1]
+    headBodyRatio: Literal['2.5']
+    outfit: Outfit
+    props: Props
+    expressionRules: list[str] | None = []
+    styleConstraints: list[str] | None = []
+    forbiddenChanges: Annotated[list[str], Field(min_length=1)]
+    mutableDimensions: Annotated[list[MutableDimension], Field(min_length=1)]
+    anchorImage: AnchorImage | None = None
+    updatedAt: Annotated[str, Field(min_length=1)]
+
+
 class AIWorkbenchContracts(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -4758,4 +4977,25 @@ class AIWorkbenchContracts(BaseModel):
     ]
     StardewLaunchPrefs_1: Annotated[
         StardewLaunchPrefs, Field(alias='StardewLaunchPrefs')
+    ]
+    GeminiAstralPaletteKey_1: Annotated[
+        GeminiAstralPaletteKey, Field(alias='GeminiAstralPaletteKey')
+    ]
+    GeminiAstralCoreFeature_1: Annotated[
+        GeminiAstralCoreFeature, Field(alias='GeminiAstralCoreFeature')
+    ]
+    GeminiAstralMutableDimension_1: Annotated[
+        GeminiAstralMutableDimension, Field(alias='GeminiAstralMutableDimension')
+    ]
+    GeminiAstralHeterochromia_1: Annotated[
+        GeminiAstralHeterochromia, Field(alias='GeminiAstralHeterochromia')
+    ]
+    GeminiAstralCandidateDesign_1: Annotated[
+        GeminiAstralCandidateDesign, Field(alias='GeminiAstralCandidateDesign')
+    ]
+    GeminiAstralCostumeCandidate_1: Annotated[
+        GeminiAstralCostumeCandidate, Field(alias='GeminiAstralCostumeCandidate')
+    ]
+    GeminiAstralIdentityLock_1: Annotated[
+        GeminiAstralIdentityLock, Field(alias='GeminiAstralIdentityLock')
     ]

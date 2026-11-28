@@ -1,0 +1,281 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "GeminiAstralIdentityLock",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/GeminiAstralIdentityLock",
+  "$defs": {
+    "GeminiAstralIdentityLock": {
+      "type": "object",
+      "properties": {
+        "characterId": {
+          "type": "string",
+          "const": "char_gemini_astral"
+        },
+        "displayName": {
+          "type": "string",
+          "const": "Gemini 娘"
+        },
+        "title": {
+          "type": "string",
+          "const": "双子星灵 / Astral Gemini"
+        },
+        "version": {
+          "default": 1,
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "coreFeatures": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "longBlueVioletHair",
+              "twinHairBuns",
+              "heterochromiaPurpleGold",
+              "catEars",
+              "fluffyCatTail",
+              "aiModelPersonification",
+              "headBodyRatio2_5",
+              "stellarMagicGirlOutfit",
+              "refinedJapaneseMoeStyle"
+            ]
+          }
+        },
+        "palette": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "deepSpaceBlue",
+              "starViolet",
+              "nebulaViolet",
+              "moonlightWhite",
+              "starlightGold",
+              "auroraCyan"
+            ]
+          }
+        },
+        "heterochromia": {
+          "type": "object",
+          "properties": {
+            "viewerLeftEye": {
+              "type": "string",
+              "const": "starViolet"
+            },
+            "viewerRightEye": {
+              "type": "string",
+              "const": "starlightGold"
+            },
+            "irisDetail": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "viewerLeftEye",
+            "viewerRightEye",
+            "irisDetail"
+          ],
+          "additionalProperties": false
+        },
+        "hair": {
+          "type": "object",
+          "properties": {
+            "color": {
+              "type": "string",
+              "minLength": 1
+            },
+            "length": {
+              "type": "string",
+              "minLength": 1
+            },
+            "buns": {
+              "type": "number",
+              "const": 2
+            },
+            "ahoge": {
+              "type": "boolean"
+            },
+            "bangStyle": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "color",
+            "length",
+            "buns",
+            "ahoge",
+            "bangStyle"
+          ],
+          "additionalProperties": false
+        },
+        "catEars": {
+          "type": "number",
+          "const": 1
+        },
+        "catTail": {
+          "type": "number",
+          "const": 1
+        },
+        "headBodyRatio": {
+          "type": "string",
+          "const": "2.5"
+        },
+        "outfit": {
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "string",
+              "minLength": 1
+            },
+            "collar": {
+              "type": "string",
+              "minLength": 1
+            },
+            "shoulderCape": {
+              "type": "string",
+              "minLength": 1
+            },
+            "chestEmblem": {
+              "type": "string",
+              "minLength": 1
+            },
+            "waist": {
+              "type": "string",
+              "minLength": 1
+            },
+            "skirt": {
+              "type": "string",
+              "minLength": 1
+            },
+            "socks": {
+              "type": "string",
+              "minLength": 1
+            },
+            "shoes": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "top",
+            "collar",
+            "shoulderCape",
+            "chestEmblem",
+            "waist",
+            "skirt",
+            "socks",
+            "shoes"
+          ],
+          "additionalProperties": false
+        },
+        "props": {
+          "type": "object",
+          "properties": {
+            "wand": {
+              "type": "string",
+              "minLength": 1
+            },
+            "book": {
+              "type": "string",
+              "minLength": 1
+            },
+            "note": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "wand",
+            "book",
+            "note"
+          ],
+          "additionalProperties": false
+        },
+        "expressionRules": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "styleConstraints": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "forbiddenChanges": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mutableDimensions": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "pose",
+              "expression",
+              "viewpoint",
+              "scene",
+              "optionalProps"
+            ]
+          }
+        },
+        "anchorImage": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "minLength": 1
+            },
+            "approvedAt": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "path",
+            "sha256",
+            "approvedAt"
+          ],
+          "additionalProperties": false
+        },
+        "updatedAt": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "characterId",
+        "displayName",
+        "title",
+        "coreFeatures",
+        "palette",
+        "heterochromia",
+        "hair",
+        "catEars",
+        "catTail",
+        "headBodyRatio",
+        "outfit",
+        "props",
+        "forbiddenChanges",
+        "mutableDimensions",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

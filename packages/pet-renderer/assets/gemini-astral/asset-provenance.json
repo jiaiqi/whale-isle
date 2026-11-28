@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "characterId": "char_gemini_astral",
+  "displayName": "Gemini 娘",
+  "title": "双子星灵 / Astral Gemini",
+  "licenseScope": "PENDING_REVIEW",
+  "sourceType": "ai-generated",
+  "author": "鲸屿 Whale Isle（原创角色设计，Owner 确认后登记）",
+  "repoOrUrl": "whale-isle (本地仓库，未公开)",
+  "license": "鲸屿自有原创设计（生成服务输出权利遵循所用服务当期条款）",
+  "allowCommercial": false,
+  "allowLivestream": false,
+  "allowRedistribution": false,
+  "modelProvider": "local-codex-cli",
+  "modelId": "codex-imagegen (ChatGPT image backend，工具未向调用方公开具体模型 ID，故不臆测)",
+  "generationInput": "text-only",
+  "inputRefPaths": [],
+  "generationCommand": "codex-imagegen generate --prompt-file <prompt>.txt --out <out>.png --size 1024x1536 --quality high --output-format png",
+  "generatedAt": "2026-11-28T09:50:00.000Z",
+  "reviewNotes": [
+    "三套候选均为纯文本生成，未使用任何第三方角色图作为生成输入。",
+    "Owner 尚未确认正式定妆；在确认前不得晋升为唯一身份锚点，也不得进入大批量资源生产。",
+    "Gemini 名称作为 AI 模型拟人角色名保留，公开发布或商业品牌使用前须完成独立商标与授权审查。",
+    "整体相似性审查结论见 docs/v2/evidence/V2-P2-10-gemini-costume-candidates.md §4：与仓内已有 crosspet/aboutme Gemini 存在 Owner 强制保留的共性元素重叠，非核心视觉设计已独立化，风险待 Owner 拍板。",
+    "本轮未取得权利人授权；allowCommercial/allowLivestream/allowRedistribution 一律置 false，商用前必须重做授权审查。"
+  ],
+  "candidates": [
+    {
+      "candidateId": "gemini-astral-costume-a",
+      "variant": "a",
+      "filePath": "packages/pet-renderer/assets/gemini-astral/gemini-costume-candidate-a.png",
+      "sha256": "1627ee860b5eb15a8e66fb658cde921a8f01c056b36abda574b762573915939c",
+      "width": 1024,
+      "height": 1536,
+      "mimeType": "image/png",
+      "promptPath": "packages/pet-renderer/assets/gemini-astral/prompt-candidate-a.txt",
+      "design": {
+        "faceShape": "柔和圆脸，下巴微尖，眉眼上扬",
+        "hairStrandStructure": "精细环形编发丸子头 + 细金星环发绳",
+        "outfitSilhouette": "宽 A 字裙，前摆燕尾开衩；披肩垂至背中部；圆润泡袖",
+        "emblemStructure": "柔和圆形胸针 + 椭圆轨道环",
+        "accessoryStructure": "发饰为双星交轨小发夹，固定在角色左侧（正面观察者右侧）"
+      }
+    },
+    {
+      "candidateId": "gemini-astral-costume-b",
+      "variant": "b",
+      "filePath": "packages/pet-renderer/assets/gemini-astral/gemini-costume-candidate-b.png",
+      "sha256": "a90ed5b1b166667505a46a193e456f900c927e12a1a3ea990597d8fc8b81eb9b",
+      "width": 1024,
+      "height": 1536,
+      "mimeType": "image/png",
+      "promptPath": "packages/pet-renderer/assets/gemini-astral/prompt-candidate-b.txt",
+      "design": {
+        "faceShape": "柔和方圆脸，腮线开阔，双眼更大更开，神情自信",
+        "hairStrandStructure": "三股盘绕辫丸子头（更高更饱满）+ 金色星环发绳",
+        "outfitSilhouette": "紧凑高腰剪裁，双层扇贝短裙；短硬披肩过肘；小泡袖",
+        "emblemStructure": "锐角胸针 + 更厚重双环腰扣",
+        "accessoryStructure": "发饰为双星交轨锐角小发夹，固定在角色左侧（正面观察者右侧）"
+      }
+    },
+    {
+      "candidateId": "gemini-astral-costume-c",
+      "variant": "c",
+      "filePath": "packages/pet-renderer/assets/gemini-astral/gemini-costume-candidate-c.png",
+      "sha256": "3f29d3a8d66fd3a1b75e3bf55a86228218c0068b991ab02b4e14832394c34ee2",
+      "width": 1024,
+      "height": 1536,
+      "mimeType": "image/png",
+      "promptPath": "packages/pet-renderer/assets/gemini-astral/prompt-candidate-c.txt",
+      "design": {
+        "faceShape": "心形脸，尖下巴，眼睛极大，俏皮带一点自信",
+        "hairStrandStructure": "扁平螺旋辫丸子头 + 金色星环发绳",
+        "outfitSilhouette": "不对称下摆（后长前短）；深 V 领 + 短披肩肩甲；窄袖带金色轨道线",
+        "emblemStructure": "纤细金线花丝徽记 + 金色弧线",
+        "accessoryStructure": "发饰为双星交轨花丝小发夹，固定在角色左侧（正面观察者右侧）"
+      }
+    }
+  ],
+  "similarityReview": {
+    "reviewedAt": "2026-11-28T09:50:00.000Z",
+    "baselineAssets": [
+      "assets/pet-packs/crosspet/characters/gemini/portrait.webp",
+      "assets/pet-packs/crosspet/characters/gemini/avatar.webp",
+      "assets/pet-packs/crosspet/characters/gemini-magician/avatar.webp",
+      "assets/pet-packs/aboutme-pets/pets/gemini/avatar.webp"
+    ],
+    "verdict": "distinct_enough",
+    "notes": [
+      "三套候选与基线共享的共性元素（蓝紫长发、猫耳、蓬松猫尾、紫金异色瞳、星主题服装）全部来自 Owner V3.0 明令不可删除的核心特征，不是本轮新增。",
+      "本轮在四个维度完成独立设计：脸型（A 圆脸微尖 / B 方圆脸宽腮 / C 心形尖下巴）、发束结构（A 细环编 / B 三股盘绕 / C 扁平螺旋）、服装剪影（A 燕尾 A 字 / B 高腰扇贝 / C 不对称后摆）、徽记饰品（A 圆形胸针+椭圆环 / B 锐角胸针+厚双环 / C 花丝+金弧）。",
+      "基线角色使用单枚四角星发饰与尾巴造型固定，本候选改用「双星交轨」双核徽记体系并贯穿发饰、胸前、腰间、靴侧。",
+      "基线为猫系吉祥物化表现且带独立背景场景；本候选为纯暖白背景的无道具正装定妆，构图与用途不同。",
+      "残余风险：共性元素的「整体组合」仍属同类猫系星海魔法少女范畴；商业化前需权利人授权或进一步调整非核心视觉设计，详见证据文档 §4。"
+    ]
+  },
+  "status": "candidate",
+  "createdAt": "2026-11-28T09:50:00.000Z"
+}

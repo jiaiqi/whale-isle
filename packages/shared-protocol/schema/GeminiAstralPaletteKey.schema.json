@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "GeminiAstralPaletteKey",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/GeminiAstralPaletteKey",
+  "$defs": {
+    "GeminiAstralPaletteKey": {
+      "type": "string",
+      "enum": [
+        "deepSpaceBlue",
+        "starViolet",
+        "nebulaViolet",
+        "moonlightWhite",
+        "starlightGold",
+        "auroraCyan"
+      ]
+    }
+  }
+}

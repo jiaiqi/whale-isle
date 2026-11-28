@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "GeminiAstralCandidateDesign",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/GeminiAstralCandidateDesign",
+  "$defs": {
+    "GeminiAstralCandidateDesign": {
+      "type": "object",
+      "properties": {
+        "variant": {
+          "type": "string",
+          "enum": [
+            "a",
+            "b",
+            "c"
+          ]
+        },
+        "faceShape": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hairStrandStructure": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outfitSilhouette": {
+          "type": "string",
+          "minLength": 1
+        },
+        "emblemStructure": {
+          "type": "string",
+          "minLength": 1
+        },
+        "accessoryStructure": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "variant",
+        "faceShape",
+        "hairStrandStructure",
+        "outfitSilhouette",
+        "emblemStructure",
+        "accessoryStructure"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

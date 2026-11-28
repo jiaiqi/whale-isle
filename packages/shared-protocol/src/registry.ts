@@ -90,6 +90,15 @@ import {
   StardewAvatarSyncSchema,
 } from './index';
 import {
+  GeminiAstralCostumeCandidateSchema,
+  GeminiAstralIdentityLockSchema,
+  GeminiAstralHeterochromiaSchema,
+  GeminiAstralCandidateDesignSchema,
+  GeminiAstralCoreFeatureSchema,
+  GeminiAstralMutableDimensionSchema,
+  GeminiAstralPaletteKeySchema,
+} from './gemini-astral';
+import {
   StardewNewSaveConfigBaseSchema,
   StardewLaunchOptionsBaseSchema,
   StardewLaunchStatusSchema,
@@ -211,4 +220,11 @@ export const CONTRACT_SCHEMAS: Record<string, ZodType> = {
   StardewLaunchStatus: StardewLaunchStatusSchema,
   StardewLanHostStatus: StardewLanHostStatusSchema,
   StardewLaunchPrefs: StardewLaunchPrefsSchema,
+  GeminiAstralPaletteKey: GeminiAstralPaletteKeySchema,
+  GeminiAstralCoreFeature: GeminiAstralCoreFeatureSchema,
+  GeminiAstralMutableDimension: GeminiAstralMutableDimensionSchema,
+  GeminiAstralHeterochromia: GeminiAstralHeterochromiaSchema,
+  GeminiAstralCandidateDesign: GeminiAstralCandidateDesignSchema,
+  GeminiAstralCostumeCandidate: GeminiAstralCostumeCandidateSchema,
+  GeminiAstralIdentityLock: GeminiAstralIdentityLockSchema,
 };

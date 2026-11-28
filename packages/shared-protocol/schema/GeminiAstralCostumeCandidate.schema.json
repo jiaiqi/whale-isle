@@ -1,0 +1,165 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "GeminiAstralCostumeCandidate",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/GeminiAstralCostumeCandidate",
+  "$defs": {
+    "GeminiAstralCostumeCandidate": {
+      "type": "object",
+      "properties": {
+        "candidateId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "characterId": {
+          "type": "string",
+          "const": "char_gemini_astral"
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "a",
+            "b",
+            "c"
+          ]
+        },
+        "filePath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "minLength": 1
+        },
+        "width": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "mimeType": {
+          "type": "string",
+          "const": "image/png"
+        },
+        "generationInput": {
+          "type": "string",
+          "const": "text-only"
+        },
+        "promptPath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "design": {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "type": "string",
+              "enum": [
+                "a",
+                "b",
+                "c"
+              ]
+            },
+            "faceShape": {
+              "type": "string",
+              "minLength": 1
+            },
+            "hairStrandStructure": {
+              "type": "string",
+              "minLength": 1
+            },
+            "outfitSilhouette": {
+              "type": "string",
+              "minLength": 1
+            },
+            "emblemStructure": {
+              "type": "string",
+              "minLength": 1
+            },
+            "accessoryStructure": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "variant",
+            "faceShape",
+            "hairStrandStructure",
+            "outfitSilhouette",
+            "emblemStructure",
+            "accessoryStructure"
+          ],
+          "additionalProperties": false
+        },
+        "similarityReview": {
+          "type": "object",
+          "properties": {
+            "reviewedAt": {
+              "type": "string",
+              "minLength": 1
+            },
+            "baselineAssets": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "verdict": {
+              "type": "string",
+              "enum": [
+                "distinct_enough",
+                "needs_redesign"
+              ]
+            },
+            "notes": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "reviewedAt",
+            "baselineAssets",
+            "verdict"
+          ],
+          "additionalProperties": false
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "candidate",
+            "approved",
+            "rejected"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "candidateId",
+        "characterId",
+        "variant",
+        "filePath",
+        "sha256",
+        "width",
+        "height",
+        "mimeType",
+        "generationInput",
+        "promptPath",
+        "design",
+        "similarityReview",
+        "status",
+        "createdAt"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

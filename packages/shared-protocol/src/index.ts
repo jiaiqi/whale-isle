@@ -1643,3 +1643,4 @@ export * from './social';
 export * from './song-console';
 export * from './singing';
 export * from './stardew-launch';
+export * from './gemini-astral';
