@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import {
   LEDGER_WINDOW_KINDS,
   PLATFORM_SEEDS,
+  applyUsageFromPlan,
   buildQuotaWindow,
   deriveWindowStatus,
   seedPlatformEntry,
@@ -109,5 +110,42 @@ describe('V2-P2-11M 平台台账：授权摘要不得美化', () => {
     expect(summary).toContain('商用=不允许');
     expect(summary).toContain('直播=允许');
     expect(summary).toContain('再分发=不允许');
+  });
+});
+
+describe('V2-P2-11S 台账累计消耗回填', () => {
+  it('新条目累计消耗全零（不预填任何历史消耗）', () => {
+    const base = seedPlatformEntry('doubao', '豆包', 1);
+    expect(base.usage.spentUsd).toBe(0);
+    expect(base.usage.spentJobs).toBe(0);
+    expect(base.usage.lastPlanId).toBeNull();
+    expect(base.usage.updatedAt).toBeNull();
+  });
+
+  it('回填作业单消耗：累加进台账累计', () => {
+    const base = seedPlatformEntry('doubao', '豆包', 1);
+    const once = applyUsageFromPlan(base, { planId: 'plan-1', totalJobs: 5, totalEstimatedCostUsd: 2.5 }, 100);
+    expect(once.usage.spentUsd).toBe(2.5);
+    expect(once.usage.spentJobs).toBe(5);
+    expect(once.usage.lastPlanId).toBe('plan-1');
+    expect(once.usage.updatedAt).toBe(100);
+  });
+
+  it('同一份作业单不重复累加（点两次不能双倍消耗）', () => {
+    const base = seedPlatformEntry('doubao', '豆包', 1);
+    const plan = { planId: 'plan-1', totalJobs: 5, totalEstimatedCostUsd: 2.5 };
+    const once = applyUsageFromPlan(base, plan, 100);
+    const twice = applyUsageFromPlan(once, plan, 200);
+    expect(twice.usage.spentUsd).toBe(2.5);
+    expect(twice.usage.spentJobs).toBe(5);
+  });
+
+  it('换一份作业单则继续累加', () => {
+    const base = seedPlatformEntry('doubao', '豆包', 1);
+    const once = applyUsageFromPlan(base, { planId: 'plan-1', totalJobs: 5, totalEstimatedCostUsd: 2.5 }, 100);
+    const next = applyUsageFromPlan(once, { planId: 'plan-2', totalJobs: 3, totalEstimatedCostUsd: 1 }, 300);
+    expect(next.usage.spentUsd).toBe(3.5);
+    expect(next.usage.spentJobs).toBe(8);
+    expect(next.usage.lastPlanId).toBe('plan-2');
   });
 });

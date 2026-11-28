@@ -93,6 +93,7 @@ function entry(overrides: Partial<MediaPlatformLedgerEntry> = {}): MediaPlatform
       reviewedAt: 1,
     },
     quota: quota(),
+    usage: { spentUsd: 0, spentJobs: 0, lastPlanId: null, updatedAt: null },
     updatedAt: 1,
     ...overrides,
   };

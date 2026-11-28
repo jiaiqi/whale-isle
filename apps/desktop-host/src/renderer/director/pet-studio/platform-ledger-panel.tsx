@@ -19,9 +19,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Coins, Scale, Trash2, Plus } from 'lucide-react';
 import { toast } from 'sonner';
-import type { MediaPlatformLedgerEntry, QuotaAuthState } from '@workbench/shared-protocol';
+import type { MediaBatchPlan, MediaPlatformLedgerEntry, QuotaAuthState } from '@workbench/shared-protocol';
 import {
   LEDGER_WINDOW_KINDS,
+  applyUsageFromPlan,
   buildQuotaWindow,
   seedPlatformEntry,
   summarizeAuthorization,
@@ -371,6 +372,16 @@ export function PlatformLedgerPanel(props: {
                     >
                       <CheckCircle2 size={11} />留档额度快照
                     </button>
+                    <p
+                      data-platform-ledger-usage={entry.platformId}
+                      className="mt-1 text-[10.5px]"
+                      style={{ color: 'var(--text-3)' }}
+                    >
+                      累计消耗：{entry.usage.spentUsd} USD / {entry.usage.spentJobs} 件
+                      {entry.usage.lastPlanId !== null && entry.usage.updatedAt !== null
+                        ? `（最近回填 ${new Date(entry.usage.updatedAt).toISOString().slice(0, 10)}）`
+                        : '（尚未回填任何作业单）'}
+                    </p>
                   </div>
                 </div>
               </li>
@@ -379,7 +390,7 @@ export function PlatformLedgerPanel(props: {
         </ul>
       )}
       {/* V2-P2-11P：批量生成预检（预算闸门 + 生产计划） */}
-      <BatchPlanGate entries={entries} />
+      <BatchPlanGate entries={entries} onChange={onChange} />
     </section>
   );
 }
@@ -396,8 +407,11 @@ export function PlatformLedgerPanel(props: {
  *   - 额度以账号实际页面为准，本仓不查、不推算、不预填；
  *   - 单件成本预估是 Owner 填的假设，不是平台报价。
  */
-function BatchPlanGate(props: { entries: MediaPlatformLedgerEntry[] }): React.JSX.Element {
-  const { entries } = props;
+function BatchPlanGate(props: {
+  entries: MediaPlatformLedgerEntry[];
+  onChange: (entries: MediaPlatformLedgerEntry[]) => void;
+}): React.JSX.Element {
+  const { entries, onChange } = props;
   const [batches, setBatches] = useState<Array<{ batchId: string; itemCount: number }>>([]);
   const [platformId, setPlatformId] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
@@ -448,6 +462,23 @@ function BatchPlanGate(props: { entries: MediaPlatformLedgerEntry[] }): React.JS
     await copyText(JSON.stringify(plan, null, 2));
   };
 
+  /** 把作业单的消耗回填进台账累计（**同一份不重复累加**） */
+  const applyUsage = (plan: MediaBatchPlan): void => {
+    const entry = activeEntry;
+    if (!entry) {
+      toast.error('请先选择平台');
+      return;
+    }
+    if (entry.usage.lastPlanId === plan.planId) {
+      toast.error('这份作业单已回填过，不重复累加');
+      return;
+    }
+    onChange(entries.map((item) => (
+      item.platformId === entry.platformId ? applyUsageFromPlan(item, plan, Date.now()) : item
+    )));
+    toast.success('已回填：累计 ' + plan.totalEstimatedCostUsd + ' USD / ' + plan.totalJobs + ' 件');
+  };
+
   const runGate = async (): Promise<void> => {
     setBusy(true);
     setError(null);
@@ -462,9 +493,10 @@ function BatchPlanGate(props: { entries: MediaPlatformLedgerEntry[] }): React.JS
         ? undefined
         : {
             maxCostUsd: Number(maxCostUsd),
-            spentUsd: spentUsd.trim() === '' ? 0 : Number(spentUsd),
+            // 留空 = 取台账累计消耗（**剩余预算的真值来源**）；手填可临时覆盖
+            spentUsd: spentUsd.trim() === '' ? entry.usage.spentUsd : Number(spentUsd),
             maxJobs: Number(maxJobs),
-            spentJobs: spentJobs.trim() === '' ? 0 : Number(spentJobs),
+            spentJobs: spentJobs.trim() === '' ? entry.usage.spentJobs : Number(spentJobs),
             maxConcurrent: maxConcurrent.trim() === '' ? 2 : Number(maxConcurrent),
           };
       const raw = await window.directorBridge.petBatchPlan({
@@ -564,12 +596,12 @@ function BatchPlanGate(props: { entries: MediaPlatformLedgerEntry[] }): React.JS
               />
             </label>
             <label className="block text-[10.5px]" style={{ color: 'var(--text-3)' }}>
-              已花 USD
+              累计已花 USD（留空=取台账累计）
               <input
                 data-batch-plan-spent-cost
                 value={spentUsd}
                 onChange={(event) => { setSpentUsd(event.target.value); }}
-                placeholder="0"
+                placeholder={String(activeEntry?.usage.spentUsd ?? 0)}
                 className={inputClass}
                 style={inputStyle}
               />
@@ -586,12 +618,12 @@ function BatchPlanGate(props: { entries: MediaPlatformLedgerEntry[] }): React.JS
               />
             </label>
             <label className="block text-[10.5px]" style={{ color: 'var(--text-3)' }}>
-              已用件数
+              累计已用件数（留空=取台账累计）
               <input
                 data-batch-plan-spent-jobs
                 value={spentJobs}
                 onChange={(event) => { setSpentJobs(event.target.value); }}
-                placeholder="0"
+                placeholder={String(activeEntry?.usage.spentJobs ?? 0)}
                 className={inputClass}
                 style={inputStyle}
               />
@@ -665,9 +697,19 @@ function BatchPlanGate(props: { entries: MediaPlatformLedgerEntry[] }): React.JS
 
       {result !== null && result.plan !== null && result.plan !== undefined && (
         <div data-batch-plan-jobs className="mt-2 flex flex-col gap-1.5">
-          <p className="text-[11px]" style={{ color: 'var(--text-3)' }}>
-            作业单（每条自带主提示词 / 负面词 / 参考图 / 规格——**与 11N 提示词面板同一份输出**）：
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-[11px]" style={{ color: 'var(--text-3)' }}>
+              作业单（每条自带主提示词 / 负面词 / 参考图 / 规格——**与 11N 提示词面板同一份输出**）：
+            </p>
+            <button
+              type="button"
+              data-batch-plan-apply-usage
+              className="btn-pill ghost"
+              onClick={() => { applyUsage(result.plan as MediaBatchPlan); }}
+            >
+              回填本次消耗到台账
+            </button>
+          </div>
           {result.plan.items.map((item) => (
             <details
               key={item.actionId}

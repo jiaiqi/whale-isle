@@ -287,6 +287,14 @@ describe('shared-protocol V2-P2-11P 预算闸门与生产计划契约', () => {
     expect(MediaBatchPlanRequestSchema.safeParse({ platformId: 'doubao' }).success).toBe(false);
   });
 
+  it('台账条目带累计消耗字段（默认全零 = 未回填过任何作业单）', () => {
+    const parsed = MediaPlatformLedgerEntrySchema.parse({ platformId: 'doubao', platformName: '豆包', updatedAt: 1 });
+    expect(parsed.usage.spentUsd).toBe(0);
+    expect(parsed.usage.spentJobs).toBe(0);
+    expect(parsed.usage.lastPlanId).toBeNull();
+    expect(parsed.usage.updatedAt).toBeNull();
+  });
+
   it('预检请求：缺预算闸门是合法输入（由闸门阻断，不是契约非法）；成本缺省 null、批次缺省空', () => {
     const parsed = MediaBatchPlanRequestSchema.parse({
       platformId: 'doubao',

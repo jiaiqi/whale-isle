@@ -15116,6 +15116,47 @@
             }
           ]
         },
+        "usage": {
+          "default": {
+            "spentUsd": 0,
+            "spentJobs": 0,
+            "lastPlanId": null,
+            "updatedAt": null
+          },
+          "type": "object",
+          "properties": {
+            "spentUsd": {
+              "default": 0,
+              "type": "number",
+              "minimum": 0
+            },
+            "spentJobs": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0
+            },
+            "lastPlanId": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "updatedAt": {
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
         "updatedAt": {
           "type": "integer",
           "minimum": 0
@@ -15909,6 +15950,47 @@
                   "type": "null"
                 }
               ]
+            },
+            "usage": {
+              "default": {
+                "spentUsd": 0,
+                "spentJobs": 0,
+                "lastPlanId": null,
+                "updatedAt": null
+              },
+              "type": "object",
+              "properties": {
+                "spentUsd": {
+                  "default": 0,
+                  "type": "number",
+                  "minimum": 0
+                },
+                "spentJobs": {
+                  "default": 0,
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "lastPlanId": {
+                  "default": null,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "updatedAt": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
             },
             "updatedAt": {
               "type": "integer",

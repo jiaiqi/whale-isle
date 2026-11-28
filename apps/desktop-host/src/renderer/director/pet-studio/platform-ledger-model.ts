@@ -13,6 +13,7 @@
  *   - 授权三开关默认全 false，且本仓**不提供一键放开入口**（需权利人授权 + 商标审查）。
  */
 import type {
+  MediaBatchPlan,
   MediaPlatformLedgerEntry,
   QuotaWindowKind,
   QuotaWindowMetric,
@@ -89,6 +90,7 @@ export function seedPlatformEntry(
       reviewedAt: null,
     },
     quota: null,
+    usage: { spentUsd: 0, spentJobs: 0, lastPlanId: null, updatedAt: null },
     updatedAt: now,
   };
 }
@@ -96,6 +98,32 @@ export function seedPlatformEntry(
 /** 台账初始值：常驻平台空壳（**未核对条款 · 未观察额度**），不预填任何额度数字 */
 export function seedPlatformLedger(now: number): MediaPlatformLedgerEntry[] {
   return PLATFORM_SEEDS.map((seed) => seedPlatformEntry(seed.platformId, seed.platformName, now));
+}
+
+/**
+ * 把一份已完成作业单的消耗**回填**进台账（累计口径）。
+ *
+ * 纪律：
+ *   1. **同一份作业单不重复累加**（按 planId 判定）——点两次就双倍消耗是绝不能出现的；
+ *   2. 回填的是作业单里记的**预估**成本（真值以平台账单为准，Owner 可再手工修正）；
+ *   3. 回填之后，预算闸门算出的「剩余预算」才不再是 Owner 手填的数字。
+ */
+export function applyUsageFromPlan(
+  entry: MediaPlatformLedgerEntry,
+  plan: Pick<MediaBatchPlan, 'planId' | 'totalJobs' | 'totalEstimatedCostUsd'>,
+  now: number,
+): MediaPlatformLedgerEntry {
+  if (entry.usage.lastPlanId === plan.planId) return entry;
+  return {
+    ...entry,
+    usage: {
+      spentUsd: entry.usage.spentUsd + plan.totalEstimatedCostUsd,
+      spentJobs: entry.usage.spentJobs + plan.totalJobs,
+      lastPlanId: plan.planId,
+      updatedAt: now,
+    },
+    updatedAt: now,
+  };
 }
 
 /** 授权三开关的一句话摘要（**如实反映 pending = 未核对**） */

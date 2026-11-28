@@ -799,6 +799,25 @@ export const MediaPlatformQuotaSnapshotSchema = z.object({
 });
 export type MediaPlatformQuotaSnapshot = z.infer<typeof MediaPlatformQuotaSnapshotSchema>;
 
+/**
+ * 本平台累计消耗（V2-P2-11S）——由**已完成的作业单**回填。
+ *
+ * 为什么要有它：预算闸门算「还剩多少」需要**已花**的真实值。
+ * 若只让 Owner 手填「已花 USD / 已用件数」，那个数字迟早会忘 → 剩余预算形同虚设。
+ * 本字段是**剩余预算的真值来源**；同一份作业单不重复累加（按 planId 判定）。
+ */
+export const MediaPlatformUsageSchema = z.object({
+  /** 累计已花成本（美元）；回填的是作业单里记的**预估**值 */
+  spentUsd: z.number().nonnegative().default(0),
+  /** 累计已提交件数 */
+  spentJobs: z.number().int().nonnegative().default(0),
+  /** 最近一次回填的作业单 id（防重复回填） */
+  lastPlanId: z.string().nullable().default(null),
+  /** 最近一次回填时刻（毫秒） */
+  updatedAt: z.number().int().nonnegative().nullable().default(null),
+});
+export type MediaPlatformUsage = z.infer<typeof MediaPlatformUsageSchema>;
+
 /** 平台台账条目：每个平台一条（授权结论 + 额度快照） */
 export const MediaPlatformLedgerEntrySchema = z.object({
   /** 平台标识（如 doubao / flow / jimeng / pixverse） */
@@ -817,6 +836,8 @@ export const MediaPlatformLedgerEntrySchema = z.object({
   }),
   /** 免费额度快照（人工观察）；null = **尚未观察过** */
   quota: MediaPlatformQuotaSnapshotSchema.nullable().default(null),
+  /** 累计消耗（作业单完成后回填）——**剩余预算的真值来源** */
+  usage: MediaPlatformUsageSchema.default({ spentUsd: 0, spentJobs: 0, lastPlanId: null, updatedAt: null }),
   /** 本条记录最后更新时刻（毫秒） */
   updatedAt: z.number().int().nonnegative(),
 });

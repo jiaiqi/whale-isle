@@ -444,5 +444,25 @@ describe.skipIf(!HAS_FFMPEG)('[E2E-HOST] V2-P2-11K/L 工坊视频动作注册（
     expect(jobPrompt).toContain('【外观锁定 · 不得漂移】');
     const jobNegative = (await page.locator('[data-batch-plan-job-negative]').first().textContent()) ?? '';
     expect(jobNegative).toContain('紫瞳与金瞳左右互换');
+
+    // ⑧ 回填本次消耗 → 台账累计更新 → 再预检时剩余预算**真实变小**（剩余预算的真值来源）
+    await page.click('[data-batch-plan-apply-usage]');
+    await page.waitForFunction(
+      () => document.querySelector('[data-platform-ledger-usage="flow"]')?.textContent?.includes('2.5 USD') === true,
+      { timeout: 15_000 },
+    );
+    const usageText = await page.locator('[data-platform-ledger-usage="flow"]').innerText();
+    expect(usageText).toContain('2.5 USD');
+    expect(usageText).toContain('5 件');
+
+    // 再预检：「已花 / 已用」留空 = 取台账累计 → 剩余预算与剩余件数真实变小
+    await page.click('[data-batch-plan-run]');
+    await page.waitForFunction(
+      () => document.querySelector('[data-batch-plan-result]')?.textContent?.includes('剩余预算 7.5 USD') === true,
+      { timeout: 15_000 },
+    );
+    const afterUsage = await page.locator('[data-batch-plan-result]').innerText();
+    expect(afterUsage).toContain('剩余预算 7.5 USD');
+    expect(afterUsage).toContain('剩余件数 15');
   });
 });

@@ -5504,6 +5504,20 @@ class Quota(BaseModel):
     confirmed: bool | None = False
 
 
+class UpdatedAt(RootModel[int]):
+    root: Annotated[int, Field(ge=0)] = None
+
+
+class Usage(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    spentUsd: Annotated[float | None, Field(ge=0.0)] = 0
+    spentJobs: Annotated[int | None, Field(ge=0)] = 0
+    lastPlanId: str | None = None
+    updatedAt: UpdatedAt | None = None
+
+
 class MediaPlatformLedgerEntry(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -5523,6 +5537,10 @@ class MediaPlatformLedgerEntry(BaseModel):
         },
     )
     quota: Quota | None = None
+    usage: Annotated[Usage | None, Field(validate_default=True)] = cast(
+        'Usage | None',
+        {'spentUsd': 0, 'spentJobs': 0, 'lastPlanId': None, 'updatedAt': None},
+    )
     updatedAt: Annotated[int, Field(ge=0)]
 
 
@@ -5725,6 +5743,16 @@ class Quota1(BaseModel):
     confirmed: bool | None = False
 
 
+class Usage1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    spentUsd: Annotated[float | None, Field(ge=0.0)] = 0
+    spentJobs: Annotated[int | None, Field(ge=0)] = 0
+    lastPlanId: str | None = None
+    updatedAt: UpdatedAt | None = None
+
+
 class LedgerEntry(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -5746,6 +5774,10 @@ class LedgerEntry(BaseModel):
         )
     )
     quota: Quota1 | None = None
+    usage: Annotated[Usage1 | None, Field(validate_default=True)] = cast(
+        'Usage1 | None',
+        {'spentUsd': 0, 'spentJobs': 0, 'lastPlanId': None, 'updatedAt': None},
+    )
     updatedAt: Annotated[int, Field(ge=0)]
 
 
