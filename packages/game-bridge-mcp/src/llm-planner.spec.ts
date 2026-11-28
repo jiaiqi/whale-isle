@@ -364,8 +364,13 @@ describe('JSON 提取、参数归一化与辅助纯函数', () => {
     const out = buildRepeatedNoProgressSection(contradictory);
     expect(out).toContain('开垦与清理回执矛盾');
     expect(out).toContain('挡住开垦的不是可清理杂物');
-    // 只有一边不算矛盾
-    expect(buildRepeatedNoProgressSection([contradictory[0]!])).not.toContain('开垦与清理回执矛盾');
+    // 真机 2026-11-28 冬1 06:00：同一份 till_area 回执里就自相矛盾（内部自动清理已跑过
+    // 且回「没有可以清理的东西」，后半段又说「15 格有杂草…先 clear_area」）——
+    // 这时不需要另一次 clear_area 调用也应识别出来。
+    const selfContradictory = 'FAILED till_area: 失败：先清理了区域里的杂物：区域内没有可以清理的东西。区域内没有可以开垦的空地：15 格有杂草、石头、树枝或长草（先 clear_area）';
+    expect(buildRepeatedNoProgressSection([selfContradictory])).toContain('开垦与清理回执矛盾');
+    // 只有一半信息（没有「清理后仍空」那句）不算矛盾
+    expect(buildRepeatedNoProgressSection(['FAILED till_area: 失败：区域内没有可以开垦的空地：15 格有杂草、石头、树枝或长草（先 clear_area）'])).not.toContain('开垦与清理回执矛盾');
   });
 
   it('重复空结果与反复开合界面都保留成功事实并提醒核对进展，不指定玩法', () => {    const empty = 'COMPLETED clear_area: 成功：区域内没有可以清理的东西';

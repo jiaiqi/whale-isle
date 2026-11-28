@@ -653,11 +653,20 @@ export function buildRepeatedNoProgressSection(recentReceipts: readonly string[]
   // 「区域内没有可以开垦的空地：15 格有杂草、石头、树枝或长草（先 clear_area）」，
   // 模型照着调了 3 次 clear_area + 1 次 radius=6，全部回「区域内没有可以清理的东西」——
   // 两条回执互相矛盾，模型就在两者之间来回撞。这里把矛盾原样点出来。
+  //
+  // 真机 2026-11-28 冬1 06:00：更直接的形态是**同一份回执里就自相矛盾**——
+  // till_area 内部的自动清理已经跑过并回「区域内没有可以清理的东西」，同一句后半段
+  // 又说「15 格有杂草、石头、树枝或长草（先 clear_area）」。这种情况不需要另一次
+  // clear_area 调用也成立，原来的双回执判据抓不到，模型又多撞了一轮。
   const tillBlockedByDebris = window.some((r) =>
     /^(?:COMPLETED|FAILED)\s+till_area\s*[:：][\s\S]*没有可以开垦的空地[\s\S]*clear_area/.test(r));
   const clearFoundNothing = window.some((r) =>
     /^COMPLETED\s+clear_area\s*[:：]\s*成功：区域内没有可以清理的东西/.test(r));
-  if (tillBlockedByDebris && clearFoundNothing) {
+  const selfContradictoryTill = window.some((r) =>
+    /^FAILED\s+till_area\s*[:：]/.test(r)
+    && /区域内没有可以清理的东西/.test(r)
+    && /没有可以开垦的空地/.test(r));
+  if ((tillBlockedByDebris && clearFoundNothing) || selfContradictoryTill) {
     hits.push({
       kind: '开垦与清理回执矛盾',
       count: 1,

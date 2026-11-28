@@ -71,6 +71,23 @@ describe('extractEnvironmentHints', () => {
     expect(extractEnvironmentHints(STATE, 10 * 60, [roomy])).not.toContain('已满');
   });
 
+  it('冬季在农场：明说户外不能开垦也不能播种（冬1 06:00）', () => {
+    const winter = `时间：第1年冬1日 06:00（Mon），天气：晴
+金钱：4302g  体力：270/270  生命：100/100
+## 位置
+地点：Farm (64,15)
+## 背包
+5: 防风草种子 x15
+6: 木材 x22
+背包空位：8 个（共 36 格）`;
+    const hints = extractEnvironmentHints(winter, 6 * 60, []);
+    expect(hints).toContain('冬季');
+    expect(hints).toContain('别在农场调 till_area');
+    // 非冬季同一状态仍走原来的「暂无耕地」提示
+    const spring = winter.replace('第1年冬1日', '第1年春1日');
+    expect(extractEnvironmentHints(spring, 6 * 60, [])).toContain('农场暂无耕地');
+  });
+
   it('节日当天在布置时，明说几时前进不去（秋27 15:20）', () => {
     const state = '时间：第1年秋27日 15:20（Tue），天气：晴\n金钱：4302g  体力：200/270\n今天是万灵节（Town，22:00-23:50），Town 正在布置节日，22:00 以前进不去';
     const hints = extractEnvironmentHints(state, 15 * 60 + 20, []);

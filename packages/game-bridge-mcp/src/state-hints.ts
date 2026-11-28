@@ -376,6 +376,7 @@ export function extractEnvironmentHints(
 
   if (/地点：Farm\b/.test(stateRaw)) {
     const farm = parseFarmSummary(stateRaw);
+    const isWinter = /时间：第\d+年冬\d+日/.test(stateRaw);
     const hasDeadCrops = /枯死作物\s*[1-9]\d*\s*株/.test(stateRaw);
     const hasCropLines = /生长中：[^\n]*?x\d+|农田：[^\n]*?作物\s*[1-9]\d*|可收获\s*[1-9]\d*\s*株/.test(stateRaw);
     const anyCropOnFarm = (farm.cropCount ?? 0) > 0 || hasCropLines;
@@ -385,6 +386,11 @@ export function extractEnvironmentHints(
     const justConfirmedNoWater = /water_crops\s*[:：].*(?:这里(?:（Farm）)?没有需要浇水的作物|还剩\s*0\s*株没浇)/.test(lastReceipt);
     if (hasDeadCrops) {
       urgent.push('田里有枯死作物（保留已耕土）：先 clear_area({"radius":6}) 或镰刀清除再播种');
+    } else if (isWinter && !anyCropOnFarm) {
+      // 真机 2026-11-28 冬1 06:00：冬季第一天模型仍排「翻地清农场地基、攒50木材」，
+      // 调 till_area(62,18..66,20) 被回执挡回（冬季户外无法开垦/播种）。这是季节硬约束，
+      // 与「有杂物先 clear_area」那条相互矛盾，必须点明否则会一直试。
+      urgent.push('现在是冬季：户外耕地无法开垦也无法播种（温室除外），别在农场调 till_area/plant_seeds；把体力用在矿洞/钓鱼/送礼/社区中心');
     } else if (!anyCropOnFarm && (farm.emptyTilled ?? 0) === 0 && parseSeedInventory(stateRaw).length > 0) {
       urgent.push('农场暂无耕地：有杂物先 clear_area({"radius":5})，首次开垦须给矩形 x1,y1,x2,y2（如 {"x1":62,"y1":18,"x2":66,"y2":20}）');
     } else if ((anyCropOnFarm && allWatered) || (justConfirmedNoWater && farm.needsWater === null)) {
