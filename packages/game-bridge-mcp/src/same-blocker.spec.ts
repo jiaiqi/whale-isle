@@ -61,6 +61,20 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     expect(section).not.toContain('回执每次括号里都列了');
   });
 
+  it('认得出「不是固定店铺」（冬17 Traveler 无柜台导致 open_shop→buy 循环）', () => {
+    const line = '失败：Traveler 在这里找不到柜台或者店主，没法像玩家一样走过去开';
+    const hit = detectBlocker('open_shop', line);
+    expect(hit?.kind).toBe('不是固定店铺');
+    expect(hit?.key).toBe('Traveler');
+    const section = buildSameBlockerSection([
+      `FAILED open_shop: ${line}`,
+      `FAILED open_shop: ${line}`,
+      'FAILED buy: 失败：没有打开商店，先用 open_shop',
+    ]);
+    expect(section).toContain('不是固定店铺');
+    expect(section).toContain('open_shop→buy 只会一直失败');
+  });
+
   it('认得出「工具升级中不可用」（冬17 升级镐子后 20 分钟去下矿）', () => {
     const hit = detectBlocker('explore_mine', '失败：没有镐子，没法在矿洞里敲石头');
     expect(hit?.kind).toBe('工具升级中不可用');

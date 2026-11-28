@@ -236,6 +236,17 @@ export function detectBlocker(tool: string, summary: string): BlockerHit | null 
     return { kind: '工具升级中不可用', key: 'clint', tool, line };
   }
 
+  // 流动商人没有固定柜台（真机 2026-11-29 冬17 16:40 / 18:00）：open_shop 回执
+  // 「Traveler 在这里找不到柜台或者店主，没法像玩家一样走过去开」，紧接着 buy 报
+  // 「没有打开商店，先用 open_shop」——形成 **open_shop → buy 失败 → 再 open_shop** 的循环。
+  // 这是**场所性质**：旅行商人（猪车）不是固定店铺，open_shop 这种「走过去开柜台」
+  // 的模型对它不适用。换时间/换位置都不会变成固定柜台。
+  const noCounter = /找不到柜台或者店主/.exec(first);
+  if (noCounter !== null) {
+    const who = /(?:^|[：:])\s*([^\s，。：]{1,16})\s*在这里/.exec(first)?.[1]?.trim();
+    return { kind: '不是固定店铺', key: who ?? 'traveler', tool, line };
+  }
+
   return null;
 }
 
@@ -325,6 +336,8 @@ export function buildSameBlockerSection(recentReceipts: readonly string[]): stri
                           ? '\n  upgrade_tool 只认**背包**里的锭/矿。回执已给出两条解法：先 list_chests({"item":"..."}) 查箱子里有没有现成的，或把矿石放进熔炉（还要煤炭）炼成锭再取出来。别对着铁匠柜台反复升级。'
                           : a.kind === '工具升级中不可用'
                           ? '\n  upgrade_tool 成功的回执就写着「升级期间这件工具不能用」和「2 天后来铁匠铺用 upgrade_tool 领取」——工具是被 Clint 收走的，不是你丢了。这几天别排需要它的活（敲石头/砍树/锄地），到日子去领回来。'
+                          : a.kind === '不是固定店铺'
+                          ? '\n  这不是固定店铺（旅行商人/猪车一类）：open_shop 那套「走过去开柜台」对它不适用，所以在它那里 open_shop→buy 只会一直失败。要么直接和商人对话交易，要么干脆跳过这家的今日清单。'
                           : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
     return `- ${a.kind}${who} 已在最近 ${a.count} 次失败里反复挡路（用过 ${a.tools.join(' / ')}），最近一次：${a.lastLine}${extra}`;
   });
