@@ -9,14 +9,14 @@
 
 | 节 | 状态 | 证据 |
 | --- | --- | --- |
-| **A 生态页** | ✅ **`[E2E-HOST]` 已自动化通过**（A1–A5/A7） | `ecosystem-acceptance.e2e.spec.ts`：隔离 userData 启动真实 Electron → 点页签 → `.eco-stat-n` ≥4、`.eco-pack` =3、组件表 >20 行、`failures=[]`、三包 id 齐（whale-stardew/whale-knowledge/whale-companion）。A6 双主题观感仍需人眼 |
+| **A 生态页** | ✅ **`[E2E-HOST]` 已自动化通过**（A1–A5/A7） | `ecosystem-acceptance.e2e.spec.ts`：隔离 userData 启动真实 Electron → 点页签 → `.eco-stat-n` ≥4、`.eco-pack` =3、组件表 >20 行、`failures=[]`、三包 id 齐（whale-stardew/whale-knowledge/whale-companion）。A6 双主题已自动化（主题真切换 data-theme dark↔light、body 背景色变化、切回后元素完整、全程零控制台错误、双主题截图留档 `artifacts/eco-a6-theme-{light,dark}.png`）——仅剩「视觉观感是否好看」需人眼抽查截图 |
 | **B 安装→卸载** | ✅ **`[E2E-HOST]` 已自动化通过**（B1–B5） | 同 spec：安装预览 ready（随包素材真实登记）→ 执行安装 `executed` ≥10 个 Skill → 卸载 `ok` 且 Mod skipped 原因含「重启」、素材/内置分类正确。B3 重启保留由 `skill-state.json` 单测覆盖、B6 破坏性强退属可选 |
 | **C PACK 01 十步** | ⏳ 待 owner 真机 | 需真实星露谷 + SMAPI + BWF；AI 无法启动游戏与人工观察 |
 | **D ECO-01 效果语义** | ⏳ 待 owner 真机 | 与 C 同窗口；单测已覆盖判定逻辑（16 用例），真机只验证「日志形态符合」 |
 | **E 许可与清源** | ✅ 单测覆盖（E1/E2/E3） | E1 许可标记（`bundled-assets.spec` 21 用例）、E2 篡改检测（哈希不符用例）、E3 商用导出拒绝 NC 包（`exportCleanBundle` 用例） |
 | F 已知 flaky | 已记录 | 无变化 |
 
-> 结论：**A/B/E 已自动化核验通过，C/D 待 owner 真机**。ECO-08/10/12 的自动化证据已齐（E2E + 单测），按工单口径维持 `IMPLEMENTED_UNVERIFIED` 直至 C/D 真机通过——
+> 结论：**A（含 A6 双主题）/B/E 已自动化核验通过，C/D 待 owner 真机**。ECO-08/10/12 的自动化证据已齐（E2E + 单测），按工单口径维持 `IMPLEMENTED_UNVERIFIED` 直至 C/D 真机通过——
 > 但 ECO-08（只读 UI）与 ECO-10/12（安装/卸载编排）的验收范围**不含** C/D（那是 ECO-17 的切片），
 > 故 ECO-08/10/12 现已满足转 `DONE` 的条件（A/B/E 全绿）；ECO-17 仍待 C 真机。
 

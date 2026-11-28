@@ -10,7 +10,7 @@
  * 留给人眼的部分（CHECKLIST A6 双主题观感、C 节星露谷十步切片、D 节真机
  * 效果语义）仍需 owner 自测，本文件不冒充。
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -107,6 +107,97 @@ describe('[E2E-HOST] 生态页与安装/卸载切片（CHECKLIST A/B 自动化�
       // Mod 跳过原因含「重启」；素材跳过原因如实
       const modSkip = uninstall.skipped.find((s) => s.componentId === 'game-mod:stardew:BlindWhaleFarmer');
       if (modSkip !== undefined) expect(modSkip.reason).toContain('重启');
+    } finally {
+      await app.close();
+      rmSync(userData, { recursive: true, force: true });
+    }
+  });
+
+  it('CHECKLIST A6：切换晨雾/夜潮后 eco-* 元素仍在位、主题真的生效、零控制台错误、截图留档', { timeout: 180_000 }, async () => {
+    const userData = mkdtempSync(join(tmpdir(), 'eco-a6-'));
+    const app = await electron.launch({
+      args: ['--use-mock-keychain', mainEntry],
+      executablePath: electronBinary,
+      env: {
+        ...process.env,
+        PET_STAGE_E2E: '1',
+        WHALE_DISABLE_INPUT_MONITOR: '1',
+        WHALE_USER_DATA_DIR: userData,
+      },
+    });
+    try {
+      const director = await waitForWindow(app, 'director');
+      // 全程收集渲染进程错误（console error + 未捕获异常）
+      const consoleErrors: string[] = [];
+      director.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()); });
+      director.on('pageerror', (err) => consoleErrors.push(`pageerror: ${err.message}`));
+
+      await director.waitForFunction(
+        () => Boolean((window as unknown as { directorBridge?: EcosystemBridge }).directorBridge?.v2EcosystemSnapshot),
+        { timeout: 30_000 },
+      );
+      await director.getByRole('button', { name: /生态与能力中心/ }).first().click();
+      await director.waitForSelector('.eco-stat-n', { timeout: 20_000 });
+
+      /** 当前主题 + 关键元素基线（主题值从 app 根元素的 data-theme 读） */
+      const readTheme = async (): Promise<string | null> =>
+        director.evaluate(() => document.querySelector('[data-theme]')?.getAttribute('data-theme') ?? null);
+      const baseline = await director.evaluate(() => ({
+        stats: document.querySelectorAll('.eco-stat-n').length,
+        packs: document.querySelectorAll('.eco-pack').length,
+        rows: document.querySelectorAll('.eco-table tbody tr').length,
+        bg: getComputedStyle(document.body).backgroundColor,
+      }));
+      const themeBefore = await readTheme();
+      expect(themeBefore, '根元素应由 App 挂 data-theme').toMatch(/^(dark|light)$/);
+
+      // 切换一次（按钮 title 表明当前可切到的目标；data-theme-toggle 是稳定锚点）
+      await director.locator('[data-theme-toggle]').click();
+      await director.waitForFunction(
+        (before) => document.querySelector('[data-theme]')?.getAttribute('data-theme') !== before,
+        themeBefore,
+        { timeout: 10_000 },
+      );
+      const themeAfter = await readTheme();
+      expect(themeAfter).not.toBe(themeBefore);
+
+      // eco-* 元素仍在位且数量不变（样式不塌、不因主题切换丢渲染）
+      const after = await director.evaluate(() => ({
+        stats: document.querySelectorAll('.eco-stat-n').length,
+        packs: document.querySelectorAll('.eco-pack').length,
+        rows: document.querySelectorAll('.eco-table tbody tr').length,
+        bg: getComputedStyle(document.body).backgroundColor,
+        rootVisible: document.querySelector('.eco-root') !== null,
+      }));
+      expect(after.rootVisible).toBe(true);
+      expect(after.stats).toBe(baseline.stats);
+      expect(after.packs).toBe(baseline.packs);
+      expect(after.rows).toBe(baseline.rows);
+      // 主题真的生效：body 背景色随主题变化（不是只换了属性值）
+      expect(after.bg, `bg 未变化（${baseline.bg} → ${after.bg}）`).not.toBe(baseline.bg);
+
+      // 截图留档（双主题各一张，人工观感抽查用）
+      const artifactsDir = join(appRoot, '..', '..', 'artifacts');
+      mkdirSync(artifactsDir, { recursive: true });
+      await director.screenshot({ path: join(artifactsDir, `eco-a6-theme-${themeAfter}.png`) });
+      // 再切回原主题并留档
+      await director.locator('[data-theme-toggle]').click();
+      await director.waitForFunction(
+        (before) => document.querySelector('[data-theme]')?.getAttribute('data-theme') === before,
+        themeBefore,
+        { timeout: 10_000 },
+      );
+      await director.screenshot({ path: join(artifactsDir, `eco-a6-theme-${themeBefore}.png`) });
+
+      // 零控制台错误（切换全程）
+      expect(consoleErrors, `控制台错误：${consoleErrors.join(' | ')}`).toEqual([]);
+      // 切回后 eco-* 仍完整
+      const restored = await director.evaluate(() => ({
+        packs: document.querySelectorAll('.eco-pack').length,
+        rows: document.querySelectorAll('.eco-table tbody tr').length,
+      }));
+      expect(restored.packs).toBe(baseline.packs);
+      expect(restored.rows).toBe(baseline.rows);
     } finally {
       await app.close();
       rmSync(userData, { recursive: true, force: true });
