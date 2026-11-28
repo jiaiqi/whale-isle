@@ -106,6 +106,11 @@ describe('JSON 提取、参数归一化与辅助纯函数', () => {
     const talk = parseAutonomousDecision('{"tool":"dialogue","args":{"npc":"克林特"},"intent":"跟铁匠说话"}');
     expect(talk?.tool).toBe('interact');
     expect(talk?.args).toEqual({ npc: '克林特' });
+    // 真机冬3 14:50 反向缺陷：dialogue 同时带 npc 和 choice，换工具后 choice 必须清掉，
+    // 否则 interact 会报「不认识参数 choice」（interact 只吃 x/y/npc/item）。
+    const talkWithChoice = parseAutonomousDecision('{"tool":"dialogue","args":{"npc":"莱纳斯","choice":0},"intent":"送生日礼物"}');
+    expect(talkWithChoice?.tool).toBe('interact');
+    expect(talkWithChoice?.args).toEqual({ npc: '莱纳斯' });
     // 不带 npc 的 dialogue（推进当前对话/选项）必须保持原样
     const advance = parseAutonomousDecision('{"tool":"dialogue","args":{"choice":1},"intent":"选第二个"}');
     expect(advance?.tool).toBe('dialogue');

@@ -499,14 +499,23 @@ export function parseAutonomousDecision(content: string): ParsedAutonomousDecisi
   const usedInsight = typeof obj['usedInsight'] === 'string' && obj['usedInsight'].trim() !== ''
     ? obj['usedInsight'].trim()
     : undefined;
-  // 真机 2026-11-28 秋11 与冬2 10:40：dialogue({"npc":"克林特"}) 被判「不认识参数 npc」，
+  // 真机 2026-11-28 秋11 与冬2 10:40：dialogue({"npc":"皮埃尔"}) 被回执判「不认识参数 npc」，
   // 而 dialogue 只吃 choice——想找村民说话，真正的工具是 interact（它会自己走过去开口）。
   // 原注释说「由 planner 路由层决定是否换工具」，但**根本没有这一层**，所以一直被拒。
   // 这里在解析出口统一换工具，避免每处调用各写一遍。
+  //
+  // ⚠️ 换工具时必须同时**净化参数**：真机 2026-11-28 冬3 14:50 出现反向缺陷——
+  // 模型发了 dialogue({"npc":"莱纳斯","choice":0})，换工具后 args 原样带过去，
+  // interact 收到 choice 又报「interact 不认识参数 choice」。interact 只吃 x/y/npc/item。
   const resolvedTool = tool === 'dialogue' && rawArgs['npc'] !== undefined ? 'interact' : tool;
+  const resolvedArgs = resolvedTool === undefined
+    ? rawArgs
+    : resolvedTool === 'interact' && tool === 'dialogue'
+      ? Object.fromEntries(Object.entries(rawArgs).filter(([k]) => !['choice', 'option', 'index'].includes(k)))
+      : rawArgs;
   return {
     ...(resolvedTool === undefined ? {} : { tool: resolvedTool }),
-    args: resolvedTool === undefined ? rawArgs : normalizeToolArgs(rawArgs, resolvedTool),
+    args: resolvedTool === undefined ? rawArgs : normalizeToolArgs(resolvedArgs, resolvedTool),
     intent: typeof obj['intent'] === 'string' && obj['intent'].trim() !== '' ? obj['intent'].trim() : (reply ?? '小鲸的下一步'),
     ...(obj['objectiveDone'] === true ? { objectiveDone: true } : {}),
     ...(obj['commandDone'] === true ? { commandDone: true } : {}),
