@@ -229,9 +229,15 @@ export function buildUnreachableBrief(ledger: FailedActionLedger): string {
     .sort((a, b) => b.count - a.count)
     .slice(0, 4);
   if (hopeless.length === 0) return '';
-  return hopeless
-    .map((r) => `- ${r.tool} 在「${r.subject}」已失败 ${r.count} 次：${r.lastSummary.replace(/^失败[:：]\s*/, '').split(/\r?\n/)[0]?.slice(0, 90) ?? ''}`)
-    .join('\n');
+  const lines = hopeless
+    .map((r) => `- ${r.tool} 在「${r.subject}」已失败 ${r.count} 次：${r.lastSummary.replace(/^失败[:：]\s*/, '').split(/\r?\n/)[0]?.slice(0, 90) ?? ''}`);
+  // 真机 2026-11-28 秋20：本轮速查已写明「interact 在「(13,7)」已失败 12 次」，
+  // 模型照样排了「去玛妮牧场找紫色短裤(13,7)并交刘易斯」，why 写成「该格已累计失败2次，
+  // 最多试一次邻居坐标」——它把「别再原样重试」理解成「换个相邻坐标还能试」。
+  // 而这里是清障后仍走不到的物理不可达：换邻居坐标同样进不去（秋14 已用 (69,16) 证过同一坑）。
+  // 只陈述这一条物理事实，不指定今天该做什么。
+  lines.push('- 上面这些是清障后仍然走不到/拿不到的位置（不是站位或杂物问题）：换相邻坐标、换工具、换个说法都一样进不去。要推进同一件事只能换目标（别的箱子/别的获得方式），或者等前置条件真的变了。');
+  return lines.join('\n');
 }
 
 /**

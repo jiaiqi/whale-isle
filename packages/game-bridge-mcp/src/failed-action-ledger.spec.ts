@@ -124,8 +124,10 @@ describe('跨日失败动作账本（V2-P4-01 秋5 真机）', () => {
     // 材料不够/店主暂时离开柜台不是「确认不可行」，不该占位
     expect(brief).not.toContain('Chest');
     expect(brief).not.toContain('open_shop');
-    // 一行一条
-    expect(brief.split('\n').length).toBe(3);
+    // 每条一条 + 末尾一条总述（真机 2026-11-28 秋20：模型把「别再原样重试」理解成
+    // 「换个相邻坐标还能试」，所以要显式说明换坐标也一样进不去）
+    expect(brief.split('\n').length).toBe(4);
+    expect(brief).toContain('换相邻坐标、换工具、换个说法都一样进不去');
   });
 
   it('没有确认不可行的条目时速查为空串', () => {
