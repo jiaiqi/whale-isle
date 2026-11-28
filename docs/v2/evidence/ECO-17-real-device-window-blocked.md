@@ -90,6 +90,7 @@
 | `verified-change` 样本 | `take_items`「取出 煤炭x10」（箱子余量同步减少）、`quest_board`「接受了委托（2 天内完成）」 |
 | `no-effect` 样本（D2） | 新实例实测 `close_menu` → `no-effect`（COMPLETED 但世界未变） |
 | `already-satisfied` 样本（D1） | 新实例实测 `clear_area`「成功：区域内没有可以清理的东西」→ `already-satisfied`，且**之后没有重复调用** |
+| 真实 UI 徽标（C8-UI） | 真实实例回执时间线 DOM：**31 行带 `data-receipt-effect`**；`clear_area` 行渲染「**世界已满足**」徽标（截图 `artifacts/eco-badge-live-observed.png`） |
 | 规划器（C5c 半边） | 决策事件 `planner="llm-xiaojing"`——真实 LLM 规划器在驱动（该 profile 未装 Skills，索引为空；带索引的 live 验证仍需自己的窗口） |
 | 失败记忆（D1/D2 半边） | `stardew-notes/鲸屿两季农场.json` **136 条** failedActionLedger，`lastClock` 跨秋 11 → 冬 2（数日存续，期间多次 no-effect 动作未清空）；无 `clear_area` 失败记录 |
 | 心得本（D4 半边） | 44 条 insights，verdict 分布含 `defer` / `adopt` / `refuted`（如「条件今日仍未触发，无法验证」） |
