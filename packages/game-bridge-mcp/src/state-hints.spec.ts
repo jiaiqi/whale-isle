@@ -619,6 +619,38 @@ describe('extractEnvironmentHints', () => {
     expect(none).not.toContain('「锄头」不在背包里');
   });
 
+  it('合成材料缺口必须排在 mustFacts 最前（春8 又撞「还差 17」：提示被预算挤掉）', () => {
+    const state = '时间：第2年春8日 06:10\n金钱：82g  体力：270/270  生命：130/130\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 木材 x33\n2: 石头 x50\n3: 铜十字镐\n4: 土豆种子 x8\n5: 花椰菜种子 x2\n背包空位：8 个（共 24 格）';
+    const hints = extractEnvironmentHints(state, 6 * 60 + 10, [
+      'FAILED craft: 失败：材料不够，宝箱 需要：木材 x50；木材 还差 17（要 50，有 33）。标了【留着】的材料制作时照样能用，不是它拦的',
+    ]);
+    expect(hints).toContain('还差 17 个木材');
+    // 关键：这条必须是**第一条** —— 前面挤了十几条 mustFacts 时它会被丢掉
+    expect(hints.startsWith('合成「宝箱」还差 17 个木材')).toBe(true);
+
+    // 真机现场：同一轮里还有「没锄头」「箱子里只有花椰菜种子」「走不到(13,7)」等多条 mustFacts，
+    // 合起来超 240 字 —— 这时「还差 17」如果排在后面就会被丢掉（春8 实测复发）。
+    const crowded = extractEnvironmentHints(state, 6 * 60 + 10, [
+      'FAILED craft: 失败：材料不够，宝箱 需要：木材 x50；木材 还差 17（要 50，有 33）。标了【留着】的材料制作时照样能用，不是它拦的',
+      'FAILED till_area: 失败：没有锄头',
+      'FAILED take_items: 失败：箱子里没有符合的东西，箱子里（36/36 格）：石英x78、石头x876、花椰菜种子x2',
+      'FAILED interact: 失败：走不到(13,7) 旁边（路上的杂草石头清掉了也过不去）',
+      'FAILED give_gift: 失败：刘易斯不喜欢花椰菜种子，送了好感会掉 160 点（今天是他生日，8 倍），没有送',
+    ]);
+    // 拥挤时它仍然必须在（说明 unshift 确实保住了它）
+    expect(crowded).toContain('还差 17 个木材');
+    expect(crowded.indexOf('还差 17 个木材')).toBeLessThan(crowded.indexOf('一件工具都没有') === -1 ? 999 : crowded.indexOf('一件工具都没有'));
+  });
+
+  it('ship_items 说「背包里没有 X」也要走「不在背包」那条（春7 18:10 纤维）', () => {
+    const state = '时间：第2年春7日 18:10\n金钱：82g  体力：262/270  生命：130/130\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 木材 x30\n2: 石头 x50\n3: 铜十字镐\n4: 土豆种子 x2\n5: 小型光辉戒指\n6: 花椰菜种子 x2\n背包空位：8 个（共 24 格）';
+    const hints = extractEnvironmentHints(state, 18 * 60 + 10, [
+      'FAILED ship_items: 失败：背包里没有“纤维”。背包里能用的有：木材、石头、铜十字镐、土豆种子、小型光辉戒指、花椰菜种子',
+    ]);
+    expect(hints).toContain('「纤维」');
+    expect(hints).toContain('不在背包');
+  });
+
   it('gift_info 的「最爱」× 背包 = 这次送礼注定白跑（春7 刘易斯生日 8 倍）', () => {
     const state = '时间：第2年春7日 16:00\n金钱：82g  体力：262/270  生命：130/130\n## 位置\n地点：Town\n## 背包（序号: 物品）\n1: 木材 x30\n2: 石头 x50\n3: 土豆种子 x2\n4: 花椰菜种子 x2\n背包空位：9 个（共 24 格）';
     const hints = extractEnvironmentHints(state, 16 * 60, [

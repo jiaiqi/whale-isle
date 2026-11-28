@@ -1001,6 +1001,25 @@ export function extractEnvironmentHints(
     urgent.unshift(`回执点名「${missingFromBag[1]}」不在背包里（ship_items/store_items/eat 只认背包）：箱子里的东西要先 take_items 取出来才能出货/存/吃；箱子里也没有就换个目标`);
   }
 
+  // ── 合成材料缺口：放到 mustFacts 的**最前面** ─────────────────────────────────
+  // 真机 2026-11-29 第2年春8 06:10：又撞「材料不够，宝箱 需要木材 x50；还差 17（要 50，有 33）」。
+  // 第 11 笔的提示明明写着「还差 17 个木材…这个缺口不会因为再调一次 craft 变小」，
+  // 模型还是 craft 了 —— 原因是那条提示排在 mustFacts 的**最末尾**，
+  // 前面十几条 mustFacts 一起来就吃满 240 字预算，轮到它时已经被丢掉。
+  //
+  // ⚠️ 这是同一个老问题（提示被预算挤掉）的**第三次**复发，
+  // 但这次暴露了更一般的规律：**mustFacts 内部也要排序**，
+  // 「刚刚算出来的数值缺口」比「分类结论」更该优先。
+  const craftShort = /材料不够[，,]\s*([^\n]{0,20}?)\s*需要[：:]\s*([^\n]{1,80}?)[；;]\s*([^\s（(]{1,16})\s*还差\s*(\d+)\s*（要\s*(\d+)[，,]\s*有\s*(\d+)）/.exec(recentReceipts.slice(-10).join('\n'));
+  if (craftShort !== null) {
+    const what = String(craftShort[1]).trim();
+    const mat = String(craftShort[3]);
+    const short = String(craftShort[4]);
+    const need = String(craftShort[5]);
+    const have = String(craftShort[6]);
+    mustFacts.unshift(`合成「${what}」还差 ${short} 个${mat}（要 ${need}，手上 ${have}）：这个缺口不会因为再调一次 craft 变小，得先把 ${mat} 补到 ${need}（砍树/挖矿/去箱子取）再合成`);
+  }
+
   // ── 同一物品反复「背包里没有」= 计划与事实脱节 ────────────────────────────
   // 真机 2026-11-29 第2年春2–春4 连续三天都挂「带花椰菜交给乔迪」，而背包里从来没有花椰菜：
   //   春2 19:50 give_gift →「背包里没有可以送人的“花椰菜”」
@@ -1184,19 +1203,6 @@ export function extractEnvironmentHints(
   // same-blocker 的「合成材料不足」要撞 2 次才出、且是附加在提示尾部的小节；
   // 这里的缺口数值是回执直接算好的**确定性事实**（凑不齐就永远不会成功），
   // 按 §20 判据做成即时 must 提示，把「差多少」写成可核对的数字。
-  const craftShort = /材料不够[，,]\s*([^\n]{0,20}?)\s*需要[：:]\s*([^\n]{1,80}?)[；;]\s*([^\s（(]{1,16})\s*还差\s*(\d+)\s*（要\s*(\d+)[，,]\s*有\s*(\d+)）/.exec(recentReceipts.slice(-10).join('\n'));
-  if (craftShort !== null) {
-    // 正则里每个分组都是必需的，不存在 undefined；用 String() 而不是 `?? ''`，
-    // 免得给分支覆盖率添加一批永远走不到的兜底分支。
-    const what = String(craftShort[1]).trim();
-    const mat = String(craftShort[3]);
-    const short = String(craftShort[4]);
-    const need = String(craftShort[5]);
-    const have = String(craftShort[6]);
-    mustFacts.push(`合成「${what}」还差 ${short} 个${mat}（要 ${need}，手上 ${have}）：这个缺口不会因为再调一次 craft 变小，得先把 ${mat} 补到 ${need}（砍树/挖矿/去箱子取）再合成`);
-  }
-
-  // 真机 2026-11-28 秋9：interact(13,7) 撞「只有玛妮的好朋友才能进她的卧室」对话框 →
   // dialogue 关掉 → 再 move_to/interact 又被同一个对话框打断，连续 11 次失败。
   // 这类「再次靠近就重新弹同一句拒绝对话」的门是硬前置（好感/剧情/时间），当场无法绕过。
   const blockedDoor = /(?:有界面打开了|移动被打断)[\s\S]{0,40}对话框[\s\S]{0,80}?(?:只有|才能|得先)/.test(last3Receipts)
