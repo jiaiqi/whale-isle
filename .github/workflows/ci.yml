@@ -158,3 +158,5 @@ jobs:
           apps/desktop-host/e2e/douyin-comments-console.e2e.spec.ts
           apps/desktop-host/e2e/douyin-cdp-comment-port.e2e.spec.ts
           apps/desktop-host/e2e/knowledge-slice.e2e.spec.ts
+          # V2-P2-11D REAL-DEVICE：真实 ended 信号（WebM DOM ended 已入库可跑；精灵图素材 gitignored，干净 checkout 自动跳过）
+          apps/desktop-host/e2e/pet-stage-ended.e2e.spec.ts
