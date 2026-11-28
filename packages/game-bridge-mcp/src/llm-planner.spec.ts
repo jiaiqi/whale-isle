@@ -1276,7 +1276,12 @@ describe('V2-P4-01：长期记忆与知识库检索注入 LlmPlanner', () => {
     expect(normalizeToolArgs({ box_x: 68, box_y: 17, from_chest: true, chest: 'home', location: 'Farm', items: '喷壶' }, 'take_items')).toEqual({ x: 68, y: 17, items: '喷壶' });
     // 真机 2026-11-28 秋8：explore_mine({"levels":0}) 等于什么都不做，两次都失败；levels 必须有下限。
     expect(normalizeToolArgs({ levels: 0 }, 'explore_mine')).toEqual({ levels: 1 });
-    expect(normalizeToolArgs({ levels: -3, start_level: 0 }, 'explore_mine')).toEqual({ levels: 1, start_level: 1 });
+    expect(normalizeToolArgs({ levels: -3, start_level: 0 }, 'explore_mine')).toEqual({ levels: 1, start_level: 5 });
+    // 真机 2026-11-28 秋24 16:10：start_level=29 电梯到不了（只能到 5 的倍数层），
+    // 回执让用 25 —— 直接往下取整到 5 的倍数，省掉白跑的那 10 分钟。
+    expect(normalizeToolArgs({ levels: 2, start_level: 29 }, 'explore_mine')).toEqual({ levels: 2, start_level: 25 });
+    expect(normalizeToolArgs({ levels: 2, start_level: 53 }, 'explore_mine')).toEqual({ levels: 2, start_level: 50 });
+    expect(normalizeToolArgs({ levels: 2, start_level: 4 }, 'explore_mine')).toEqual({ levels: 2, start_level: 5 });
     expect(normalizeToolArgs({ levels: 999 }, 'explore_mine')).toEqual({ levels: 30 });
     expect(normalizeToolArgs({ levels: 5, start_level: 45 }, 'explore_mine')).toEqual({ levels: 5, start_level: 45 });    expect(normalizeToolArgs({ item: '昆虫头部', container: 'Farm (68,18)' }, 'store_items')).toEqual({ items: '昆虫头部', x: 68, y: 18 });
 

@@ -1,0 +1,21 @@
+{
+  "name": "@workbench/ecosystem-catalog",
+  "version": "0.1.0",
+  "private": true,
+  "description": "[ECO-04] 生态与能力中心目录层：跨类型只读投影 + 确定性组件身份 + 许可枚举映射（纯函数，无 Electron 依赖）",
+  "type": "module",
+  "main": "./dist/index.js",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@workbench/shared-protocol": "workspace:*"
+  }
+}

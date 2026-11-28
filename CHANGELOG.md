@@ -16,6 +16,9 @@
 
 # Changelog
 
+> 2026-11-28 20:54 V2-P4-01：`start_level` 没按电梯规则取整——秋24 16:10 传 `explore_mine({"start_level":29})`，BWF 回执「电梯只能到 5 的倍数层，而且要到过…离你想去的最近的是 start_level=25」，白跑 10 分钟。`normalizeToolArgs` 原先只把 `start_level` clamp 到 1..120，没做步长对齐。改为**往下取整到 5 的倍数**（往上取整可能还没解锁；回执原文也建议往下）。这条是游戏硬约束（回执原文写死的），不是玩法选择。llm-planner 43/43（补 3 条断言：29→25、53→50、4→5）。
+
+
 > 2026-11-28 20:51 V2-P4-01：**背包 0 空位还下矿**——秋24 12:50 `explore_mine({"levels":10})` 时背包空位 0，敲了 20 块石头，地上的矿石/宝石全捡不起来，一趟白跑 50 分钟路程 + 40 秒挖矿。原有「满背包」提示只在「在农场」时才出（`slots<=2` 分支里判 `地点：Farm`），矿洞里 `slots=0` 完全没人管。新增：在矿洞/矿洞层且 `背包空位：0` 时 urgent 提示「敲下来的矿石/宝石会捡不起来、直接留在地上。先回农场 tidy_backpack 或存箱腾格，再下来挖」。state-hints 26/26。
 
 
@@ -138,6 +141,79 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
 ## [Unreleased] — 2026-11-28
+
+### Added（`ECO-12` 卸载执行与崩溃恢复的宿主接线，`[SIMULATION]`）
+
+- **`EcosystemHost.uninstallPack`**：Skill 停用可执行（journal kind=uninstall，逆操作 enable）；Mod 需重启 / 内置能力 / 素材随包三步如实记 skipped 原因；**素材文件永不删除**；component_state 置 not-installed。
+- **`EcosystemHost.recoverOperation`**：按 journal 逆操作回滚中断操作（kind=rollback）；resume 分支不续跑（续跑需重建安装上下文，提示重新发起安装）；needs-manual-recovery 如实返回人工清单。`runInverse` 只认 enable/disable skill——不认识的描述如实报错而不是猜。
+- **UI**：pack 卡「卸载」按钮（ready 时）+ 面板顶部未完成操作恢复横幅（pending-ops 非空时一键回滚）。
+- **测试抓到的坑**：卸载步骤没有 kind 字段，误按 install 协议（activate→enable）执行会让全部 Skill 步骤失败；卸载用例必须先登记素材（资产不在快照时根本不会出现在 skipped 里）。
+- **验证**：`ecosystem-install.spec` **15/15**；`verify:gate` **8 过 / 0 跳过**。真实 Electron 卸载/回滚观感待人工。证据见 [ECO-10 系列](docs/v2/evidence/ECO-10-install-planner.md)。
+
+### Added（`ECO-11`+`ECO-12` 版本锁定、更新差异、卸载与崩溃恢复规划，`[SIMULATION]`）
+
+- **`update-diff.ts`（R2/R5）**：`resolvePinnedSource` 拒绝 main/master/HEAD 漂移分支（commit SHA / release tag / 非漂移分支三形态）；`diffUpdate` 版本/文件/权限三项差；**版本号变化不触发审批，权限扩大（新增或 riskTier 提级）才要重新授权**，权限缩小直接通过。
+- **`recovery.ts`（R6/R7/R8）**：`planPackUninstall` 按引用计数规划——共享组件只解引用不卸载、用户数据**默认保留**、SMAPI Mod 给重启提示且目录层不可代执行；`planRecovery` 崩溃恢复三分支：pending 可执行 → resume，可逆 done 步骤 → rollback（逆序），逆操作缺失/损坏/空串 → needs-manual-recovery 并给人话指引。
+- **验证**：`update-diff.spec` 12 用例、`recovery.spec` 9 用例，catalog 全量 **126/126**；`verify:gate` **8 过 / 0 跳过**。纯规划层不执行——宿主接线（恢复 UI 与卸载入口）留后续。证据见 [ECO-10-install-planner.md](docs/v2/evidence/ECO-10-install-planner.md) 同系列。
+
+### Added（`ECO-10` 安装 journal + 写引擎 + 安装编排器，`[SIMULATION]`）
+
+- **`SqliteStore` 加两表**：`ecosystem_install_journal`（逐步记录含逆操作 JSON——回滚与崩溃恢复的唯一依据）与 `ecosystem_component_state`（目录持久状态）；`pendingInstallOperationIds()` 供启动时发现未完成操作（绝不静默续跑）。
+- **`install-planner.ts` 三块**：`planPackInstall` 把 pack 解析展开成步骤（already-satisfied / activate-skill / manual，manual 缺失是 blocker——**blocked 计划永不半装**）；`stagedWrite` 写引擎（R4：hash 校验→外部改过 conflict 拒绝→首写字节备份→stage wx 独占→重读比对→原子 rename）；`probeHealth` 四态（absent/stale/loading/armed）。
+- **宿主 `installPack`**：journal 每步落库，失败按逆序回滚已执行步骤，逆操作失败标 needs-manual-recovery（R7）；**journal 缺失一律拒绝执行**（检查先于 blocked 判定）。
+- **UI pack 卡「安装 / 补齐依赖」**：先预览计划再执行；blocked 显示不可代办清单；成功/回滚/需人工恢复三种结果如实展示。
+- **三个安装语义判定**：①在册达标≠已生效（未启用 Skill 需 activate，测试抓到第一版漏洞）；②激活不改变验证等级（等级不足 Skill 激活仍记 blocker，包不许冒领 ready）；③journal 是回滚唯一依据。
+- **验证**：install-planner 25 用例（分支 **92.59%**）+ 宿主执行 9/9 + sqlite 3/3；`pnpm typecheck` 零错误；`verify:gate` **8 过 / 0 跳过**。**未验证**：ECO-11 版本锁定与更新差异、ECO-12 卸载与回滚执行、stagedWrite 生产调用方（ECO-13+）、探针各域心跳接线。证据见 [ECO-10-install-planner.md](docs/v2/evidence/ECO-10-install-planner.md)。
+
+### Added（`ECO-18`+`ECO-19` Whale Knowledge / Whale Companion 能力包清单，`[SIMULATION]`）
+
+- **PACK 02 知识学习**：requires 三件全真实（knowledge-host 04A–D / memory-graph / strategy-notebook）→ ready 等级 e2e-host；五个缺口如实列 optional 带 hint——Envoy（owner 自装外部进程）、video-understanding MCP 与 ASR（**尚未立项**）、两个知识 Skill（ECO-14 后续批次）。不冒充「材料学习链路已可用」。
+- **PACK 03 角色陪伴**：复用度最高——12 项 requires（渲染三件套 / voice-runtime / character-core / life-runtime / memory-graph + 五个随包素材包）在素材登记后全 present → ready；整包等级按最小值 = simulation，**不许整包冒领 real-device**。氛围动作（ECO-15）/陪伴 Skill/工作伴随适配器列 optional 带 hint。
+- **验证**：`packs.spec` 17/17、catalog 全量 **90/90**、装配 7/7、`verify:gate` **8 过 / 0 跳过**。三包全部可解析、可在生态页显示；两包组合真机端到端未跑。
+
+### Added（`ECO-08` 生态中心只读装配与 UI，`[SIMULATION]`）
+
+- **新建 `ecosystem-host.ts` 薄装配**：native（21）/ skill（SkillHost）/ asset（AssetRegistryV2）/ mod（随包 4 Mod）/ adapter（三泳道）五域进 `EcosystemCatalog`，`v2:ecosystem-snapshot` 单通道输出「组件 + pack 解析 + 类型计数 + 失败域」。目录层不做探活——实况连接态由各游戏面板展示，目录给存在性/许可/验证等级/依赖可用性。
+- **renderer 新增「生态与能力中心」只读页**（能力组导航）：统计卡、PACK 01 卡片（缺口逐项列出，不只给红点）、组件表（验证徽章——`none`/`simulation` 永不渲染为「已验证」）、失败域警告。无任何启用/安装动作，那些仍在各自面板。
+- **语义发现**：mod 域表达「未探测」传 `loaded:false` 被投影器判成 degraded「已启用但未加载」——「没探测」与「探测过没加载」必须是两种可见状态，`GameModInput.loaded` 扩为 `boolean | 'unknown'`（unknown→not-running，boolean 行为逐字未变）。
+- **超限如实标注**：本单 10 业务文件超 ≤8 上限 2 个（目录 UI 是完整页面：面板+样式+导航+桥类型四处接线），拆两单会造成「装配完成但不可见」半成品；证据文档已写明待 owner 裁量。
+- **验证**：`ecosystem-host.spec` 7/7（pack 解析吃同一份快照：Skill 装配前后 missing 10→0，mod/adapter 域真实投影让 18 项 requires 只剩资产包 1 项缺失）；catalog 81/81 零破坏；`pnpm typecheck` 零错误；`verify:gate` **8 过 / 0 跳过**。**未验证**：真实 Electron 页面渲染待人工（E2E-HOST）；provider/mcp-server 两域与 Mod 探活留独立小单。证据见 [ECO-08-ecosystem-assembly-ui.md](docs/v2/evidence/ECO-08-ecosystem-assembly-ui.md)。
+
+### Added（`ECO-17` Whale Stardew Pack——首个能力包，`[SIMULATION]`）
+
+- **契约新增 `CapabilityPackManifestSchema`**（第 109 号契约）：requires/optional/conflicts/entrypoints，每项依赖可带 `minVerification` 与补救 `hint`。
+- **新建 `packs.ts`**：`WHALE_STARDEW_PACK` 清单（**22 项 requires 全部有真实来源**——ECO-04 的 4 个 native、ECO-05 的 10 个经营 Skill、ECO-06 的 webm 资产包、adapter 与两 Mod）+ `resolveCapabilityPack` 纯函数解析器 + `packComponent` 投影 + `resolveBuiltInPacks` 入口。
+- **解析三规则**：ready 只看在册事实；验证等级不足 ≠ 缺失（分开两类 gap）；**整体验证等级 = 在册 requires 最小值，缺一件就是 none**——理想态下整包只有 `simulation`（「任何一环为仿真则整包 IMPLEMENTED_UNVERIFIED」的倒写）。
+- **缺口如实标注**：`mcp-server:whale:stardew-knowledge` 列 optional 且 hint 写明「尚未开工（ECO-13）」，UI 显示「等工单」而不是「损坏」。
+- **与主工作区合并**：主区分叉后 13 提交（game-planner 折返/同点位修复）与我的 `llm-prompt.ts` 改动位置不重叠，自动合并；唯一冲突 `docs/v2/CURRENT.md` 头部插入位置已保留双方；合并后门禁 8/8。
+- **决策**：内置包用 TS 常量不用 JSON 清单——编译期拦住写错的 componentId（空壳包根源），JSON 加载随 ECO-08/20 再开。
+- **验证**：`packs.spec` 15/15、catalog 全量 **81/81**、`packs.ts` 分支 **90%**；`gen:contracts` 109 契约；`verify:gate` **8 过 / 0 跳过**。**未验证**：宿主装配与 UI 属 ECO-08；真机垂直切片待人工。证据见 [ECO-17-whale-stardew-pack.md](docs/v2/evidence/ECO-17-whale-stardew-pack.md)。
+
+### Added（`ECO-06` 随包素材进登记 + 许可映射，`[SIMULATION]` + `[REAL-DEVICE]` 实盘数字校验）
+
+- **`AssetRegistryV2` 新增两条引用式登记**：`registerReferenced`（单文件）与 `registerPackReference`（整目录），都**不复制文件**，只记路径 + 哈希。随包素材共 ~2GB，复制进 `snapshots/` 会让每台机器多占 2GB 且与安装包内容重复。
+- **新建 `bundled-assets.ts`**：登记五个随包包（aboutme 1.9G / crosspet 89M / fonts 3.9M / blue-whale-maid webm 55M / voice），包级哈希用「路径 + 内容 SHA-256 有序归并」——路径进哈希使改名也算变化，排序保证跨机器一致。四个 NC 包 `allowCommercial: false`，原创 voice 包 `true`。
+- **`exportCleanBundle` 加包级分支**：原先无条件 `verifyIntegrity`（读文件）+ `copyFileSync`（复制文件），包级条目的 `snapshotPath` 是目录，两者都会抛错。现在只判许可、只写清单、不复制。
+- **Gate 2 扫描器从整树跳过改为按扩展名收窄**：`assets/pet-packs` 里二进制不按源码特征扫（只会误报），但 `SYNC-MANIFEST.json` 与包内 JSON/MD 元数据仍扫。**扫描数 379 → 1507，0 违规**。
+- **验证**：`bundled-assets.spec` 21/21、`notices-consistency.spec` 7/7（**含实盘断言**：aboutme 2624 文件、crosspet 946 文件、1.9GB 量级全部与 NOTICES 对得上）；`pnpm typecheck` 零错误；`pnpm verify:gate` **8 过 / 0 跳过**。**未验证**：资产页 UI 未做（属 ECO-08）；`SYNC-MANIFEST` 仍只有 `branch` 无 `commit`。证据见 [ECO-06-bundled-assets.md](docs/v2/evidence/ECO-06-bundled-assets.md)。
+
+### Added（`ECO-05` Skills 接线 + 10 个星露谷经营 Skill，`[SIMULATION]`）
+
+- **新建 `apps/desktop-host/src/main/skill-host.ts`**：`SkillHost` 接两处发现根（`<userData>/skills/` 用户可装 + 随包 `Resources/skills/` 内置），`enabled/scope` 落盘到 `skill-state.json`（只存这两项，正文与扫描结论每次从磁盘重算）。blocked 的 Skill 无论历史状态如何都不可启用——安全结论优先于用户设置。
+- **新建 `packages/game-bridge-mcp/src/skill-tool.ts`**：`read_skill` 伪工具与 `read_guide` 同构（宿主直读、不发往游戏、不推时间、每轮 ≤2 次），正文截断 4000 字并标注原长度。`SkillAccess` 是最小依赖面，规划器不认识文件系统。
+- **规划器索引注入**：只给已启用且非 blocked 的 `description`，总长 ≤900 字；超限时明确告知「另有 N 个未列出」，不静默截断。
+- **10 个星露谷经营 Skill 随包**：`stardew-{daily-rhythm, energy-budget, inventory-flow, quest-triage, farm-round, festival-prep, gift-rotation, mine-run, fishing-session, end-of-day}`，全部 MIT、安全扫描 clean。定位为「可复用工作流」，与 `guide-forager/` 的「游戏知识」互补。
+- **8 条 IPC 通道**：`v2:skill-{list,roots,enable,disable,scope,uninstall,read,index}`，preload 已暴露（UI 属 ECO-08）。
+- **两处实测发现**：① 索引预算 600 字装不下 10 个 Skill（实测 700–800 字，会静默截掉 2–3 个），改为 900；② 集成测试第一版放进 `game-bridge-mcp` 反向 import `desktop-host`，被 Gate 1 的 `rootDir` 拦下——依赖方向错误，移到宿主侧。
+- **验证**：`skill-host.spec` 23/23、`skill-tool.spec` 13/13、集成 5/5；`skill-tool.ts` 分支 95.45%；`pnpm typecheck` 零错误；`pnpm verify:gate` **8 过 / 0 跳过**。`llm-planner.ts` 仍守 500 行硬门禁（把 read_guide 也抽出去换空间）。**未验证**：Skill 页 UI 未做，真实 Electron 里的启停与重启保留待人工。证据见 [ECO-05-skills-wiring.md](docs/v2/evidence/ECO-05-skills-wiring.md)。
+
+### Added（`ECO-04` 全量能力发现 + 组件身份契约，`[SIMULATION]`）
+
+- **新建 `packages/ecosystem-catalog/`**（纯函数目录层，无 Electron 依赖）：`deriveComponentId` 确定性派生（`${type}:${ns}:${name}`，幂等且三段式可解析）、五套旧许可枚举 → 统一枚举映射、8 个域投影器（native / plugin / skill / game-mod / provider / adapter / asset-pack / song-asset）、`EcosystemCatalog` 聚合（单域失败隔离，不用空数组冒充「没有组件」）、22 条内置能力清单。
+- **契约新增** `EcosystemComponentSchema`：10 类组件、8 值许可范围、5 级验证等级（证据分级首次进代码）、六组 40+ 字段全部带默认值。补登 `AgentSkillManifest` / `McpServerConfig` / `PluginSandboxHealth` 三份此前从未进 `CONTRACT_SCHEMAS` 的生态域契约。
+- **三条不夺权边界落进代码**：状态只读（无写接口）、动作转发（各域权威自己做）、身份只编不造（不改各域原有 id）。删掉本包各域照常运行。
+- **三处许可语义陷阱**：`licensed_livestream` 是表演权非分发权 → `needs-authorization`；`LGPL` 不与 `GPL` 合并（弱 copyleft，判 `prohibited` 是过度保守的失真，第一版错误已被测试抓到）；`CC-BY-NC-*` 任何变体都非商用。
+- **验证**：新包 3 spec / 66 用例全绿，catalog / identity / license-map / native-registry 四模块分支 **100%**、project 96.73%；`pnpm gen:contracts` **108 契约**（原 104 + 4）；`pnpm py:check` 68 passed；`pnpm verify:gate` **8 过 / 0 跳过**。**未验证**：各域投影器尚未接线（待 ECO-08 装配），`SkillRegistry` 仍零调用方、`AssetRegistryV2` 仍登记 0 条（ECO-05/06 范围）；本单纯目录层，无真机可观察行为。证据见 [ECO-04-ecosystem-catalog.md](docs/v2/evidence/ECO-04-ecosystem-catalog.md)。
 
 ### Fixed（V2-P4-01 每日 Todo 记录，持续验收中）
 

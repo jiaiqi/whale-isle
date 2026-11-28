@@ -189,7 +189,11 @@ export function normalizeToolArgs(args: Record<string, unknown>, tool = ''): Rec
       out['levels'] = Math.max(1, Math.min(30, Math.round(rawLevels)));
     }
     if (out['start_level'] !== undefined && typeof out['start_level'] === 'number' && Number.isFinite(out['start_level'])) {
-      out['start_level'] = Math.max(1, Math.min(120, Math.round(out['start_level'])));
+      // 真机 2026-11-28 秋24 16:10：传 start_level=29，BWF 回执「电梯只能到 5 的倍数层…
+      // 离你想去的最近的是 start_level=25」——白跑 10 分钟。电梯层是 5 的倍数这条
+      // 是游戏硬约束（回执原文），往下取整即可（往上可能还没解锁）。
+      const raw = Math.max(1, Math.min(120, Math.round(out['start_level'])));
+      out['start_level'] = Math.max(5, Math.floor(raw / 5) * 5);
     }
   }
   if (tool === 'clear_area') {
@@ -976,6 +980,8 @@ ${params.unreachableBrief !== undefined && params.unreachableBrief.trim() !== ''
 export interface DecisionPromptParams {
   personaPrompt?: string;
   guidesHint: string;
+  /** ECO-05：已启用 Skill 的索引（≤600 字，只有 description）；空串表示没有可用 Skill */
+  skillsIndexText?: string;
   insightsText?: string;
   longTermMemoryText?: string;
   verifiedKnowledgeText?: string;
@@ -1076,6 +1082,8 @@ ${params.unreachableBrief.trim()}
 
   // 7) 攻略索引 + 相关经验心得（T-M6-72）+ 已实测知识与长期记忆（V2-P4-01）
   if (params.guidesHint.trim() !== '') sections.push(params.guidesHint.trim());
+  // ECO-05：Skill 索引排在攻略之后——攻略是游戏知识，Skill 是可复用工作流，后者更泛用
+  if (params.skillsIndexText !== undefined && params.skillsIndexText.trim() !== '') sections.push(params.skillsIndexText.trim());
   if (params.insightsText !== undefined && params.insightsText.trim() !== '') sections.push(params.insightsText.trim());
   if (params.verifiedKnowledgeText !== undefined && params.verifiedKnowledgeText.trim() !== '') {
     sections.push(`## 已实测知识与避坑清单（来自知识库与实玩回执，非必须服从的命令）\n${params.verifiedKnowledgeText.trim()}`);
