@@ -937,6 +937,12 @@ export function buildMorningPlanMessages(params: {
    * 而那条路要 2 心好感才进得去，当天永远做不到——晨间编排看不到失败账本就会重排。
    */
   failedActionLedgerText?: string;
+  /**
+   * 「确认不可行」速查（一行一条）：放在 system prompt 最前面。
+   * 真机 2026-11-28 秋17：整段账本排在 prompt 中段，编排时仍把 (69,16) 取木材
+   * 与玛妮牧场紫色短裤又排进计划，这两条早已证明做不到。
+   */
+  unreachableBrief?: string;
 }): Array<{ role: 'system' | 'user'; content: string }> {
   const persona = params.personaPrompt?.trim() || '你是「小鲸」——一条住在主人桌面上的傲娇干饭蓝鲸女仆';
   const extraParts = [
@@ -955,7 +961,9 @@ export function buildMorningPlanMessages(params: {
   ].filter((x) => x !== '');
   const system = `${persona}，此刻你正在替主人全自动游玩《星露谷物语》。
 新的一天刚起床（${params.state.season}${params.state.day}日），请根据当前季节/季末、日期、天气（下雨/绿雨不用浇水）、节日、金钱、体力与矿石储备、攻略与经验心得，自主制定今天的游玩计划（2～5 条目标 + 理由 + 今日心情）。
-${extraParts.join('\n\n')}
+${params.unreachableBrief !== undefined && params.unreachableBrief.trim() !== ''
+  ? `## 这些目标已证明做不到（真实回执，累计多次同一限制；今天别再排进计划）\n${params.unreachableBrief.trim()}\n`
+  : ''}${extraParts.join('\n\n')}
 只输出一行 JSON：{"plan":[{"goal":"今日目标","why":"这么安排的理由","timeHint":"时间安排（可留空）"}],"mood":"一句话人设心情"}
 要求：像人一样按一天的时间推进——有节日/生日/任务/季末时，请给相关目标留出对应时段（例如「22:00 前参加月光水母之舞」「上午砍树攒木材」），timeHint 只是给人看的安排说明；要不要做、做哪几件、几点做由你自己决定。`;
   const user = `当前晨间状态：\n${buildStateContext(params.state.raw, 10_000)}\n\n请制定今日计划，只输出一行 JSON。`;

@@ -11,7 +11,7 @@ import { BrainSwitch, type BrainMode } from './brain-switch';
 import { DayPlanStore, parseMorningPlanObject, type DayPlanSnapshot } from './day-plan';
 import { detectRuntimeContextFromState, formatReadGuideReply, GuideLibrary } from './guide-library';
 import { extractSaveNameFromState, StrategyNotebook, type StrategyInsight } from './strategy-notebook';
-import { observeFailedAction, failedActionLedgerPromptText, morningPlanLedgerParams } from './failed-action-ledger-wiring';
+import { observeFailedAction, failedActionLedgerPromptText, morningPlanLedgerParams, morningPlanUnreachableParams } from './failed-action-ledger-wiring';
 import { runNightlyReflection, summarizeReceiptsForReflection, type ReceiptRecord } from './reflection';
 import {
   buildAdapterDecisionMessages, buildAutonomousDecisionMessages, buildMorningPlanMessages, extractDecisionJson,
@@ -307,8 +307,8 @@ export class LlmPlanner implements Planner {
       ...(personaPrompt === undefined ? {} : { personaPrompt }), guidesHint, insightsText, ...extra,
       ...(tomorrowHint === '' ? {} : { tomorrowHint }), state,
       ...(todayFacts === '' ? {} : { todayFacts }),
-      // 排计划时就要看到「这些目标已经跨日反复失败」（秋15 连续多天把要 2 心好感的门排第一条）
-      ...morningPlanLedgerParams(failedActionLedgerPromptText(this.notebook, dayKey)),
+      // 排计划时看到跨日反复失败（秋15 把要 2 心好感的门排第一条）+ 最前面的「确认不可行」速查（秋17 中段被略过）
+      ...morningPlanLedgerParams(failedActionLedgerPromptText(this.notebook, dayKey), morningPlanUnreachableParams(this.notebook)),
     });
     try {
       this.askCount += 1;

@@ -6,6 +6,7 @@
  */
 import {
   buildFailedActionLedgerSection,
+  buildUnreachableBrief,
   parseFailedActionRecord,
   type FailedActionLedger,
   type FailedActionRecord,
@@ -38,12 +39,28 @@ export function failedActionLedgerPromptText(host: FailedActionLedgerHost, curre
 }
 
 /**
- * 晨间计划要用的注入参数（真机 2026-11-28 秋15）：
+ * 晨间计划要用的注入参数（真机 2026-11-28 秋15/秋17）：
  * 晨间编排原先完全不看失败账本，于是连续多天把「去玛妮牧场捡紫色短裤」排第一条，
- * 而那条路要 2 心好感才进得去，当天永远做不到。
+ * 而那条路要 2 心好感才进得去，当天永远做不到；秋17 起又出现「(69,16) 取木材」。
  *
  * 放在这里是为了让 `llm-planner.ts` 保持在 500 行硬门禁内（T-M6-70）。
  */
-export function morningPlanLedgerParams(text: string): { failedActionLedgerText?: string } {
-  return text.trim() === '' ? {} : { failedActionLedgerText: text };
+export function morningPlanLedgerParams(
+  text: string,
+  unreachable?: { unreachableBrief?: string },
+): { failedActionLedgerText?: string; unreachableBrief?: string } {
+  return {
+    ...(text.trim() === '' ? {} : { failedActionLedgerText: text }),
+    ...(unreachable?.unreachableBrief === undefined ? {} : { unreachableBrief: unreachable.unreachableBrief }),
+  };
+}
+
+/**
+ * 晨间计划最前面的「确认不可行」速查（一行一条、最多 4 条）。
+ * 与 `morningPlanLedgerParams` 分开注入：整段账本很长，容易被当背景略过；
+ * 这里只留「已证明做不到」的硬限制，逼它在排计划时就避开。
+ */
+export function morningPlanUnreachableParams(host: FailedActionLedgerHost): { unreachableBrief?: string } {
+  const brief = buildUnreachableBrief(host.failedActionLedgerSnapshot());
+  return brief === '' ? {} : { unreachableBrief: brief };
 }

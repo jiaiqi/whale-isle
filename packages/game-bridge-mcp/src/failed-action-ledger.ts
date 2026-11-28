@@ -212,8 +212,34 @@ export function buildFailedActionLedgerSection(ledger: FailedActionLedger, curre
     + '确认限制已消失前，不要在同一个坐标或同一个目标上原样重试。';
 }
 
-/** 账本落盘格式（与心得本同目录，按存档分文件，跨日与跨进程保留） */
-export interface FailedActionLedgerFile {
+/**
+ * 晨间计划专用的「确认不可行」速查（真机 2026-11-28 秋17）。
+ *
+ * 现象：秋17 晨间计划里又出现「去 (69,16) 相邻空地取木材和铁矿石」（该箱四周被围死）
+ * 与「去 AnimalShop 捡紫色短裤」（要 2 心好感才进得去）——这两条账本里早就有，
+ * 但整段账本提示很长（含历史累计、方向建议、跨日标记），排在晨间 prompt 中段，
+ * 编排时容易被当成背景信息略过。
+ *
+ * 这里只抽「累计已达确认次数 **且** 原因属物理不可逆」的条目，一行一条、最多 4 条，
+ * 由调用方放在晨间 prompt 最前面。仍然只陈述事实与限制，不指定今天该做什么。
+ */
+export function buildUnreachableBrief(ledger: FailedActionLedger): string {
+  const hopeless = ledger.records
+    .filter((r) => r.count >= UNREACHABLE_CONFIRM_COUNT && isPhysicallyBlocked(r.lastSummary))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 4);
+  if (hopeless.length === 0) return '';
+  return hopeless
+    .map((r) => `- ${r.tool} 在「${r.subject}」已失败 ${r.count} 次：${r.lastSummary.replace(/^失败[:：]\s*/, '').split(/\r?\n/)[0]?.slice(0, 90) ?? ''}`)
+    .join('\n');
+}
+
+/** 物理不可逆的失败原因（不会因为再试一次而消失）。 */
+function isPhysicallyBlocked(summary: string): boolean {
+  return /四周没有可以站的地方|四周没有可站|清掉了也过不去|哪个箱子里都没有|得先和[^。\n]{0,12}有\s*\d+\s*心好感|只有[^。\n]{0,12}的(?:好朋友|朋友)/.test(summary);
+}
+
+/** 账本落盘格式（与心得本同目录，按存档分文件，跨日与跨进程保留） */export interface FailedActionLedgerFile {
   version: 1;
   records: FailedActionRecord[];
 }

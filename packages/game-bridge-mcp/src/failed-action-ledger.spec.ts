@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildFailedActionLedgerSection,
+  buildUnreachableBrief,
   concreteHintForFailure,
   createFailedActionLedger,
   extractFailureSubject,
@@ -105,6 +106,33 @@ describe('跨日失败动作账本（V2-P4-01 秋5 真机）', () => {
     // 偶发两次不该被说成无解（阈值未到）
     const twice = [{ ...records[0]!, count: 2, todayCount: 2 }];
     expect(buildFailedActionLedgerSection({ records: twice }, '1-秋14')).not.toContain('不是「再试一次」能解决的');
+  });
+
+  it('晨间速查只抽「确认不可行」，一行一条、最多 4 条', () => {
+    const records: FailedActionRecord[] = [
+      { signature: 'take_items|(69,16)', tool: 'take_items', subject: '(69,16)', count: 15, lastClock: '第1年秋17日 06:20', lastDayKey: '1-秋17', todayCount: 1, lastSummary: '失败：(69,16) 四周没有可以站的地方', lastTs: '', firstDayKey: '1-秋11' },
+      { signature: 'interact|(13,7)', tool: 'interact', subject: '(13,7)', count: 12, lastClock: '第1年秋15日 09:40', lastDayKey: '1-秋15', todayCount: 1, lastSummary: '失败：走不到(13,7) 旁边（路上的杂草石头清掉了也过不去）', lastTs: '', firstDayKey: '1-秋8' },
+      { signature: 'move_to|(13,9)', tool: 'move_to', subject: '(13,9)', count: 6, lastClock: '第1年秋15日 09:40', lastDayKey: '1-秋15', todayCount: 1, lastSummary: '失败：找不到通往(13,9)的路（要穿过玛妮的房门，得先和玛妮有 2 心好感才能进）', lastTs: '', firstDayKey: '1-秋15' },
+      { signature: 'craft|Chest', tool: 'craft', subject: 'Chest', count: 9, lastClock: '第1年秋16日 22:00', lastDayKey: '1-秋16', todayCount: 1, lastSummary: '失败：材料不够，宝箱 需要：木材 x50；木材 还差 7', lastTs: '', firstDayKey: '1-秋14' },
+      { signature: 'open_shop|(4,18)', tool: 'open_shop', subject: '(4,18)', count: 8, lastClock: '第1年秋11日 10:30', lastDayKey: '1-秋11', todayCount: 1, lastSummary: '失败：SeedShop没开：对着柜台 (4,18) 按了动作键，没弹出商店', lastTs: '', firstDayKey: '1-秋11' },
+    ];
+    const brief = buildUnreachableBrief({ records });
+    // 三条物理不可逆的都该出现
+    expect(brief).toContain('(69,16)');
+    expect(brief).toContain('(13,7)');
+    expect(brief).toContain('玛妮');
+    // 材料不够/店主暂时离开柜台不是「确认不可行」，不该占位
+    expect(brief).not.toContain('Chest');
+    expect(brief).not.toContain('open_shop');
+    // 一行一条
+    expect(brief.split('\n').length).toBe(3);
+  });
+
+  it('没有确认不可行的条目时速查为空串', () => {
+    const records: FailedActionRecord[] = [
+      { signature: 'craft|Chest', tool: 'craft', subject: 'Chest', count: 9, lastClock: '第1年秋16日 22:00', lastDayKey: '1-秋16', todayCount: 1, lastSummary: '失败：材料不够，宝箱 需要：木材 x50', lastTs: '', firstDayKey: '1-秋14' },
+    ];
+    expect(buildUnreachableBrief({ records })).toBe('');
   });
 
   it('不同签名互不干扰', () => {
