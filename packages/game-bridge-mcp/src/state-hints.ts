@@ -557,6 +557,28 @@ export function extractEnvironmentHints(
     }
   }
 
+  // ── 刚被拒的那一件本身就该作废（不要求撞两次） ─────────────────────────────
+  // 真机 2026-11-29 第2年春7 11:00 与 12:10：连续两次 `give_gift(木材)` 给刘易斯，
+  // 两次都被拒（「刘易斯不喜欢木材」）。第 13 笔的生日提示只说了「别再拿背包里剩下的挨个试」，
+  // **没有点名「木材这件已经作废」** → 模型下一次还是拿木材。
+  //
+  // 判据：回执里出现「X 不喜欢 Y … 没有送」——**这本身就是确定性事实**（偏好不会变），
+  // 不必等第二次；第二次只是佐证。这里把「人 + 物 + 回执给的偏好」一次讲清。
+  const lastReject = /([^\s：:，。]{1,12})\s*不喜欢\s*([^\s，。]{1,20})[，,][^\n]{0,60}?没有送/.exec(
+    recentReceipts[recentReceipts.length - 1] ?? '',
+  );
+  if (lastReject !== null) {
+    const npc = String(lastReject[1]);
+    const item = String(lastReject[2]);
+    const liked = /背包里可以换[：:]\s*喜欢[：:]\s*([^\n。]{1,30})/.exec(recentReceipts[recentReceipts.length - 1] ?? '')?.[1]?.trim() ?? '';
+    const already = [...disliked.values()].some((d) => d.npc === npc && d.item === item && d.times >= 2);
+    if (!already) {
+      mustFacts.push(liked !== ''
+        ? `刚被拒的是「${item}」：「${npc}」不喜欢它（回执：他喜欢「${liked}」）。这件作废了，别再送它；下一件先对照这个偏好挑`
+        : `刚被拒的是「${item}」：「${npc}」不喜欢它。这件作废了，别再送它；要送先用 gift_info 查他喜欢什么`);
+    }
+  }
+
   // 真机 2026-11-29 第2年春4 14:00（肯特生日）：模型连着试了 3 次 give_gift
   // （铅棒 → 不在背包；炸弹 → 「肯特不喜欢炸弹，送了好感会掉 160 点（今天是他生日，8 倍），没有送」；
   //  花椰菜 → 不在背包），一轮里撞三种不同结果。

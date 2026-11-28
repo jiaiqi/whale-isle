@@ -591,6 +591,23 @@ describe('extractEnvironmentHints', () => {
     expect(noCoord).not.toContain('planUpdate.remove');
   });
 
+  it('刚被拒的那一件就点名作废（不要求撞两次）——春7 刘易斯木材两次', () => {
+    const state = '时间：第2年春7日 12:10\n金钱：722g  体力：200/270  生命：120/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 木材 x20\n背包空位：5 个（共 24 格）';
+    const hints = extractEnvironmentHints(state, 12 * 60 + 10, [
+      'FAILED give_gift: 失败：刘易斯不喜欢木材，送了好感会掉 160 点（今天是他生日，8 倍），没有送。背包里没有他不讨厌的礼物，先用 gift_info 看看他喜欢什么',
+    ]);
+    expect(hints).toContain('刚被拒的是「木材」');
+    expect(hints).toContain('这件作废了');
+    expect(hints).toContain('刘易斯');
+    // 已经撞 2 次的交给「已 N 次拒收」那条，不重复说
+    const twice = extractEnvironmentHints(state, 12 * 60 + 10, [
+      'FAILED give_gift: 失败：刘易斯不喜欢木材，送了好感会掉 160 点（今天是他生日，8 倍），没有送',
+      'FAILED give_gift: 失败：刘易斯不喜欢木材，送了好感会掉 160 点（今天是他生日，8 倍），没有送',
+    ]);
+    expect(twice).toContain('已经 2 次拒收');
+    expect(twice).not.toContain('刚被拒的是');
+  });
+
   it('生日当天被拒收：一次就点明 8 倍代价 + 别再挨个试（春4 14:00 肯特生日）', () => {
     const state = '时间：第2年春4日 14:00\n金钱：972g  体力：200/270  生命：120/120\n## 位置\n地点：SamHouse\n## 背包（序号: 物品）\n1: 炸弹 x3\n背包空位：6 个（共 24 格）';
     const hints = extractEnvironmentHints(state, 14 * 60, [
