@@ -536,6 +536,32 @@ export function extractEnvironmentHints(
     urgent.unshift(`送礼前先核对背包：刚试的「${tried}」不在背包里。背包现在能送的只有：${available}。要么从这几样里挑他喜欢的（gift_info 查），要么先去拿到想要的礼物`);
   }
 
+  // ── gift_info 的「最爱」清单 × 背包 = 可直接算出的「送哪一件白搭」 ────────────
+  // 真机 2026-11-29 第2年春7 16:20（刘易斯生日）：
+  //   gift_info 回执：「最爱：蔬菜杂烩、琉璃山药、秋日恩赐、绿茶、辣椒」
+  //              「背包里他不喜欢的：木材、石头、土豆种…」
+  //   give_gift(蔬菜杂烩) → 失败：背包里没有可以送人的"蔬菜杂烩"
+  //   give_gift(花椰菜种子) → 失败：刘易斯不喜欢花椰菜种子，掉 160 点（生日 8 倍）
+  //
+  // 模型的行为**完全合理**：它照着「最爱」挑了蔬菜杂烩，但背包里没有。
+  // 真正的问题：**回执把「最爱」和「背包里他不喜欢的」都列出来了，却没人把两份清单比一次**。
+  // 比出来的结论是确定性的：他最爱的这几样一件都不在背包里，而背包里的东西他都不喜欢
+  // → 这次送礼注定白跑（生日还是 8 倍）。
+  const giftInfoM = /gift_info[\s\S]{0,400}?最爱[：:]\s*([^\n]{1,120}?)(?=\s*喜欢[：:]|\s*讨厌[：:]|\s*背包里|\s*$)/
+    .exec(recentReceipts.slice(-8).join('\n'));
+  const dislikesInBagM = /背包里他不喜欢的[：:]\s*([^\n]{1,120})/.exec(recentReceipts.slice(-8).join('\n'));
+  if (giftInfoM !== null && dislikesInBagM !== null && bag !== null) {
+    const loved = String(giftInfoM[1]).split(/[、,，]/).map((s) => s.trim()).filter((s) => s !== '');
+    const dislikedNames = String(dislikesInBagM[1]).split(/[、,，]/).map((s) => s.trim()).filter((s) => s !== '');
+    // 「最爱」里一件都不在背包，且「背包里他不喜欢的」有交集 → 这次送礼白搭
+    const lovedMissing = loved.filter((l) => !inBag(l));
+    const bagAllDisliked = dislikedNames.some((d) => inBag(d));
+    if (loved.length > 0 && lovedMissing.length === loved.length && bagAllDisliked) {
+      const bagList = dislikedNames.filter((d) => inBag(d)).slice(0, 4);
+      mustFacts.push(`他最爱的是「${loved.join('、')}」，但背包里一件都没有；背包里的「${bagList.join('、')}」又都在他的讨厌清单里——这次送礼注定白跑（生日还是 ${/生日/.test(recentReceipts.slice(-8).join('\n')) ? '8 倍' : '普通'}代价）。别再从背包里挑了：要么先买到/做出他最爱的那样，要么这次就不送`);
+    }
+  }
+
   // 真机 2026-11-28 冬12 07:00：give_gift 回执「乔迪不喜欢花椰菜种子，送了好感会掉 20 点，没有送。
   // 背包里可以换：喜欢：紫水晶。真要这么做就再调用一次并传 force=true」。
   // 回执已经把「他喜欢什么」直接给出来了，模型却在下一轮继续凭印象挑礼物。

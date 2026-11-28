@@ -619,6 +619,24 @@ describe('extractEnvironmentHints', () => {
     expect(none).not.toContain('「锄头」不在背包里');
   });
 
+  it('gift_info 的「最爱」× 背包 = 这次送礼注定白跑（春7 刘易斯生日 8 倍）', () => {
+    const state = '时间：第2年春7日 16:00\n金钱：82g  体力：262/270  生命：130/130\n## 位置\n地点：Town\n## 背包（序号: 物品）\n1: 木材 x30\n2: 石头 x50\n3: 土豆种子 x2\n4: 花椰菜种子 x2\n背包空位：9 个（共 24 格）';
+    const hints = extractEnvironmentHints(state, 16 * 60, [
+      'COMPLETED gift_info: 成功：刘易斯（Lewis）生日：春7日，就是今天！生日礼物好感 x8，现在在 Town 好感 2 心（503 点），本周已送 0/2，今天还没送 最爱：蔬菜杂烩、琉璃山药、秋日恩赐、绿茶、辣椒 喜欢：[类别]花、防风草 讨厌：石英 背包里他不喜欢的：木材、石头、土豆种子',
+      'FAILED give_gift: 失败：背包里没有可以送人的“蔬菜杂烩”。背包里能用的有：木材、石头、土豆种子、花椰菜种子',
+    ]);
+    expect(hints).toContain('最爱的是');
+    expect(hints).toContain('蔬菜杂烩');
+    expect(hints).toContain('注定白跑');
+    expect(hints).toContain('8 倍');
+    // 背包里有一件他最爱的 → 不该说注定白跑
+    const hasLoved = state.replace('1: 木材 x30', '1: 蔬菜杂烩 x1\n2: 木材 x30');
+    const ok = extractEnvironmentHints(hasLoved, 16 * 60, [
+      'COMPLETED gift_info: 成功：刘易斯（Lewis）生日：春7日 最爱：蔬菜杂烩、琉璃山药 背包里他不喜欢的：木材、石头',
+    ]);
+    expect(ok).not.toContain('注定白跑');
+  });
+
   it('刚被拒的那一件就点名作废（不要求撞两次）——春7 刘易斯木材两次', () => {
     const state = '时间：第2年春7日 12:10\n金钱：722g  体力：200/270  生命：120/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 木材 x20\n背包空位：5 个（共 24 格）';
     const hints = extractEnvironmentHints(state, 12 * 60 + 10, [
