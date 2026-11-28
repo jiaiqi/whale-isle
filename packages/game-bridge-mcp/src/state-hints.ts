@@ -376,6 +376,13 @@ export function extractEnvironmentHints(
       // 中途血量掉了也没人管。这里把「下一批少挖几层」这条定量事实说清楚。
       if (/地点：Mine\b|矿洞第\s*\d+\s*层/.test(stateRaw)) {
         urgent.push(`你正在矿洞里且血量偏低：explore_mine 一次挖多层时中途不会再提示血量，下一批把 levels 收到 1~2 层，掉了就上来`);
+      } else if (healers.length === 0
+        && Number.isFinite(clockMinutes) && clockMinutes >= 6 * 60 && clockMinutes < 18 * 60) {
+        // 真机 2026-11-28 秋19：血量 44/120 时连续 3 次下矿，每次回执都是
+        // 「从第 45 层下到第 45 层（下了 0 层），敲了 0 块石头…停下原因：生命只剩 44/120，赶紧撤退」，
+        // 白耗 10 分 / 1 小时游戏时间。血量已经低于「进矿就撤」的线，路程与电梯全白跑。
+        // 只白天给：深夜该说的是睡觉，不是别下矿（真机会被这条挤掉「立刻 sleep」）。
+        urgent.push(`这种血量下矿，explore_mine 第一次受伤就会停下（真机实测敲 0 块就撤），路程和电梯全白跑：先补血或改做不接触怪的事`);
       }
     }
   }

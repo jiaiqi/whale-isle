@@ -337,6 +337,12 @@ describe('T-M6-69 规则日程解析器', () => {
     // 模型夹在中间把血从 46 打到 35。必须显式说明那条是常规提醒、血量撑不住时不适用。
     expect(nothing).toContain('「先用 fight 清掉」是常规提醒');
     expect(nothing).toContain('血量撑不住时硬打只会继续掉血');
+    // 真机 2026-11-28 秋19：44/120 时连续 3 次下矿，每次都「敲 0 块就撤」，白耗路程与电梯。
+    // 不在矿洞、且没有回血食物时，必须把「这种血量下矿会白跑」这条定量事实说清楚。
+    const atTown = '时间：第1年秋19日 15:50（Fri）\n生命：44/120  体力：167/270\n## 位置\n地点：Town\n## 背包\n1: 木材 x21\n背包空位：6 个（共 24 格）';
+    expect(extractEnvironmentHints(atTown, 15 * 60 + 50, [])).toContain('explore_mine 第一次受伤就会停下');
+    // 在矿洞里时换成「下一批少挖几层」，两条不重复
+    expect(nothing).not.toContain('explore_mine 第一次受伤就会停下');
     // 真机 2026-11-28 秋17 13:40：低血时仍在矿洞 53 层继续挖（explore_mine 一次多层，
     // 中途不会再提示血量）→ 必须给出「下一批少挖几层」这条定量事实
     expect(nothing).toContain('下一批把 levels 收到 1~2 层');
