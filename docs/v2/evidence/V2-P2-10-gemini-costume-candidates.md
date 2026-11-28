@@ -277,3 +277,72 @@ rev3 提示词（`prompt-anchor-revision-v3.txt`，逐字留存）含三条 CHAN
 
 `[REAL-DEVICE]`（本机真实生图产出，非仿真、非占位图）；「是否符合 Owner 审美预期」属人工验收，由 Owner 目视判定。
 
+## 11. rev3 定稿与锚点升级（Owner 2026-11-28 19:18）
+
+### 11.1 Owner 决策
+
+Owner 选定 **rev3** 为正式定妆锚点（rev2 保留作对照留痕）。
+
+### 11.2 锚点文件升级
+
+| 项 | 值 |
+| --- | --- |
+| 锚点文件 | `packages/pet-renderer/assets/gemini-astral/gemini-astral-anchor.png`（**路径不变**，内容替换为 rev3） |
+| SHA-256 | `f9b03735ca5acd6f5ce282189cd5546820a92bc05bbff555488bcae08429b2e4`（原 `a90ed5b1…eb9b`） |
+| 尺寸 / 格式 | 1024×1536 PNG |
+| 批准时刻 | 2026-11-28T11:18:00.000Z（= 本地 19:18 UTC+8） |
+| portrait 参考图 | `gemini-astral-anchor-portrait.png`（880×800，sha256 `7ef0ba9c…8318`，由 rev3 裁切的头肩特写） |
+
+**路径保持不变**是有意设计：`CharacterRegistry` / `MediaGenerationGateway` / `CharacterStudioV2` 等下游按 `gemini-astral-anchor.png` 引用，替换内容而不改路径，下游零改动。
+
+**历史资产全部保留**：
+
+- `gemini-costume-candidate-b.png`（sha256 `a90ed5b1…eb9b`）——候选 B 原件，即 rev3 之前的锚点内容，作历史留痕
+- `gemini-astral-anchor-rev1.png` / `-rev2.png` / `-rev3.png`——三轮修订版
+- `gemini-costume-candidate-a.png` / `-c.png`——另两套候选
+
+### 11.3 契约固化
+
+`packages/shared-protocol/src/gemini-astral.ts`：
+
+| 改动 | 内容 |
+| --- | --- |
+| `GEMINI_ASTRAL_ANCHOR.revision` | 新增 `'rev3'` |
+| `GEMINI_ASTRAL_ANCHOR.sha256` | `a90ed5b1…eb9b` → `f9b03735…b2e4` |
+| `GEMINI_ASTRAL_ANCHOR.approvedAt` | `2026-11-28T10:08:00.000Z` → `2026-11-28T11:18:00.000Z` |
+| `design.outfitSilhouette` | 改写为 rev3 实拍口径：紧身胸衣完整包覆无轮廓线 / 深 V 露颈露锁骨 / 高腰双层扇贝短裙且裙腰位于肚脐正下方一点点 / 短款离肩泡袖 + 不对称星图披肩 |
+| `design.emblemStructure` | 改写为 rev3 实拍：锐角四芒星核双星交轨徽记（紫 + 金 + 倾斜金椭圆轨道环），贯穿胸前、腰间、靴侧 |
+| `GEMINI_ASTRAL_FORBIDDEN_CHANGES` | 9 → **11 条**，新增「不得把上装改回画出乳房轮廓线、乳沟线或阴影线的露胸款，胸衣必须完整包覆胸部」「不得把裙腰下移到肚脐以下大范围裸露，裸露带止于肚脐正下方一点点」 |
+
+新增的两条禁改项是**防漂移锁**：rev1 与 rev2 各有一个被 Owner 否决的特征，若不写进契约，后续大批量生产（表情/姿态/三视图）极易退回已否决版本。
+
+契约单测由 14 例增至 **17/17**，新增覆盖：rev3 标记与哈希逐位锁定、露肤口径断言（必须含「完整包覆」「肚脐正下方一点点」，且不得含「乳沟」「胯部」）、禁改项计数 ≥11。
+
+`pnpm gen:contracts` 重生成：JSON Schema 8 份 + `workbench.schema.json`（**111 契约 / 111 $defs**）+ `protocol_models.py`。
+
+### 11.4 Character Bible v2
+
+`pnpm exec tsx tools/scripts/make-gemini-astral-bible.mjs` 实跑输出：
+
+```
+Character Bible 已写入：~/Library/Application Support/WhaleIsle/character-bibles/char_gemini_astral.json
+版本 v2，参考图 2 张，禁改项 12 条
+```
+
+| 项 | 值 |
+| --- | --- |
+| 版本 | v1 → **v2** |
+| 参考图 | 2 张：`front` = 锚点（sha256 `f9b03735…b2e4`）、`portrait` = rev3 头肩特写（sha256 `7ef0ba9c…8318`），均 `approved: true` |
+| 哈希核验 | 两张参考图 sha256 与实际文件 `shasum` 逐位一致 |
+| 服装描述 | 改写为 rev3 实拍口径（胸衣完整包覆 / 深 V 露颈 / 裙腰止于肚脐正下方一点点 / 离肩泡袖 / 披肩 / 徽记 / 扇贝裙 / 袜靴） |
+| 标志配件 | 7 项，徽记描述改为「锐角紫四芒星核 + 金四芒星核 + 倾斜金椭圆轨道环」 |
+| 禁改项 | 10 → **12 条**（候选 A/C 口径改为「候选 A、候选 C 或 rev1/rev2 修订版」，并追加两条露肤口径） |
+
+### 11.5 溯源更新
+
+`asset-provenance.json`：新增 `anchorPortrait` 块；rev3 的 `status` 由 `pending_owner_selection` 转 `approved_as_anchor`；`anchor.revisionStatus` 转 `approved_as_anchor`；`ownerDecisions` 追加定稿决策条目。
+
+### 11.6 证据等级
+
+`[SIMULATION]`（契约单测 17/17 + 契约生成器产物）与 `[REAL-DEVICE]`（锚点与特写均为本机真实生图产出，哈希经 `shasum` 实测）并存；「是否符合 Owner 审美预期」属人工验收，由 Owner 目视判定。
+

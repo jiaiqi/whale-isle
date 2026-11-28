@@ -81,6 +81,8 @@ export const GEMINI_ASTRAL_FORBIDDEN_CHANGES = [
   '不得移除双星交轨徽记',
   '不得使用 Google G 标志、官方 Gemini Logo 或任何商业品牌标志',
   '不得在后续生成中重新设计角色五官与脸型',
+  '不得把上装改回画出乳房轮廓线、乳沟线或阴影线的露胸款，胸衣必须完整包覆胸部',
+  '不得把裙腰下移到肚脐以下大范围裸露，裸露带止于肚脐正下方一点点',
 ] as const;
 
 /** 定妆候选的三套独立设计方向（脸型/发束/剪影/徽记结构各自独立） */
@@ -105,16 +107,23 @@ export type GeminiAstralCandidateDesign = z.infer<typeof GeminiAstralCandidateDe
 export const GEMINI_ASTRAL_ANCHOR = {
   variant: 'b' as const,
   filePath: 'packages/pet-renderer/assets/gemini-astral/gemini-astral-anchor.png',
-  sha256: 'a90ed5b1b166667505a46a193e456f900c927e12a1a3ea990597d8fc8b81eb9b',
+  sha256: 'f9b03735ca5acd6f5ce282189cd5546820a92bc05bbff555488bcae08429b2e4',
   width: 1024,
   height: 1536,
-  approvedAt: '2026-11-28T10:08:00.000Z',
-  /** 候选 B 的四维独立设计细节——后续生成必须逐项沿用 */
+  approvedAt: '2026-11-28T11:18:00.000Z',
+  /**
+   * 本图 = 候选 B 经三轮服装修订后的 rev3（见同目录 gemini-astral-anchor-rev3.png）。
+   * 候选 B 原件保留为 gemini-costume-candidate-b.png（sha a90ed5b1…eb9b）作历史留痕。
+   */
+  revision: 'rev3' as const,
+  /** rev3 的四维设计细节——后续生成必须逐项沿用（按 rev3 实际渲染核对，非候选期设计稿） */
   design: {
     faceShape: '柔和方圆脸，腮线开阔，双眼更大更开，神情自信',
     hairStrandStructure: '三股盘绕辫丸子头（更高更饱满）+ 细金色星环发绳',
-    outfitSilhouette: '紧凑高腰剪裁，双层扇贝短裙；短硬披肩过肘；小泡袖',
-    emblemStructure: '锐角胸针 + 更厚重双环腰扣，金属线条更硬朗',
+    outfitSilhouette:
+      '露颈深 V 紧身胸衣（完整包覆胸部、不画任何轮廓线，仅上胸留一小片平坦无特征皮肤）；高腰双层扇贝短裙，裙腰位于肚脐正下方一点点，裸露带仅露出肚脐及其下少许；短款离肩泡袖 + 不对称星图披肩',
+    emblemStructure:
+      '锐角四芒星核双星交轨徽记（紫星核 + 金星核 + 倾斜金椭圆轨道环），贯穿胸前、腰间与靴侧',
     accessoryStructure: '双星交轨锐角小发夹，固定在角色左侧（正面观察者右侧）',
   },
 } as const;

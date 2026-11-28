@@ -210,6 +210,29 @@ describe('Gemini 娘身份锁契约', () => {
     expect(d.accessoryStructure).toContain('角色左侧');
   });
 
+  it('锚点为 rev3 修订版且哈希锁定', () => {
+    expect(GEMINI_ASTRAL_ANCHOR.revision).toBe('rev3');
+    expect(GEMINI_ASTRAL_ANCHOR.sha256).toBe(
+      'f9b03735ca5acd6f5ce282189cd5546820a92bc05bbff555488bcae08429b2e4',
+    );
+  });
+
+  it('锚点服装描述锁定 Owner 最新露肤口径（胸衣完整包覆、裸露带止于肚脐下一点）', () => {
+    const s = GEMINI_ASTRAL_ANCHOR.design.outfitSilhouette;
+    expect(s).toContain('完整包覆');
+    expect(s).toContain('肚脐正下方一点点');
+    // 不得回退成画轮廓线的露胸款，也不得把裸露带拉长到胯部
+    expect(s).not.toContain('乳沟');
+    expect(s).not.toContain('胯部');
+  });
+
+  it('禁改项锁定露肤口径，防止后续生产漂移回 rev1/rev2', () => {
+    const joined = GEMINI_ASTRAL_FORBIDDEN_CHANGES.join('|');
+    expect(joined).toContain('完整包覆');
+    expect(joined).toContain('肚脐正下方一点点');
+    expect(GEMINI_ASTRAL_FORBIDDEN_CHANGES.length).toBeGreaterThanOrEqual(11);
+  });
+
   it('锚点已获 Owner 批准且有决策时间戳', () => {
     expect(GEMINI_ASTRAL_ANCHOR.approvedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(new Date(GEMINI_ASTRAL_ANCHOR.approvedAt).getTime()).toBeLessThanOrEqual(Date.now());

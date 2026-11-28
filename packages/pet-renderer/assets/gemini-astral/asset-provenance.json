@@ -106,16 +106,25 @@
   "status": "candidate",
   "createdAt": "2026-11-28T09:50:00.000Z",
   "anchor": {
-    "approvedAt": "2026-11-28T10:08:00.000Z",
+    "approvedAt": "2026-11-28T11:18:00.000Z",
     "variant": "b",
+    "revision": "rev3",
     "filePath": "packages/pet-renderer/assets/gemini-astral/gemini-astral-anchor.png",
-    "sha256": "a90ed5b1b166667505a46a193e456f900c927e12a1a3ea990597d8fc8b81eb9b",
+    "sha256": "f9b03735ca5acd6f5ce282189cd5546820a92bc05bbff555488bcae08429b2e4",
     "width": 1024,
     "height": 1536,
     "mimeType": "image/png",
-    "note": "候选 B 的副本，作为唯一角色身份锚点；原候选文件保留作审查留痕。",
-    "revisionStatus": "pending_owner_selection",
-    "revisionNote": "Owner 2026-11-28 18:48 要求收紧露肤范围后已产出 rev3；锚点文件在 Owner 选定修订版前保持不变（sha256 a90ed5b1...eb9b 未动）。"
+    "note": "候选 B 经 rev1/rev2/rev3 三轮服装修订后的 rev3 定稿，作为唯一角色身份锚点。候选 B 原件保留为 gemini-costume-candidate-b.png（sha256 a90ed5b1...eb9b）作历史留痕。",
+    "revisionStatus": "approved_as_anchor",
+    "revisionNote": "Owner 2026-11-28 19:18 选定 rev3。锚点文件内容已升级为 rev3（sha256 f9b03735...b2e4）；契约 GEMINI_ASTRAL_ANCHOR 与 Character Bible v2 已同步。"
+  },
+  "anchorPortrait": {
+    "filePath": "packages/pet-renderer/assets/gemini-astral/gemini-astral-anchor-portrait.png",
+    "sha256": "7ef0ba9cff555873a782c559effa9b96e5323541cc0c1a8decdc6ab2e0cd8318",
+    "width": 880,
+    "height": 800,
+    "mimeType": "image/png",
+    "note": "由 rev3 裁切的头肩特写，供 Character Bible 的 portrait 参考图使用。"
   },
   "revisions": [
     {
@@ -163,7 +172,7 @@
       "mimeType": "image/png",
       "promptPath": "packages/pet-renderer/assets/gemini-astral/prompt-anchor-revision-v3.txt",
       "generationCommand": "codex-imagegen edit --image gemini-astral-anchor.png --prompt-file prompt-anchor-revision-v3.txt --out gemini-astral-anchor-rev3.png --size 1024x1536 --quality high --output-format png --input-max-edge 0",
-      "status": "pending_owner_selection",
+      "status": "approved_as_anchor",
       "checks": {
         "exposesNeck": true,
         "exposesMidriff": true,
@@ -171,7 +180,7 @@
         "chestFullyCovered": true,
         "midriffShortened": true
       },
-      "notes": "从原锚点重新编辑（非在 rev2 上叠加，避免编辑链累积漂移）。三条 CHANGE：胸衣完整包覆胸部、不画任何轮廓线，仅上胸留平坦无特征皮肤；裙腰上移至肚脐正下方一点点；完整复刻双星交轨徽记。三项均已达成。"
+      "notes": "从原锚点重新编辑（非在 rev2 上叠加，避免编辑链累积漂移）。三条 CHANGE：胸衣完整包覆胸部、不画任何轮廓线，仅上胸留平坦无特征皮肤；裙腰上移至肚脐正下方一点点；完整复刻双星交轨徽记。三项均已达成。Owner 2026-11-28 19:18 选定本版为正式定妆锚点。"
     }
   ],
   "ownerDecisions": [
@@ -186,6 +195,12 @@
       "topic": "锚点服装修订（露肤范围收紧）",
       "decision": "要求收紧：胸部只露皮肤不画轮廓线，腹部裸露到肚脐下方一点点为止",
       "note": "已产出 rev3（sha256 f9b03735...b2e4）并通过逐项目视核验，等待 Owner 在 rev2 / rev3 之间做最终选择；选定后替换锚点文件、更新契约 GEMINI_ASTRAL_ANCHOR 的服装描述并重生成 Character Bible v2。"
+    },
+    {
+      "date": "2026-11-28",
+      "topic": "锚点服装修订定稿",
+      "decision": "选定 rev3 为正式定妆锚点",
+      "note": "锚点文件内容升级为 rev3（sha256 f9b03735...b2e4）；契约新增 GEMINI_ASTRAL_ANCHOR.revision=rev3 并改写服装描述与设计细节（按 rev3 实际渲染）；禁改项追加两条露肤口径（胸衣必须完整包覆、裸露带止于肚脐正下方一点点）以防后续生产漂移回 rev1/rev2；Character Bible 升 v2（参考图 front+portrait 指向 rev3 产物、禁改项 12 条）；契约单测 17/17。"
     }
   ]
 }

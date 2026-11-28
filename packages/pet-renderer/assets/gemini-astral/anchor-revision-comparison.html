@@ -75,7 +75,8 @@ footer{border-top:1px solid var(--line);padding-top:20px;color:var(--muted);font
 <span class="chip">输出 <b>1024×1536 PNG ×4</b></span>
 <span class="chip">基线锚点 <b>a90ed5b1…eb9b</b></span>
 <span class="chip">rev3 <b>f9b03735…b2e4</b></span>
-<span class="chip">原锚点<b>未改动</b>，待确认后再替换</span>
+<span class="chip">Owner <b>2026-11-28 19:18</b> 选定 rev3</span>
+<span class="chip">锚点已升级为 rev3（路径不变）</span>
 </div>
 </header>
 
@@ -111,7 +112,7 @@ footer{border-top:1px solid var(--line);padding-top:20px;color:var(--muted);font
 </div>
 <script>
 const IMG = {
-  base: "gemini-astral-anchor.png",
+  base: "gemini-costume-candidate-b.png",
   rev1: "gemini-astral-anchor-rev1.png",
   rev2: "gemini-astral-anchor-rev2.png",
   rev3: "gemini-astral-anchor-rev3.png",
@@ -123,10 +124,10 @@ const ROWS = {
   rev3: [['ok','✓','<b>胸衣完整包覆胸部</b>，无轮廓线/乳沟/阴影线；上胸仅露<b>平坦无特征皮肤</b>'],['ok','✓','<b>颈部与锁骨大面积裸露</b>，高领已去除'],['ok','✓','胸前<b>双星交轨徽记完整保留</b>（紫星+金星+倾斜轨道环）'],['ok','✓','裙腰上移至<b>肚脐正下方一点点</b>，裸露带收短'],['ok','✓','异色瞳左紫右金 / 双丸子头 / 猫耳 / 猫尾 / 披肩全对']],
 };
 const CARDS = [
-  {k:'base', title:'原锚点（基线）', badge:'基', tag:'v0 · 未改动', rec:false},
+  {k:'base', title:'候选 B 原件（基线）', badge:'基', tag:'v0 · 历史留痕', rec:false},
   {k:'rev1', title:'修订版 ①', badge:'1', tag:'rev1 · 徽记简化', rec:false},
   {k:'rev2', title:'修订版 ②', badge:'2', tag:'rev2 · 徽记完整 / 露肤偏多', rec:false},
-  {k:'rev3', title:'修订版 ③', badge:'3', tag:'rev3 · 收紧露肤', rec:true},
+  {k:'rev3', title:'修订版 ③', badge:'3', tag:'rev3 · 正式定妆', rec:true},
 ];
 const SHA = {base:"a90ed5b1b166667505a46a193e456f900c927e12a1a3ea990597d8fc8b81eb9b",
              rev1:"d105157a365e48eed4d5ce9defac3ff6cb3b82629edd67fa36e32a2cbffb5cec",
@@ -135,7 +136,7 @@ const SHA = {base:"a90ed5b1b166667505a46a193e456f900c927e12a1a3ea990597d8fc8b81e
 document.getElementById("grid").innerHTML = CARDS.map(c =>
   "<article class=\"cand " + (c.rec?"rec":"") + "\">" +
     "<div class=\"cand-head\"><div class=\"cand-badge\">" + c.badge + "</div>" +
-    "<h3>" + c.title + "</h3>" + (c.rec?"<span class=\"flag\">建议采用</span>":"") +
+    "<h3>" + c.title + "</h3>" + (c.rec?"<span class=\"flag\">已定稿</span>":"") +
     "<span class=\"tag\">" + c.tag + "</span></div>" +
     "<figure class=\"figure\"><img src=\"" + IMG[c.k] + "\" alt=\"" + c.title + "\"></figure>" +
     "<div class=\"specs\">" + ROWS[c.k].map(r =>
@@ -177,7 +178,7 @@ document.getElementById("diff").innerHTML =
   "<p><b>修订版 ①（rev1）</b>：露胸胸衣、露颈、露腹肚脐三项都达成，异色瞳与发型猫耳猫尾全部保住；但胸前双星交轨徽记被简化成单颗紫星＋金色束带——<b>违反了契约禁改项「不得移除双星交轨徽记」</b>。</p>" +
   "<p><b>修订版 ②（rev2）</b>：明确要求复刻原图的双星交轨徽记（紫四芒星＋金四芒星＋倾斜金椭圆轨道环），徽记<b>完整保留</b>。但按 Owner 复评，<b>胸衣仍画出乳房轮廓与乳沟阴影线</b>，腹部裸露带也<b>延伸过长</b>。</p>" +
   "<p><b>修订版 ③（rev3）</b>：从<b>原锚点</b>重新编辑（非在 rev2 上叠加，避免编辑链累积漂移），三条 CHANGE 分别要求：①胸衣完整包覆胸部、不画任何乳房轮廓/乳沟/阴影线，仅上胸留一小片平坦无特征皮肤；②裙腰上移至肚脐正下方一点点，裸露带收短；③完整复刻双星交轨徽记。三项均已达成，徽记、异色瞳方向、双丸子头、猫耳猫尾、披肩泡袖、裙袜靴、配色构图全部未漂移。<b>建议采用 rev3。</b></p>" +
-  "<p style=\"color:var(--muted)\">四版<b>均未改动</b>已批准的锚点文件 <span class=\"mono\">gemini-astral-anchor.png</span>（sha256 a90ed5b1…eb9b 保持不变），待 Owner 确认后再替换并同步契约与 Character Bible。</p>";
+  "<p><b>定稿（2026-11-28 19:18）</b>：Owner 选定 rev3。锚点文件 <span class=\"mono\">gemini-astral-anchor.png</span> 内容已升级为 rev3（sha256 <b>f9b03735…b2e4</b>，<b>路径不变</b>故下游引用零改动）；候选 B 原件保留为 <span class=\"mono\">gemini-costume-candidate-b.png</span>（sha256 a90ed5b1…eb9b）作历史留痕，rev1/rev2 亦全部保留。契约 <span class=\"mono\">GEMINI_ASTRAL_ANCHOR</span> 已新增 <span class=\"mono\">revision:'rev3'</span> 并改写服装描述与禁改项（9 → 11 条），Character Bible 升 v2。</p>";
 </script>
 </body>
 </html>

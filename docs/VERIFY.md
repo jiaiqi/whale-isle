@@ -582,6 +582,7 @@
 | 项 | 等级 | 证据 | 日期 |
 | --- | --- | --- | --- |
 | V2-P2-10 锚点常量与单测 | `[SIMULATION]` | 契约新增 `GEMINI_ASTRAL_ANCHOR`（variant=b、sha256 a90ed5b1…eb9b、1024×1536、approvedAt 2026-11-28T10:08:00.000Z、design 四维细节）。单测 **14/14**：锚点 variant/哈希格式/尺寸、四维细节与 B 套一致（方圆脸/三股盘绕辫/扇贝/锐角/角色左侧）、批准时间戳不晚于当前。顺带修正一处把本地时刻当 UTC 写入的 8 小时偏移 | 2026-11-28 |
+| V2-P2-10 rev3 定稿：锚点升级 + 契约 + Bible v2 | `[SIMULATION]` | Owner 选定 rev3 后：锚点文件 sha256 由 a90ed5b1…eb9b 升为 **f9b03735…b2e4**（路径不变，下游引用无需改）；契约 `GEMINI_ASTRAL_ANCHOR` 增 `revision:'rev3'`、服装描述与设计细节按 rev3 实际渲染改写，**禁改项 9→11 条**（锁死「胸衣完整包覆」「裸露带止于肚脐正下方一点点」两条 Owner 口径）。契约单测 **17/17**（新增 rev3 哈希锁定 + 露肤口径断言 + 禁改项计数）；`pnpm gen:contracts` 重生成 111 契约 / 111 $defs。Character Bible **v2** 实跑生成（参考图 2 张均指向 rev3 产物、哈希与实际文件逐位一致、禁改项 12 条、落盘 userData/character-bibles/）。真实图像文件为本机生图产出；「是否符合 Owner 审美」属人工验收 | 2026-11-28 |
 | V2-P2-10 Character Bible 实例生成 | `[E2E-HOST]`（真实落盘 + 契约校验） | `tools/scripts/make-gemini-astral-bible.mjs` 经 `pnpm exec tsx` 实跑，写入 `~/Library/Application Support/WhaleIsle/character-bibles/char_gemini_astral.json`：v1、参考图 2 张（front + portrait，approved=true）、traits 六维、标志配件 7 项、表情规则 7 条、风格约束 4 条、禁改项 10 条；经 `CharacterBibleSchema.parse` 校验通过；参考图 sha256 与实际锚点文件 `shasum` 逐位一致 | 2026-11-28 |
 
 ### 待人类宿主真机验收项
