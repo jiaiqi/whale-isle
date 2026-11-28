@@ -48,6 +48,16 @@
 
 ## [Unreleased] — 2026-11-28
 
+### Added（`ECO-17` Whale Stardew Pack——首个能力包，`[SIMULATION]`）
+
+- **契约新增 `CapabilityPackManifestSchema`**（第 109 号契约）：requires/optional/conflicts/entrypoints，每项依赖可带 `minVerification` 与补救 `hint`。
+- **新建 `packs.ts`**：`WHALE_STARDEW_PACK` 清单（**22 项 requires 全部有真实来源**——ECO-04 的 4 个 native、ECO-05 的 10 个经营 Skill、ECO-06 的 webm 资产包、adapter 与两 Mod）+ `resolveCapabilityPack` 纯函数解析器 + `packComponent` 投影 + `resolveBuiltInPacks` 入口。
+- **解析三规则**：ready 只看在册事实；验证等级不足 ≠ 缺失（分开两类 gap）；**整体验证等级 = 在册 requires 最小值，缺一件就是 none**——理想态下整包只有 `simulation`（「任何一环为仿真则整包 IMPLEMENTED_UNVERIFIED」的倒写）。
+- **缺口如实标注**：`mcp-server:whale:stardew-knowledge` 列 optional 且 hint 写明「尚未开工（ECO-13）」，UI 显示「等工单」而不是「损坏」。
+- **与主工作区合并**：主区分叉后 13 提交（game-planner 折返/同点位修复）与我的 `llm-prompt.ts` 改动位置不重叠，自动合并；唯一冲突 `docs/v2/CURRENT.md` 头部插入位置已保留双方；合并后门禁 8/8。
+- **决策**：内置包用 TS 常量不用 JSON 清单——编译期拦住写错的 componentId（空壳包根源），JSON 加载随 ECO-08/20 再开。
+- **验证**：`packs.spec` 15/15、catalog 全量 **81/81**、`packs.ts` 分支 **90%**；`gen:contracts` 109 契约；`verify:gate` **8 过 / 0 跳过**。**未验证**：宿主装配与 UI 属 ECO-08；真机垂直切片待人工。证据见 [ECO-17-whale-stardew-pack.md](docs/v2/evidence/ECO-17-whale-stardew-pack.md)。
+
 ### Added（`ECO-06` 随包素材进登记 + 许可映射，`[SIMULATION]` + `[REAL-DEVICE]` 实盘数字校验）
 
 - **`AssetRegistryV2` 新增两条引用式登记**：`registerReferenced`（单文件）与 `registerPackReference`（整目录），都**不复制文件**，只记路径 + 哈希。随包素材共 ~2GB，复制进 `snapshots/` 会让每台机器多占 2GB 且与安装包内容重复。
