@@ -333,6 +333,10 @@ describe('T-M6-69 规则日程解析器', () => {
     // 什么都没有 → 直接劝撤离，不给吃
     const nothing = extractEnvironmentHints(lowHp('1: 木材 x21'), 15 * 60 + 30, []);
     expect(nothing).toContain('先 travel_to 撤离或去商店买吃的');
+    // 真机 2026-11-28 秋18 08:40：BWF 回执里那句「先用 fight 清掉再干别的」与本条打架，
+    // 模型夹在中间把血从 46 打到 35。必须显式说明那条是常规提醒、血量撑不住时不适用。
+    expect(nothing).toContain('「先用 fight 清掉」是常规提醒');
+    expect(nothing).toContain('血量撑不住时硬打只会继续掉血');
     // 真机 2026-11-28 秋17 13:40：低血时仍在矿洞 53 层继续挖（explore_mine 一次多层，
     // 中途不会再提示血量）→ 必须给出「下一批少挖几层」这条定量事实
     expect(nothing).toContain('下一批把 levels 收到 1~2 层');
