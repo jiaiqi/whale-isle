@@ -110,8 +110,84 @@ export const WHALE_STARDEW_PACK: CapabilityPackManifest = CapabilityPackManifest
   },
 });
 
-/** 首批内置包（ECO-17 只有 PACK 01；PACK 02/03 在 ECO-18/19 追加） */
-export const BUILT_IN_PACKS: readonly CapabilityPackManifest[] = [WHALE_STARDEW_PACK];
+// ───────────────────────────── Whale Knowledge Pack（PACK 02） ─────────────────────────────
+
+/**
+ * PACK 02：Whale Knowledge · 知识学习能力包。
+ *
+ * requires 只放**真实存在**的（knowledge-host 已实现 04A–D、memory-graph 已 DONE）。
+ * 三个已知缺口如实列 optional 并标注工单：video-understanding MCP 与 ASR 尚未立项、
+ * 知识 Skill 属 ECO-14 后续批次、真实 Envoy 是 owner 自装的外部进程。
+ * 不冒充「材料学习链路已可用」——在真实 Envoy + owner 材料就位前，
+ * 本包整体等级由 knowledge-host 的 e2e-host 决定。
+ */
+export const WHALE_KNOWLEDGE_PACK: CapabilityPackManifest = CapabilityPackManifestSchema.parse({
+  id: 'whale-knowledge',
+  name: 'Whale Knowledge · 知识学习能力包',
+  version: '0.1.0',
+  description: 'Envoy 材料学习 + 证据化知识 + MemoryGraph 与实际经验成长。把「看材料 → 证据提取 → 游戏适用性核验 → 心得沉淀」作为一组可检查依赖的组件交付。',
+  license: 'original-owned',
+  requires: [
+    { componentId: 'native:whale:knowledge-host', displayName: '知识宿主（Evidence Pack → 真实回执）', minVerification: 'e2e-host' },
+    { componentId: 'native:whale:memory-graph', displayName: '记忆图谱（五类记忆 + 情绪半衰期）', minVerification: 'e2e-host' },
+    { componentId: 'native:whale:strategy-notebook', displayName: '心得本（置信度演进 + 复盘）', minVerification: 'simulation' },
+  ],
+  optional: [
+    { componentId: 'mcp-server:external:envoy', displayName: 'Envoy 外部知识源（MCP 进程）', hint: 'owner 自行安装的外部引擎（Apache-2.0）；未安装时 knowledge-host 如实 unavailable' },
+    { componentId: 'mcp-server:whale:video-understanding', displayName: '视频分镜理解 MCP', hint: '尚未立项（参考 dsh-video-storyboard 思想，切点/拼图算法需自写）' },
+    { componentId: 'mcp-server:whale:asr', displayName: '语音转写 MCP', hint: '尚未立项：ASR 能力（audio-ai-worker 目前无转写链路）' },
+    { componentId: 'skill:whale:knowledge-import', displayName: '知识导入 Skill', hint: 'ECO-14 后续批次：随包 Skill 目前仅星露谷经营 10 个' },
+    { componentId: 'skill:whale:knowledge-review', displayName: '知识复盘 Skill', hint: 'ECO-14 后续批次' },
+  ],
+  conflicts: [],
+  entrypoints: { navTab: 'stardew' },
+});
+
+// ───────────────────────────── Whale Companion Pack（PACK 03） ─────────────────────────────
+
+/**
+ * PACK 03：Whale Companion · 角色陪伴能力包。
+ *
+ * 复用度最高的一包：渲染三件套 / 语音运行时 / 角色核心 / 记忆图谱 /
+ * 五个随包素材包全部真实存在且真机在用。requires 全 present 时整包等级 =
+ * e2e-host（桌宠渲染有真机观感但「自主生活编排」L1 未完成，不虚标 real-device——
+ * 渲染件本身是 real-device，组合按最小值走）。
+ */
+export const WHALE_COMPANION_PACK: CapabilityPackManifest = CapabilityPackManifestSchema.parse({
+  id: 'whale-companion',
+  name: 'Whale Companion · 角色陪伴能力包',
+  version: '0.1.0',
+  description: '桌宠交互 + 动作资产 + 原创形象 + MiMo 候选音色 + 人格连续性 + 关系记忆 + 自主生活。把「桌宠作为持续生命体」的完整链路组合成一个包。',
+  license: 'original-owned',
+  requires: [
+    { componentId: 'native:whale:character-core', displayName: '角色核心（12 域身份）', minVerification: 'e2e-host' },
+    { componentId: 'native:whale:life-runtime', displayName: '生活运行时（活动仲裁/日程/预算）', minVerification: 'e2e-host' },
+    { componentId: 'native:whale:memory-graph', displayName: '关系记忆图谱', minVerification: 'e2e-host' },
+    { componentId: 'native:whale:webm-renderer', displayName: 'WebM 双视频交叉淡入', minVerification: 'e2e-host' },
+    { componentId: 'native:whale:spritesheet-renderer', displayName: '精灵图渲染器（九角色）', minVerification: 'e2e-host' },
+    { componentId: 'native:whale:pose-resolver', displayName: '姿态解析（pose-skin/情绪/节日）', minVerification: 'e2e-host' },
+    { componentId: 'native:whale:voice-runtime', displayName: '语音运行时（锁 + 播放回执 + MiMo 候选）', minVerification: 'e2e-host' },
+    { componentId: 'asset-pack:whale:bundled-blue-whale-maid-webm', displayName: '小鲸 WebM 动作资产包', hint: '素材缺失时先跑 pnpm sync:pet-packs' },
+    { componentId: 'asset-pack:whale:bundled-aboutme-pets', displayName: 'aboutme 九角色精灵图包' },
+    { componentId: 'asset-pack:whale:bundled-crosspet', displayName: 'CrossPet 角色与皮肤包' },
+    { componentId: 'asset-pack:whale:bundled-notebook-fonts', displayName: '手写笔记本字体包' },
+    { componentId: 'asset-pack:whale:bundled-voice-xiaojing', displayName: '小鲸原创音色样本' },
+  ],
+  optional: [
+    { componentId: 'native:whale:ambient-action', displayName: '氛围动作放行（动作池契约）', hint: 'ECO-15 未开工：桌宠在无指令时段的自主小动作' },
+    { componentId: 'skill:whale:companion-manners', displayName: '陪伴礼仪 Skill', hint: 'ECO-14 后续批次：陪伴类 Skill 目前未建' },
+    { componentId: 'adapter:whale:work-follow', displayName: 'Agent 工作伴随适配器', hint: 'work-follow-host 已实现但未进目录投影（后续接入）' },
+  ],
+  conflicts: [],
+  entrypoints: { navTab: 'pet' },
+});
+
+/** 首批内置包（ECO-17 PACK 01 + ECO-18/19 PACK 02/03） */
+export const BUILT_IN_PACKS: readonly CapabilityPackManifest[] = [
+  WHALE_STARDEW_PACK,
+  WHALE_KNOWLEDGE_PACK,
+  WHALE_COMPANION_PACK,
+];
 
 // ───────────────────────────── 依赖解析 ─────────────────────────────
 

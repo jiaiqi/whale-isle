@@ -17,6 +17,7 @@ import {
   packComponent,
   resolveBuiltInPacks,
   resolveCapabilityPack,
+  WHALE_COMPANION_PACK,
   WHALE_STARDEW_PACK,
 } from './packs';
 import { projectAdapter, projectAssetPack, projectGameMod, projectSkill } from './project';
@@ -236,13 +237,62 @@ describe('pack 组件投影', () => {
 });
 
 describe('resolveBuiltInPacks 一步式入口', () => {
-  it('返回清单 + 解析 + 组件三件套，组件过 Zod', () => {
+  it('三包齐全，组件过 Zod，PACK 01 在理想态 ready', () => {
     const packs = resolveBuiltInPacks(stardewCatalogComponents());
-    expect(packs).toHaveLength(1);
-    const first = packs[0]!;
-    expect(first.manifest.id).toBe('whale-stardew');
-    expect(first.resolution.status).toBe('ready');
-    expect(first.component.componentId).toBe('capability-pack:whale:whale-stardew');
-    expect(() => EcosystemComponentSchema.parse(first.component)).not.toThrow();
+    expect(packs.map((p) => p.manifest.id)).toEqual(['whale-stardew', 'whale-knowledge', 'whale-companion']);
+    for (const entry of packs) {
+      expect(() => EcosystemComponentSchema.parse(entry.component)).not.toThrow();
+    }
+    expect(packs[0]!.resolution.status).toBe('ready');
+    expect(packs[0]!.component.componentId).toBe('capability-pack:whale:whale-stardew');
+  });
+
+  it('PACK 02 知识包：requires 全在册 → ready；缺口如实列 optional（video/ASR/Skill 未建）', () => {
+    const packs = resolveBuiltInPacks([...stardewCatalogComponents()]);
+    const knowledge = packs.find((p) => p.manifest.id === 'whale-knowledge')!;
+    expect(knowledge.resolution.status).toBe('ready');
+    // 整包等级 = e2e-host（knowledge-host/memory-graph 是 e2e-host，notebook 是 simulation）
+    expect(knowledge.resolution.verification).toBe('e2e-host');
+    // 三个尚未立项的 MCP/Skill 如实 optional missing，hint 带去向
+    const missingOptional = knowledge.resolution.optional.filter((o) => !o.present);
+    expect(missingOptional.map((o) => o.componentId)).toEqual([
+      'mcp-server:external:envoy',
+      'mcp-server:whale:video-understanding',
+      'mcp-server:whale:asr',
+      'skill:whale:knowledge-import',
+      'skill:whale:knowledge-review',
+    ]);
+    expect(knowledge.resolution.optional.find((o) => o.componentId === 'mcp-server:whale:video-understanding')!.hint)
+      .toContain('尚未立项');
+  });
+
+  it('PACK 03 陪伴包：requires 全在册 → ready 且等级 e2e-host；素材未登记时如实 missing', () => {
+    // 理想态含 webm 资产包，但 aboutme 等四个包不在 stardewCatalogComponents 里
+    const packs = resolveBuiltInPacks(stardewCatalogComponents());
+    const companion = packs.find((p) => p.manifest.id === 'whale-companion')!;
+    expect(companion.resolution.status).toBe('incomplete');
+    const missing = companion.resolution.required.filter((r) => !r.present).map((r) => r.componentId);
+    expect(missing).toEqual([
+      'asset-pack:whale:bundled-aboutme-pets',
+      'asset-pack:whale:bundled-crosspet',
+      'asset-pack:whale:bundled-notebook-fonts',
+      'asset-pack:whale:bundled-voice-xiaojing',
+    ]);
+
+    // 补齐四个资产包（ECO-06 登记）后 ready，整包等级 = min = e2e-host
+    const moreAssets = [
+      'bundled-aboutme-pets', 'bundled-crosspet', 'bundled-notebook-fonts', 'bundled-voice-xiaojing',
+    ].map((packId) => projectAssetPack({
+      namespace: 'whale',
+      packId,
+      displayName: packId,
+      licenseScopeRaw: 'DEV_ONLY_NON_COMMERCIAL',
+      verification: { level: 'simulation', at: '2026-11-28', note: 'ECO-06 登记' },
+    }));
+    const full = resolveCapabilityPack(WHALE_COMPANION_PACK, [...stardewCatalogComponents(), ...moreAssets]);
+    expect(full.status).toBe('ready');
+    // webm 包 real-device / 渲染件 e2e-host / 资产 simulation → 整包 simulation
+    expect(full.verification).toBe('simulation');
+    expect(full.gaps).toEqual([]);
   });
 });

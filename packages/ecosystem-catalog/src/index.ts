@@ -57,6 +57,8 @@ export {
 } from './native-registry';
 export {
   BUILT_IN_PACKS,
+  WHALE_COMPANION_PACK,
+  WHALE_KNOWLEDGE_PACK,
   WHALE_STARDEW_PACK,
   meetsVerification,
   minVerification,

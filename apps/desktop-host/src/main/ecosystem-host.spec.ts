@@ -133,14 +133,14 @@ describe('pack 解析吃的是同一份快照', () => {
       userDataDir: userData, skillHost: skillHostEmpty,
       assetRegistry: new AssetRegistryV2({ userDataDir: userData }), repoRoot: root,
     }).snapshot();
-    const packEmpty = emptySnap.packs[0]!;
+    const packEmpty = emptySnap.packs.find((pk) => pk.packId === 'whale-stardew')!;
     expect(packEmpty.status).toBe('incomplete');
     expect(packEmpty.required.filter((r) => !r.present && r.componentId.startsWith('skill:')).length)
       .toBe(10);
 
     // 装配真实随包 Skill 并启用 → Skill 项全部 present；缺失只剩未登记的资产包
     const snap = await makeHost().snapshot();
-    const pack = snap.packs[0]!;
+    const pack = snap.packs.find((pk) => pk.packId === 'whale-stardew')!;
     expect(pack.required.filter((r) => r.present && r.componentId.startsWith('skill:'))).toHaveLength(10);
     const missing = pack.required.filter((r) => !r.present).map((r) => r.componentId);
     // mod 域提供了两个 Mod、adapter 域提供了 stardew adapter——真实缺失只有素材包
@@ -151,7 +151,7 @@ describe('pack 解析吃的是同一份快照', () => {
 
   it('UI 压平视图字段完整（packId/status/verification/gaps）', async () => {
     const snap = await makeHost().snapshot();
-    const pack = snap.packs[0]!;
+    const pack = snap.packs.find((pk) => pk.packId === 'whale-stardew')!;
     expect(pack.packId).toBe('whale-stardew');
     expect(['ready', 'incomplete']).toContain(pack.status);
     expect(['none', 'simulation', 'e2e-host', 'real-device', 'real-platform']).toContain(pack.verification);
