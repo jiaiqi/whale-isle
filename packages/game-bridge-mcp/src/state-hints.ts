@@ -287,6 +287,14 @@ export function extractEnvironmentHints(
     normal.push('今日有节日（时段内镇上商店关门）：参加用 festival({"action":"enter"})');
   }
 
+  // 真机 2026-11-28 秋27 15:20–15:30：万灵节当天 Town 全天布置，模型连续两次
+  // travel_to("Town") 被回执挡回。回执已经写明开场时间，但模型下一条还是又发一次。
+  // 只陈述「现在进不去、几时才能进」，不指定该做什么。
+  const setupClosed = /正在布置节日[，,]?\s*(\d{1,2}:\d{2})\s*以前进不去/.exec(stateRaw);
+  if (setupClosed !== null) {
+    urgent.push(`今天节日地点在布置，${setupClosed[1]} 以前进不去（要经过它也一样）；这段时间的安排别走这条线`);
+  }
+
   if (/地点：FarmHouse\b/.test(stateRaw) && Number.isFinite(clockMinutes) && clockMinutes >= 6 * 60 && clockMinutes < 22 * 60) {
     const giftMatch = /礼物箱[^\n]*?\((\d+)\s*,\s*(\d+)\)/.exec(stateRaw);
     const hasSeeds = parseSeedInventory(stateRaw).length > 0;

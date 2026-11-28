@@ -130,6 +130,18 @@ export function detectBlocker(tool: string, summary: string): BlockerHit | null 
     }
   }
 
+  // 节日布置封路（真机 2026-11-28 秋27 15:20–15:30）：万灵节当天 Town 全天布置，
+  // 模型连续两次 travel_to 都被回执挡回「今天是万灵节（Town，22:00-23:50），Town 正在
+  // 布置节日，22:00 以前进不去」。这是**时段硬约束**，换目的地（只要经过 Town）也一样挡。
+  if (/今天是[^。\n]{0,40}?正在布置节日/.test(first)) {
+    // key 取「正在布置节日的那个地点」，取不到再退回节日名
+    const place = /，\s*([A-Za-z]{2,20})\s*正在布置节日/.exec(first)?.[1]
+      ?? /([A-Za-z]{2,20})\s*正在布置节日/.exec(first)?.[1]
+      ?? /今天是([^（(，,\n]{1,12})/.exec(first)?.[1]
+      ?? '';
+    return { kind: '节日封路', key: place, tool, line };
+  }
+
   return null;
 }
 
@@ -194,7 +206,9 @@ export function buildSameBlockerSection(recentReceipts: readonly string[]): stri
                 ? '\n  括号里是订单的**已完成/总量**，不是「还差几件就够」；反复投同一批货不加进度，要按回执写的地点去凑够数量。'
                 : a.kind === '物品已在背包'
                   ? '\n  回执说箱子里没有，但你背包里本来就有——不用再翻箱子，直接用背包里的那份（出货/交任务/投料都只认背包）。'
-                  : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
+                  : a.kind === '节日封路'
+                    ? '\n  节日当天这个地点整天在布置、进不去；只要路线要经过它也一样过不去。换成不经过该地点的安排，到回执写的开场时间再去（入场用 festival enter）。'
+                    : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
     return `- ${a.kind}${who} 已在最近 ${a.count} 次失败里反复挡路（用过 ${a.tools.join(' / ')}），最近一次：${a.lastLine}${extra}`;
   });
   return `\n\n## 同一门槛被反复撞（真实回执事实）\n${lines.join('\n')}`;

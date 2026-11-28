@@ -192,6 +192,16 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     expect(detectBlocker('interact', '失败：铁矿石 没有放进 (69,15) 的熔炉：游戏提示：需要 1 块煤炭')?.kind).toBe('加工投料不足');
   });
 
+  it('节日布置封路 → 归成「节日封路」，并点明经过它也一样过不去（秋27 15:20）', () => {
+    const line = '失败：今天是万灵节（Town，22:00-23:50），Town 正在布置节日，22:00 以前进不去，去 Blacksmith 又只能经过那里。先做不经过 Town 的事，22:00 以后再去';
+    const hit = detectBlocker('travel_to', line);
+    expect(hit?.kind).toBe('节日封路');
+    expect(hit?.key).toBe('Town');
+    const section = buildSameBlockerSection([`FAILED travel_to: ${line}`, `FAILED travel_to: ${line}`]);
+    expect(section).toContain('节日封路');
+    expect(section).toContain('也一样过不去');
+  });
+
   it('设备空格提示没有坐标时 key 退回 machine', () => {
     const hit = detectBlocker('interact', '失败：熔炉是空的：要放材料就用 interact 带上 item');
     expect(hit?.kind).toBe('设备未带投料参数');

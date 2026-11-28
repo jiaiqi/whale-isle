@@ -71,6 +71,15 @@ describe('extractEnvironmentHints', () => {
     expect(extractEnvironmentHints(STATE, 10 * 60, [roomy])).not.toContain('已满');
   });
 
+  it('节日当天在布置时，明说几时前进不去（秋27 15:20）', () => {
+    const state = '时间：第1年秋27日 15:20（Tue），天气：晴\n金钱：4302g  体力：200/270\n今天是万灵节（Town，22:00-23:50），Town 正在布置节日，22:00 以前进不去';
+    const hints = extractEnvironmentHints(state, 15 * 60 + 20, []);
+    expect(hints).toContain('节日地点在布置');
+    expect(hints).toContain('22:00 以前进不去');
+    // 不在布置时不出现
+    expect(extractEnvironmentHints(STATE, 10 * 60, [])).not.toContain('布置节日');
+  });
+
   it('加工设备回执说「是空的…带上 item」时，直接把正确调用形状摊出来（秋26-27）', () => {
     const receipt = 'FAILED interact: 失败：(69,15) 的熔炉是空的：要放材料就用 interact 带上 item（比如熔炉放 5 个矿石，背包里还要有煤炭）';
     const hints = extractEnvironmentHints(STATE, 10 * 60, [receipt]);
