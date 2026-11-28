@@ -1,0 +1,3773 @@
+{
+  "schemaVersion": "2.0",
+  "characterId": "char_gemini_astral",
+  "title": "小星（双子星灵 Astral Gemini）114 项动作清单 V2.0",
+  "status": "DRAFT_AWAITING_OWNER_RATIFICATION",
+  "statusNote": "本清单由 Agent 依据仓内 114 份真实 WebM 的动作语义 + 小星身份锁起草，**尚未经 Owner 逐项确认**。需求书原话「采用 Owner 已确认的清单」的那份原文始终未随附——本稿即替代它进入评审，确认后冻结为 V2.0 基线。",
+  "generatedBy": "tools/scripts/gen-xiaoxing-action-list.mjs",
+  "sourceInventory": {
+    "manifest": "packages/pet-renderer/assets/blue-whale-maid/manifest.json",
+    "assetCount": 114,
+    "slotCount": 39,
+    "ambientCount": 75,
+    "note": "仓内 114 份真实 WebM（dsh-pet 素材，CC BY-NC-SA 4.0）**仅作为动作语义对照与节奏参照**，不作为小星的画面输入。"
+  },
+  "globalBaseline": {
+    "stage": {
+      "width": 640,
+      "height": 360,
+      "fps": 24,
+      "durationMs": 10042
+    },
+    "master": {
+      "width": 2160,
+      "height": 1215,
+      "safeAreaRatio": 0.1
+    },
+    "normalize": {
+      "heightRatio": 0.9,
+      "footlineRatio": 0.97,
+      "align": "horizontal-center"
+    },
+    "codec": {
+      "container": "webm",
+      "codec": "vp9",
+      "alpha": "ALPHA_MODE=1"
+    },
+    "identityAnchor": {
+      "filePath": "packages/pet-renderer/assets/gemini-astral/gemini-astral-anchor.png",
+      "revision": "rev3",
+      "sha256": "f9b03735ca5acd6f5ce282189cd5546820a92bc05bbff555488bcae08429b2e4"
+    },
+    "identityLocks": [
+      "异色瞳方向固定：正面观察者左紫右金，**永不可互换**",
+      "双丸子头 + 猫耳 + 蓬松猫尾；发饰固定在角色左侧（正面观察者右侧）",
+      "不对称星图披肩固定在角色左肩",
+      "双星交轨徽记（紫星核 + 金星核 + 倾斜轨道环）贯穿发饰 / 胸前 / 腰间 / 靴侧",
+      "胸衣完整包覆胸部，不画任何轮廓线；仅上胸留一小片平坦无特征皮肤",
+      "裙腰在肚脐正下方一点点；裸露带仅露脐及下少许"
+    ],
+    "acceptanceBaseline": [
+      "机检·画幅：640×360，24fps，时长 10.042s（±1 帧）",
+      "机检·Alpha 真值：必须抽帧实测 hasAlpha / alphaOpaqueRatio，**不采信生成器声明**",
+      "机检·黑帧：blackFrameRatio ≤ 0.01",
+      "机检·脚底基线：footlineDeviationPx ≤ 8（归一化后底边落在 0.97）",
+      "机检·水平居中：主体包围盒水平居中偏差 ≤ 2%（落点以脚底接触点为准，非 bbox）",
+      "机检·禁镜像：清单 mirrorAllowed=false，产物不得含 scaleX(-1) 语义；侧视图须实拍",
+      "机检·Loop 段：首尾帧像素级一致（loopSeamless=true）；一次性段首尾帧 sha256 留档",
+      "人检·身份锁：六条禁改项逐项核对，任一漂移即整条重做",
+      "人检·表演：动作语义达成 + 5s 内可读 + 与槽位气质一致"
+    ],
+    "generationRedLines": [
+      "**纯文本生成**：不得以任何第三方角色图（含大肥鱼 114 资产帧）作为输入或参考",
+      "单张输入只能是 rev3 锚点或五张阶段 A 基准图，且只作**身份锚**不作动作参考",
+      "提示词正文必须重写，不得复用 dsh-pet 的大肥鱼外观 / 站姿 / 睡姿描述",
+      "批量提交前须有预算闸门（MediaBudget）与 Provider 授权凭据"
+    ],
+    "eventVocabulary": {
+      "idle_enter": "进入待机态",
+      "patrol_move": "桌面自主巡逻移动",
+      "rice_level": "饭碗米量档位变化",
+      "voice_speak": "语音播报",
+      "danmaku": "直播弹幕到达",
+      "work_start": "跟随工作开始",
+      "work_end": "跟随工作结束",
+      "game_action": "游戏动作回执",
+      "pet_bump": "用户戳一下",
+      "startle": "突发惊吓",
+      "music_start": "开始播放音乐",
+      "idle_long": "长时间空闲",
+      "sleep_enter": "进入睡眠",
+      "sleep_loop": "睡眠循环段（由入睡段播完接力）",
+      "sleep_exit": "退出睡眠",
+      "ambient_idle": "空闲氛围链"
+    }
+  },
+  "batches": {
+    "B0-管线验证": 5,
+    "B1-核心槽位": 34,
+    "B2-高频氛围": 30,
+    "B3-长尾氛围": 35,
+    "B4-节庆": 10
+  },
+  "items": [
+    {
+      "index": 1,
+      "actionId": "待机呼吸休闲",
+      "displayName": "星空待机·轻呼吸",
+      "referenceAsset": "待机呼吸休闲",
+      "placement": "slot",
+      "actionState": "idle",
+      "category": null,
+      "kind": "LOOP",
+      "trigger": {
+        "event": "idle_enter",
+        "wiring": "已接线（待机槽位）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "中性微笑",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "呼吸与猫尾轻摆同相；双星徽记随呼吸微亮；循环段首尾帧相位一致",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [
+        "循环段：首尾帧像素级一致"
+      ],
+      "batch": "B0-管线验证"
+    },
+    {
+      "index": 2,
+      "actionId": "螃蟹走路",
+      "displayName": "螃蟹式横挪",
+      "referenceAsset": "螃蟹走路",
+      "placement": "slot",
+      "actionState": "walk",
+      "category": null,
+      "kind": "DIRECTIONAL",
+      "trigger": {
+        "event": "patrol_move",
+        "wiring": "已接线（巡逻）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "俏皮眨眼",
+      "view": "侧面",
+      "scene": "草地",
+      "props": [],
+      "staging": "侧向横挪，双丸子头随惯性晃；脚底贴地不滑步",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": "**命名**：螃蟹走路 → 螃蟹式横挪（保留诙谐步态）",
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 3,
+      "actionId": "原地漂浮踏步",
+      "displayName": "原地漂浮踏步",
+      "referenceAsset": "原地漂浮踏步",
+      "placement": "slot",
+      "actionState": "walk",
+      "category": null,
+      "kind": "LOOP",
+      "trigger": {
+        "event": "patrol_move",
+        "wiring": "已接线（巡逻）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "轻松",
+      "view": "正面",
+      "scene": "草地",
+      "props": [],
+      "staging": "脚尖点地悬浮感，猫尾拖曳出星尘",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 4,
+      "actionId": "原地左转奔跑",
+      "displayName": "原地左转奔跑",
+      "referenceAsset": "原地左转奔跑",
+      "placement": "slot",
+      "actionState": "walk",
+      "category": null,
+      "kind": "DIRECTIONAL",
+      "trigger": {
+        "event": "patrol_move",
+        "wiring": "已接线（巡逻）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "认真",
+      "view": "侧面",
+      "scene": "草地",
+      "props": [],
+      "staging": "起跑-左转-刹停；发饰在角色左侧不得越位",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 5,
+      "actionId": "吃白饭",
+      "displayName": "吃白饭",
+      "referenceAsset": "吃白饭",
+      "placement": "slot",
+      "actionState": "eat_rice",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "rice_level",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "满足",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [
+        "白饭碗"
+      ],
+      "staging": "双手捧碗，猫尾随咀嚼轻点",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 6,
+      "actionId": "吃Token",
+      "displayName": "吃 Token",
+      "referenceAsset": "吃Token",
+      "placement": "slot",
+      "actionState": "eat_rice",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "rice_level",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "俏皮",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [
+        "星屑 Token 点心"
+      ],
+      "staging": "把 Token 当零嘴吞下，末帧露出满足表情",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 7,
+      "actionId": "吃早餐",
+      "displayName": "吃早餐",
+      "referenceAsset": "吃早餐",
+      "placement": "slot",
+      "actionState": "eat_rice",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "rice_level",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "清爽",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [
+        "早餐碟"
+      ],
+      "staging": "晨光斜照，咬第二口时眨眼",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 8,
+      "actionId": "吃午餐",
+      "displayName": "吃午餐",
+      "referenceAsset": "吃午餐",
+      "placement": "slot",
+      "actionState": "eat_rice",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "rice_level",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "满足",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [],
+      "staging": "正午光斑，夹菜动作清晰",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 9,
+      "actionId": "吃晚餐",
+      "displayName": "吃晚餐",
+      "referenceAsset": "吃晚餐",
+      "placement": "slot",
+      "actionState": "eat_rice",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "rice_level",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "放松",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [],
+      "staging": "暖灯氛围，咀嚼放慢",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 10,
+      "actionId": "大口吃零食",
+      "displayName": "大口吃零食",
+      "referenceAsset": "大口吃零食",
+      "placement": "slot",
+      "actionState": "eat_rice",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "rice_level",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "开心",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [
+        "零食袋"
+      ],
+      "staging": "腮帮鼓起，碎屑掉落（末帧清场）",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 11,
+      "actionId": "女仆屈膝礼仪",
+      "displayName": "屈膝星空礼仪",
+      "referenceAsset": "女仆屈膝礼仪",
+      "placement": "slot",
+      "actionState": "happy_maid",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "voice_speak",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "端庄微笑",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "屈膝同时双手交叠于腰前，双星徽记正对镜头",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": "**命名**：女仆 → 星空魔法少女（礼仪语义不变）",
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 12,
+      "actionId": "优雅女仆舞",
+      "displayName": "优雅星舞",
+      "referenceAsset": "优雅女仆舞",
+      "placement": "slot",
+      "actionState": "happy_maid",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "voice_speak",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "优雅",
+      "view": "正面",
+      "scene": "小舞台",
+      "props": [],
+      "staging": "旋身时披肩左肩不脱落；裙摆与尾迹同相",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": "**命名**：女仆舞 → 星舞",
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 13,
+      "actionId": "深度思考碎碎念",
+      "displayName": "深度思考碎碎念",
+      "referenceAsset": "深度思考碎碎念",
+      "placement": "slot",
+      "actionState": "thinking_tail_wag",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "work_start",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "专注",
+      "view": "3/4 侧",
+      "scene": "工作台",
+      "props": [
+        "星尘便签"
+      ],
+      "staging": "一手托腮一手点便签；猫尾卷成问号",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 14,
+      "actionId": "原地专心玩魔方",
+      "displayName": "原地专心玩魔方",
+      "referenceAsset": "原地专心玩魔方",
+      "placement": "slot",
+      "actionState": "thinking_tail_wag",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "work_start",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "专注",
+      "view": "正面",
+      "scene": "工作台",
+      "props": [
+        "魔方"
+      ],
+      "staging": "手速渐快，末帧复原成星形",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 15,
+      "actionId": "写代码",
+      "displayName": "写代码",
+      "referenceAsset": "写代码",
+      "placement": "slot",
+      "actionState": "thinking_tail_wag",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "work_start",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "专注",
+      "view": "3/4 侧",
+      "scene": "工作台",
+      "props": [
+        "键盘与星屏"
+      ],
+      "staging": "敲击节奏与星屏字符滚动同步",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B0-管线验证"
+    },
+    {
+      "index": 16,
+      "actionId": "轻快记录",
+      "displayName": "轻快记录",
+      "referenceAsset": "轻快记录",
+      "placement": "slot",
+      "actionState": "thinking_tail_wag",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "work_start",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "轻快",
+      "view": "3/4 侧",
+      "scene": "工作台",
+      "props": [
+        "记录本"
+      ],
+      "staging": "边写边点头，笔尖甩出星屑",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 17,
+      "actionId": "下五子棋",
+      "displayName": "下五子棋",
+      "referenceAsset": "下五子棋",
+      "placement": "slot",
+      "actionState": "thinking_tail_wag",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "work_start",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "专注",
+      "view": "正面",
+      "scene": "棋盘",
+      "props": [
+        "五子棋盘"
+      ],
+      "staging": "落子瞬间星屑溅开；获胜时眨眼",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 18,
+      "actionId": "玩水枪",
+      "displayName": "玩星光水枪",
+      "referenceAsset": "玩水枪",
+      "placement": "slot",
+      "actionState": "rage_spray",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "pet_bump",
+        "wiring": "**已接线**：剧本通道已在跑（V2-P2-11C）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "生气鼓腮",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [
+        "星光水枪"
+      ],
+      "staging": "喷出的是星尘水花而非普通水（保留「反击」语义，换视觉母题）",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 19,
+      "actionId": "用鲸鱼尾巴拍打地面",
+      "displayName": "用猫尾拍打地面",
+      "referenceAsset": "用鲸鱼尾巴拍打地面",
+      "placement": "slot",
+      "actionState": "rage_spray",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "pet_bump",
+        "wiring": "**已接线**：剧本通道已在跑（V2-P2-11C）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "不满",
+      "view": "背面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "蓬松猫尾拍地（**大肥鱼尾 → 猫尾**，属角色专属替换项）",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": "**角色专属替换**：大肥鱼尾 → 蓬松猫尾",
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 20,
+      "actionId": "被吓一跳",
+      "displayName": "被吓一跳",
+      "referenceAsset": "被吓一跳",
+      "placement": "slot",
+      "actionState": "clumsy_panic",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "startle",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "惊慌",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "整体弹起，猫耳竖起，披肩甩幅可控",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 21,
+      "actionId": "原地重力下蹲压缩",
+      "displayName": "原地重力下蹲压缩",
+      "referenceAsset": "原地重力下蹲压缩",
+      "placement": "slot",
+      "actionState": "clumsy_panic",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "startle",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "紧绷",
+      "view": "正面",
+      "scene": "草地",
+      "props": [],
+      "staging": "下蹲压缩后弹回，脚下星尘环扩散",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 22,
+      "actionId": "打瞌睡被惊醒",
+      "displayName": "打瞌睡被惊醒",
+      "referenceAsset": "打瞌睡被惊醒",
+      "placement": "slot",
+      "actionState": "clumsy_panic",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "startle",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "迷糊转惊",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "点头瞌睡→猛然惊醒；**与睡眠三段 start 段语义互斥，不得同时触发**",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 23,
+      "actionId": "偷吃零食被抓住",
+      "displayName": "偷吃零食被抓住",
+      "referenceAsset": "偷吃零食被抓住",
+      "placement": "slot",
+      "actionState": "clumsy_panic",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "startle",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "心虚",
+      "view": "正面",
+      "scene": "厨房",
+      "props": [
+        "零食"
+      ],
+      "staging": "手忙脚乱藏零食，猫尾炸毛",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 24,
+      "actionId": "玩游戏气急败坏",
+      "displayName": "玩游戏气急败坏",
+      "referenceAsset": "玩游戏气急败坏",
+      "placement": "slot",
+      "actionState": "game_focus",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "game_action",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "气鼓鼓",
+      "view": "3/4 侧",
+      "scene": "游戏桌",
+      "props": [
+        "手柄"
+      ],
+      "staging": "连拍手柄，屏幕反光映在异色瞳上（**左紫右金不得反色**）",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 25,
+      "actionId": "原地敲击桌面互动",
+      "displayName": "原地敲击桌面互动",
+      "referenceAsset": "原地敲击桌面互动",
+      "placement": "slot",
+      "actionState": "game_focus",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "game_action",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "雀跃",
+      "view": "正面",
+      "scene": "工作台",
+      "props": [],
+      "staging": "指尖敲桌，节拍与猫尾同相",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 26,
+      "actionId": "原地蹲下玩玩具汽车",
+      "displayName": "原地蹲下玩玩具汽车",
+      "referenceAsset": "原地蹲下玩玩具汽车",
+      "placement": "slot",
+      "actionState": "game_focus",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "game_action",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "开心",
+      "view": "3/4 侧",
+      "scene": "游戏桌",
+      "props": [
+        "玩具汽车"
+      ],
+      "staging": "蹲姿重心稳，猫尾贴地不穿模",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 27,
+      "actionId": "拆礼物",
+      "displayName": "拆礼物",
+      "referenceAsset": "拆礼物",
+      "placement": "slot",
+      "actionState": "game_focus",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "game_action",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "惊喜",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [
+        "礼盒"
+      ],
+      "staging": "拆开瞬间星屑迸发，礼物内是双星徽记小挂坠",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 28,
+      "actionId": "小提琴演奏",
+      "displayName": "星弦演奏",
+      "referenceAsset": "小提琴演奏",
+      "placement": "slot",
+      "actionState": "sing_stage",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "music_start",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "陶醉",
+      "view": "正面",
+      "scene": "小舞台",
+      "props": [
+        "星弦琴"
+      ],
+      "staging": "弓法换弦时星屑随弓毛飘散",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": "**命名**：小提琴 → 星弦",
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 29,
+      "actionId": "吹笛子",
+      "displayName": "吹笛子",
+      "referenceAsset": "吹笛子",
+      "placement": "slot",
+      "actionState": "sing_stage",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "music_start",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "沉浸",
+      "view": "3/4 侧",
+      "scene": "小舞台",
+      "props": [
+        "长笛"
+      ],
+      "staging": "闭眼吹奏，猫耳随呼吸微动",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 30,
+      "actionId": "悠闲哼歌",
+      "displayName": "悠闲哼歌",
+      "referenceAsset": "悠闲哼歌",
+      "placement": "slot",
+      "actionState": "sing_stage",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "music_start",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "惬意",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "晃身哼唱，披肩左肩随节拍摆动",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 31,
+      "actionId": "轻快摇摆舞",
+      "displayName": "轻快摇摆舞",
+      "referenceAsset": "轻快摇摆舞",
+      "placement": "slot",
+      "actionState": "sing_stage",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "music_start",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "开心",
+      "view": "正面",
+      "scene": "小舞台",
+      "props": [],
+      "staging": "左右摇摆，尾迹画弧不越出画面",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 32,
+      "actionId": "可爱宅舞",
+      "displayName": "可爱宅舞",
+      "referenceAsset": "可爱宅舞",
+      "placement": "slot",
+      "actionState": "sing_stage",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "music_start",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "元气",
+      "view": "正面",
+      "scene": "小舞台",
+      "props": [],
+      "staging": "宅舞手势固定：星形手势 + 猫爪手；**不得复用大肥鱼手势正文**",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": "手势**必须重写**（星形手势 + 猫爪手），不得复用大肥鱼手势正文",
+      "acceptance": [
+        "手势为星形 + 猫爪手，**不得复用大肥鱼手势正文**"
+      ],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 33,
+      "actionId": "原地跳跃抓碎头顶物品",
+      "displayName": "原地跳跃抓碎头顶物品",
+      "referenceAsset": "原地跳跃抓碎头顶物品",
+      "placement": "slot",
+      "actionState": "sing_stage",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "music_start",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "嬉闹",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "跳起抓碎物件，碎屑不落在角色本体上",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 34,
+      "actionId": "原地小憩沉眠",
+      "displayName": "原地小憩沉眠",
+      "referenceAsset": "原地小憩沉眠",
+      "placement": "slot",
+      "actionState": "hungry_lazy",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "idle_long",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "困倦",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "坐姿打盹；**这是氛围向小憩，与 sleep_mute 三段是两条不同路径**",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 35,
+      "actionId": "哈欠连天",
+      "displayName": "哈欠连天",
+      "referenceAsset": "哈欠连天",
+      "placement": "slot",
+      "actionState": "hungry_lazy",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "idle_long",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "困倦",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "连续哈欠，末帧眼皮下垂",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 36,
+      "actionId": "晨间刷牙",
+      "displayName": "晨间刷牙",
+      "referenceAsset": "晨间刷牙",
+      "placement": "slot",
+      "actionState": "hungry_lazy",
+      "category": null,
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "idle_long",
+        "wiring": "宿主侧事件已存在，当前走情绪映射"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "清爽",
+      "view": "正面",
+      "scene": "洗手台",
+      "props": [
+        "牙刷"
+      ],
+      "staging": "晨光氛围；嘴里泡沫用星屑替代（避免写实泡沫遮挡面部）",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B1-核心槽位"
+    },
+    {
+      "index": 37,
+      "actionId": "睡觉-循环",
+      "displayName": "睡觉-循环",
+      "referenceAsset": "睡觉-循环",
+      "placement": "slot",
+      "actionState": "sleep_mute",
+      "category": null,
+      "kind": "LOOP",
+      "trigger": {
+        "event": "sleep_loop",
+        "wiring": "**已接线**：睡眠三段（V2-P2-11E 真机验收通过）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "闭眼安睡",
+      "view": "3/4 侧",
+      "scene": "卧室",
+      "props": [],
+      "staging": "**循环段**：呼吸起伏与猫尾同相；首尾帧像素级一致（loopSeamless）",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [
+        "循环段：首尾帧**像素级一致**（loopSeamless=true），呼吸与猫尾同相"
+      ],
+      "batch": "B0-管线验证"
+    },
+    {
+      "index": 38,
+      "actionId": "睡觉-开始",
+      "displayName": "睡觉-开始",
+      "referenceAsset": "睡觉-开始",
+      "placement": "slot",
+      "actionState": "sleep_mute",
+      "category": null,
+      "kind": "ENTER",
+      "trigger": {
+        "event": "sleep_enter",
+        "wiring": "**已接线**：睡眠三段（V2-P2-11E 真机验收通过）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "闭眼安睡",
+      "view": "3/4 侧",
+      "scene": "卧室",
+      "props": [],
+      "staging": "**入睡过渡**：躺下→合眼，一次性；播完自动接循环段",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": "三段首段：一次性，播完自动接循环段（V2-P2-11E 已真机跑通）",
+      "acceptance": [],
+      "batch": "B0-管线验证"
+    },
+    {
+      "index": 39,
+      "actionId": "睡觉-起来",
+      "displayName": "睡觉-起来",
+      "referenceAsset": "睡觉-起来",
+      "placement": "slot",
+      "actionState": "sleep_mute",
+      "category": null,
+      "kind": "EXIT",
+      "trigger": {
+        "event": "sleep_exit",
+        "wiring": "**已接线**：睡眠三段（V2-P2-11E 真机验收通过）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "迷糊",
+      "view": "3/4 侧",
+      "scene": "卧室",
+      "props": [],
+      "staging": "**醒来过渡**：睁眼→坐起，一次性；播完回 idle",
+      "weight": 1,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B0-管线验证"
+    },
+    {
+      "index": 40,
+      "actionId": "三球抛接",
+      "displayName": "三星球抛接",
+      "referenceAsset": "三球抛接",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "玩",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "开心",
+      "view": "正面",
+      "scene": "草地",
+      "props": [
+        "三颗迷你星球"
+      ],
+      "staging": "抛接三颗发光星球，猫尾随球轨迹摆动",
+      "weight": 18,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 41,
+      "actionId": "东张西望",
+      "displayName": "四处张望",
+      "referenceAsset": "东张西望",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "好奇",
+      "view": "3/4 侧",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "左右转头寻找，猫耳跟随转向",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 42,
+      "actionId": "中秋赏月吃月饼",
+      "displayName": "中秋赏月·吃月饼",
+      "referenceAsset": "中秋赏月吃月饼",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "吃",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "惬意",
+      "view": "正面",
+      "scene": "中秋庭院",
+      "props": [
+        "月饼"
+      ],
+      "staging": "举月与食饼同镜；月光用星屑替代",
+      "weight": 16,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 43,
+      "actionId": "余额-分文不剩",
+      "displayName": "米量-分文不剩",
+      "referenceAsset": "余额-分文不剩",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "余额",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "欲哭",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [
+        "空星尘袋"
+      ],
+      "staging": "倒空空袋，猫耳下垂",
+      "weight": 8,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 44,
+      "actionId": "余额-数金皱眉",
+      "displayName": "米量-数金皱眉",
+      "referenceAsset": "余额-数金皱眉",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "余额",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "皱眉",
+      "view": "正面",
+      "scene": "工作台",
+      "props": [
+        "星尘币堆"
+      ],
+      "staging": "数着数着皱眉，币粒从指缝滑落",
+      "weight": 8,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 45,
+      "actionId": "余额-袋空如洗",
+      "displayName": "米量-袋空如洗",
+      "referenceAsset": "余额-袋空如洗",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "余额",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "无奈",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [
+        "空袋"
+      ],
+      "staging": "翻遍口袋只掉出一颗星屑",
+      "weight": 8,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 46,
+      "actionId": "余额-金袋叮当",
+      "displayName": "米量-金袋叮当",
+      "referenceAsset": "余额-金袋叮当",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "余额",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "得意",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [
+        "星尘钱袋"
+      ],
+      "staging": "晃钱袋叮当响，猫尾随之打拍",
+      "weight": 8,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 47,
+      "actionId": "余额-钱袋如常",
+      "displayName": "米量-钱袋如常",
+      "referenceAsset": "余额-钱袋如常",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "余额",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "平静",
+      "view": "正面",
+      "scene": "工作台",
+      "props": [
+        "钱袋"
+      ],
+      "staging": "收好钱袋，继续手上的事",
+      "weight": 8,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 48,
+      "actionId": "余额-钱袋满溢",
+      "displayName": "米量-钱袋满溢",
+      "referenceAsset": "余额-钱袋满溢",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "余额",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "惊喜",
+      "view": "正面",
+      "scene": "工作台",
+      "props": [
+        "满溢钱袋"
+      ],
+      "staging": "钱袋满到溢出来，末帧接住",
+      "weight": 8,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 49,
+      "actionId": "侧身急躁跑",
+      "displayName": "侧身急躁踱步",
+      "referenceAsset": "侧身急躁跑",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "不耐烦",
+      "view": "侧面",
+      "scene": "草地",
+      "props": [],
+      "staging": "来回踱步，披肩甩动幅度大",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 50,
+      "actionId": "写福字",
+      "displayName": "写星愿签",
+      "referenceAsset": "写福字",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "时节",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "专注",
+      "view": "3/4 侧",
+      "scene": "年末案几",
+      "props": [
+        "星愿签与笔"
+      ],
+      "staging": "写星愿签；字形用星轨而非「福」字",
+      "weight": 12,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": "**命名**：福字 → 星愿签（节庆写字语义不变）",
+      "acceptance": [],
+      "batch": "B4-节庆"
+    },
+    {
+      "index": 51,
+      "actionId": "凭空生花",
+      "displayName": "掌心生星花",
+      "referenceAsset": "凭空生花",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "玩",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "惊喜",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "掌心绽出星花，花瓣即星屑",
+      "weight": 18,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 52,
+      "actionId": "动物环绕",
+      "displayName": "星灵小兽环绕",
+      "referenceAsset": "动物环绕",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "好奇",
+      "view": "正面",
+      "scene": "草地",
+      "props": [],
+      "staging": "数只小星灵绕身飞，猫尾跟着转",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": "**命名**：动物 → 星灵小兽",
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 53,
+      "actionId": "变鸽子",
+      "displayName": "化作星鸽",
+      "referenceAsset": "变鸽子",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "玩",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "俏皮",
+      "view": "正面",
+      "scene": "草地",
+      "props": [],
+      "staging": "身形化作星鸽盘旋再还原（**角色专属替换项**）",
+      "weight": 18,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": "**角色专属替换**：鸽子 → 星鸽",
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 54,
+      "actionId": "吃冰淇淋融化",
+      "displayName": "吃星星冰糕融化",
+      "referenceAsset": "吃冰淇淋融化",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "吃",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "满足",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [
+        "星星冰糕"
+      ],
+      "staging": "冰糕沿勺沿化开，末滴落桌面",
+      "weight": 16,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 55,
+      "actionId": "吃大闸蟹",
+      "displayName": "吃星辉大闸蟹",
+      "referenceAsset": "吃大闸蟹",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "吃",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "满足",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [
+        "大闸蟹"
+      ],
+      "staging": "掰蟹壳，壳内星辉微光",
+      "weight": 16,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 56,
+      "actionId": "吃年糕",
+      "displayName": "吃年糕",
+      "referenceAsset": "吃年糕",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "吃",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "开心",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [
+        "年糕"
+      ],
+      "staging": "拉丝年糕，猫尾跟着晃",
+      "weight": 16,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 57,
+      "actionId": "吃汤圆",
+      "displayName": "吃星馅汤圆",
+      "referenceAsset": "吃汤圆",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "吃",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "幸福",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [
+        "汤圆"
+      ],
+      "staging": "咬开露出星馅",
+      "weight": 16,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 58,
+      "actionId": "吃粽子",
+      "displayName": "吃粽子",
+      "referenceAsset": "吃粽子",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "吃",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "满足",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [
+        "粽子"
+      ],
+      "staging": "解绳时粽叶轻响",
+      "weight": 16,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 59,
+      "actionId": "吃糖葫芦",
+      "displayName": "吃星糖葫芦",
+      "referenceAsset": "吃糖葫芦",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "吃",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "俏皮",
+      "view": "正面",
+      "scene": "街市",
+      "props": [
+        "糖葫芦"
+      ],
+      "staging": "举着糖葫芦转半圈再咬",
+      "weight": 16,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 60,
+      "actionId": "吃腊八粥",
+      "displayName": "吃腊八粥",
+      "referenceAsset": "吃腊八粥",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "吃",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "暖胃",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [
+        "腊八粥"
+      ],
+      "staging": "捧碗喝粥，热气用星雾",
+      "weight": 16,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 61,
+      "actionId": "吃西瓜",
+      "displayName": "吃西瓜",
+      "referenceAsset": "吃西瓜",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "吃",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "清爽",
+      "view": "正面",
+      "scene": "夏日庭院",
+      "props": [
+        "西瓜"
+      ],
+      "staging": "咬一口露出星籽",
+      "weight": 16,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 62,
+      "actionId": "吃重阳糕",
+      "displayName": "吃重阳糕",
+      "referenceAsset": "吃重阳糕",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "吃",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "文静",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [
+        "重阳糕"
+      ],
+      "staging": "细口品尝，糕面有星点桂花",
+      "weight": 16,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 63,
+      "actionId": "吃长寿面",
+      "displayName": "吃长寿面",
+      "referenceAsset": "吃长寿面",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "吃",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "温馨",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [
+        "长寿面"
+      ],
+      "staging": "挑起长面，猫尾轻摇",
+      "weight": 16,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 64,
+      "actionId": "吃青团",
+      "displayName": "吃青团",
+      "referenceAsset": "吃青团",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "吃",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "好奇",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [
+        "青团"
+      ],
+      "staging": "先闻后咬，馅是星紫色",
+      "weight": 16,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 65,
+      "actionId": "吃饭·碗饭",
+      "displayName": "吃饭·添饭",
+      "referenceAsset": "吃饭·碗饭",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "吃",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "满足",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [
+        "饭碗"
+      ],
+      "staging": "添第二碗，手部动作清晰",
+      "weight": 16,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 66,
+      "actionId": "吃饭团",
+      "displayName": "吃饭团",
+      "referenceAsset": "吃饭团",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "吃",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "满足",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [
+        "饭团"
+      ],
+      "staging": "握饭团小口咬",
+      "weight": 16,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 67,
+      "actionId": "吃饺子",
+      "displayName": "吃饺子",
+      "referenceAsset": "吃饺子",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "吃",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "满足",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [
+        "饺子"
+      ],
+      "staging": "夹起饺子蘸醋，猫耳随热气抖",
+      "weight": 16,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 68,
+      "actionId": "吹气球",
+      "displayName": "吹星星气球",
+      "referenceAsset": "吹气球",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "玩",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "俏皮",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [
+        "气球"
+      ],
+      "staging": "气球吹成星形，末帧泄气",
+      "weight": 18,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 69,
+      "actionId": "堆雪人",
+      "displayName": "堆雪人",
+      "referenceAsset": "堆雪人",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "时节",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "开心",
+      "view": "背面",
+      "scene": "雪原",
+      "props": [
+        "雪人"
+      ],
+      "staging": "滚雪球垒身，顶端放双星徽记",
+      "weight": 12,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B4-节庆"
+    },
+    {
+      "index": 70,
+      "actionId": "小幅度原地360度旋转展示",
+      "displayName": "原地小幅旋转展示裙摆",
+      "referenceAsset": "小幅度原地360度旋转展示",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "自信",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "小幅旋转展示裙摆与尾迹；**禁镜像故左右不对称必须保留原样**",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": "**禁镜像**：左右不对称必须保留原样",
+      "acceptance": [
+        "**禁镜像**：左右不对称（发饰在角色左侧）必须保留原样"
+      ],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 71,
+      "actionId": "工作状态-原地踱步张望",
+      "displayName": "工作·原地踱步张望",
+      "referenceAsset": "工作状态-原地踱步张望",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "走神",
+      "view": "侧面",
+      "scene": "工作台",
+      "props": [],
+      "staging": "踱步张望，猫尾低垂",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 72,
+      "actionId": "工作状态-垂头叹气冒汗",
+      "displayName": "工作·垂头叹气冒汗",
+      "referenceAsset": "工作状态-垂头叹气冒汗",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "疲惫",
+      "view": "3/4 侧",
+      "scene": "工作台",
+      "props": [],
+      "staging": "垂头叹气，汗珠用星屑代替",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 73,
+      "actionId": "工作状态-忙碌点按",
+      "displayName": "工作·忙碌点按",
+      "referenceAsset": "工作状态-忙碌点按",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "专注",
+      "view": "3/4 侧",
+      "scene": "工作台",
+      "props": [
+        "键盘"
+      ],
+      "staging": "连续点按，手指节奏可读",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 74,
+      "actionId": "工作状态-思考冒泡",
+      "displayName": "工作·思考冒泡",
+      "referenceAsset": "工作状态-思考冒泡",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "思索",
+      "view": "3/4 侧",
+      "scene": "工作台",
+      "props": [],
+      "staging": "头顶冒思考泡泡（星形泡泡）",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 75,
+      "actionId": "工作状态-清点归档",
+      "displayName": "工作·清点归档",
+      "referenceAsset": "工作状态-清点归档",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "认真",
+      "view": "3/4 侧",
+      "scene": "工作台",
+      "props": [
+        "星卷档案"
+      ],
+      "staging": "清点归档，动作有条理",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 76,
+      "actionId": "工作状态-雀跃庆祝",
+      "displayName": "工作·雀跃庆祝",
+      "referenceAsset": "工作状态-雀跃庆祝",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "雀跃",
+      "view": "正面",
+      "scene": "工作台",
+      "props": [],
+      "staging": "任务完成的小跳，猫尾竖起",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 77,
+      "actionId": "开心小跑",
+      "displayName": "开心小跑",
+      "referenceAsset": "开心小跑",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "开心",
+      "view": "侧面",
+      "scene": "草地",
+      "props": [],
+      "staging": "轻快小跑，披肩左肩不脱落",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 78,
+      "actionId": "扑克魔术",
+      "displayName": "扑克魔术",
+      "referenceAsset": "扑克魔术",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "玩",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "得意",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [
+        "扑克牌"
+      ],
+      "staging": "牌变星屑再复原",
+      "weight": 18,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 79,
+      "actionId": "抽陀螺",
+      "displayName": "抽陀螺",
+      "referenceAsset": "抽陀螺",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "玩",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "专注",
+      "view": "正面",
+      "scene": "木质地板",
+      "props": [
+        "陀螺"
+      ],
+      "staging": "抽陀螺，星屑螺旋",
+      "weight": 18,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 80,
+      "actionId": "插茱萸赏菊",
+      "displayName": "插茱萸赏菊",
+      "referenceAsset": "插茱萸赏菊",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "时节",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "恬静",
+      "view": "3/4 侧",
+      "scene": "庭院",
+      "props": [
+        "茱萸与菊"
+      ],
+      "staging": "插茱萸的手部特写",
+      "weight": 12,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B4-节庆"
+    },
+    {
+      "index": 81,
+      "actionId": "摇扇纳凉",
+      "displayName": "摇星辉小扇纳凉",
+      "referenceAsset": "摇扇纳凉",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "惬意",
+      "view": "正面",
+      "scene": "夏日庭院",
+      "props": [
+        "小扇"
+      ],
+      "staging": "摇扇纳凉，风吹起披肩一角",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 82,
+      "actionId": "撸猫",
+      "displayName": "撸猫爪蹭蹭",
+      "referenceAsset": "撸猫",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "玩",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "温柔",
+      "view": "3/4 侧",
+      "scene": "星夜室内",
+      "props": [
+        "小猫"
+      ],
+      "staging": "轻抚流浪猫，猫耳舒展",
+      "weight": 18,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 83,
+      "actionId": "收红包",
+      "displayName": "收红包",
+      "referenceAsset": "收红包",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "时节",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "惊喜",
+      "view": "正面",
+      "scene": "年末案几",
+      "props": [
+        "红包"
+      ],
+      "staging": "双手接住红包，星屑从封口飘出",
+      "weight": 12,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B4-节庆"
+    },
+    {
+      "index": 84,
+      "actionId": "放孔明灯",
+      "displayName": "放星愿灯",
+      "referenceAsset": "放孔明灯",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "时节",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "祈愿",
+      "view": "背面",
+      "scene": "夜湖",
+      "props": [
+        "星愿灯"
+      ],
+      "staging": "**星愿灯**替代孔明灯；升空时星轨拖尾",
+      "weight": 12,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": "**命名**：孔明灯 → 星愿灯（保留「放灯」语义）",
+      "acceptance": [],
+      "batch": "B4-节庆"
+    },
+    {
+      "index": 85,
+      "actionId": "放河灯",
+      "displayName": "放河灯",
+      "referenceAsset": "放河灯",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "时节",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "静谧",
+      "view": "3/4 侧",
+      "scene": "夜河",
+      "props": [
+        "河灯"
+      ],
+      "staging": "河灯顺流，灯芯为星核",
+      "weight": 12,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B4-节庆"
+    },
+    {
+      "index": 86,
+      "actionId": "放烟花",
+      "displayName": "放烟花",
+      "referenceAsset": "放烟花",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "玩",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "惊叹",
+      "view": "背面",
+      "scene": "夜空",
+      "props": [],
+      "staging": "烟花绽放为双星形，猫耳后仰",
+      "weight": 18,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 87,
+      "actionId": "放风筝",
+      "displayName": "放星尾风筝",
+      "referenceAsset": "放风筝",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "玩",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "开心",
+      "view": "侧面",
+      "scene": "草地",
+      "props": [
+        "星尾风筝"
+      ],
+      "staging": "风筝拖出星尾长线，线与尾迹区分",
+      "weight": 18,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 88,
+      "actionId": "整体换装试色",
+      "displayName": "整体换装试色",
+      "referenceAsset": "整体换装试色",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "期待",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "服装色彩在星屑中切换；**徽记结构不得变形**",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": "服装切换语义保留；**徽记结构不得变形**",
+      "acceptance": [
+        "换装前后**双星交轨徽记结构不得变形**（紫核 + 金核 + 倾斜轨道环）"
+      ],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 89,
+      "actionId": "是啊，吃什么",
+      "displayName": "是啊，吃什么呢",
+      "referenceAsset": "是啊，吃什么",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "吃",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "纠结",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [],
+      "staging": "托腮犹豫，末帧看向观众",
+      "weight": 16,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 90,
+      "actionId": "期待开饭",
+      "displayName": "期待开饭",
+      "referenceAsset": "期待开饭",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "吃",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "期待",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [],
+      "staging": "双手托腮望向饭菜方向",
+      "weight": 16,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 91,
+      "actionId": "涮火锅",
+      "displayName": "涮火锅",
+      "referenceAsset": "涮火锅",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "吃",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "满足",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [
+        "小火锅"
+      ],
+      "staging": "夹菜下锅，热气升腾",
+      "weight": 16,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 92,
+      "actionId": "点击回应-傲娇生气",
+      "displayName": "点击·傲娇生气",
+      "referenceAsset": "点击回应-傲娇生气",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "傲娇生气",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "鼓起腮帮别过头，尾巴炸起",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 93,
+      "actionId": "点击回应-元气挥手",
+      "displayName": "点击·元气挥手",
+      "referenceAsset": "点击回应-元气挥手",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "元气",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "高举手挥手，猫耳随动",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 94,
+      "actionId": "点击回应-害羞惊讶",
+      "displayName": "点击·害羞惊讶",
+      "referenceAsset": "点击回应-害羞惊讶",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "害羞惊讶",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "双手捂脸从指缝偷看",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 95,
+      "actionId": "点击回应-开心跃动",
+      "displayName": "点击·开心跃动",
+      "referenceAsset": "点击回应-开心跃动",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "开心跃动",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "原地轻跃，双丸子头弹跳",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 96,
+      "actionId": "点击回应-挠痒咯咯笑",
+      "displayName": "点击·挠痒咯咯笑",
+      "referenceAsset": "点击回应-挠痒咯咯笑",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "大笑",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "被挠腰后缩身大笑",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 97,
+      "actionId": "照镜子",
+      "displayName": "照镜子",
+      "referenceAsset": "照镜子",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "自恋",
+      "view": "3/4 侧",
+      "scene": "梳妆台",
+      "props": [
+        "手镜"
+      ],
+      "staging": "对镜整理发饰；**镜中不得出现左右翻转的异色瞳**",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": "镜中形象**不得左右翻转**（异色瞳方向锁）",
+      "acceptance": [
+        "镜中形象**不得左右翻转**；异色瞳观察者左紫右金"
+      ],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 98,
+      "actionId": "碎碎念-发呆碎碎念",
+      "displayName": "碎碎念·发呆",
+      "referenceAsset": "碎碎念-发呆碎碎念",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "发呆",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "目光放空，喃喃自语",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 99,
+      "actionId": "碎碎念-对屏碎碎念",
+      "displayName": "碎碎念·对屏",
+      "referenceAsset": "碎碎念-对屏碎碎念",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "碎碎念",
+      "view": "正面",
+      "scene": "工作台",
+      "props": [
+        "星屏"
+      ],
+      "staging": "侧对屏幕边打字边念",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 100,
+      "actionId": "碎碎念-擦桌碎碎念",
+      "displayName": "碎碎念·擦桌",
+      "referenceAsset": "碎碎念-擦桌碎碎念",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "唠叨",
+      "view": "正面",
+      "scene": "餐桌",
+      "props": [
+        "抹布"
+      ],
+      "staging": "边擦桌边念叨",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 101,
+      "actionId": "穿针乞巧",
+      "displayName": "穿针乞巧",
+      "referenceAsset": "穿针乞巧",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "时节",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "专注",
+      "view": "3/4 侧",
+      "scene": "庭院",
+      "props": [
+        "针线"
+      ],
+      "staging": "穿针引线的手部特写，线为星丝",
+      "weight": 12,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B4-节庆"
+    },
+    {
+      "index": 102,
+      "actionId": "舞狮头",
+      "displayName": "舞狮头",
+      "referenceAsset": "舞狮头",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "玩",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "卖力",
+      "view": "背面",
+      "scene": "节庆广场",
+      "props": [
+        "狮头"
+      ],
+      "staging": "背身舞狮；**背面不得出现正脸元素**",
+      "weight": 18,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": "背面镜头**不得出现正脸元素**",
+      "acceptance": [
+        "背面镜头**不得出现正脸元素**"
+      ],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 103,
+      "actionId": "荡秋千",
+      "displayName": "荡秋千",
+      "referenceAsset": "荡秋千",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "玩",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "开心",
+      "view": "侧面",
+      "scene": "庭院",
+      "props": [
+        "秋千"
+      ],
+      "staging": "秋千摆动，猫尾向后飘",
+      "weight": 18,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 104,
+      "actionId": "萌化小幽灵",
+      "displayName": "萌化小幽灵",
+      "referenceAsset": "萌化小幽灵",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "时节",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "温柔",
+      "view": "正面",
+      "scene": "夜庭院",
+      "props": [
+        "小幽灵"
+      ],
+      "staging": "小幽灵被安抚后变成星点",
+      "weight": 12,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B4-节庆"
+    },
+    {
+      "index": 105,
+      "actionId": "蓝鲸现世",
+      "displayName": "双子星灵现世",
+      "referenceAsset": "蓝鲸现世",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "庄重",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "**角色专属替换项**：大肥鱼现世 → 双子星灵现世，徽记放大为双核",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": "**角色专属替换**：大肥鱼 → 双子星灵（双核徽记放大现世）",
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 106,
+      "actionId": "蝴蝶蜜蜂环绕头顶开花",
+      "displayName": "星蝶环绕头顶开花",
+      "referenceAsset": "蝴蝶蜜蜂环绕头顶开花",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "玩",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "惊喜",
+      "view": "正面",
+      "scene": "草地",
+      "props": [],
+      "staging": "星蝶绕头，头顶绽开花",
+      "weight": 18,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 107,
+      "actionId": "被落叶淹没",
+      "displayName": "被落叶淹没",
+      "referenceAsset": "被落叶淹没",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "时节",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "狼狈",
+      "view": "正面",
+      "scene": "秋日庭院",
+      "props": [],
+      "staging": "落叶盖住身体，只露猫耳",
+      "weight": 12,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B4-节庆"
+    },
+    {
+      "index": 108,
+      "actionId": "被鼠标拖拽悬空反馈",
+      "displayName": "被鼠标拖拽悬空",
+      "referenceAsset": "被鼠标拖拽悬空反馈",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "慌张",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "身体被拖起，四肢小幅摆动",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B2-高频氛围"
+    },
+    {
+      "index": 109,
+      "actionId": "装点圣诞树",
+      "displayName": "装点星愿树",
+      "referenceAsset": "装点圣诞树",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "时节",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "欢快",
+      "view": "背面",
+      "scene": "节庆客厅",
+      "props": [
+        "星愿树"
+      ],
+      "staging": "**星愿树**替代圣诞树，顶端双星挂饰",
+      "weight": 12,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": "**命名**：圣诞树 → 星愿树（保留「装点节庆树」语义）",
+      "acceptance": [],
+      "batch": "B4-节庆"
+    },
+    {
+      "index": 110,
+      "actionId": "讨糖南瓜灯",
+      "displayName": "讨糖南瓜灯",
+      "referenceAsset": "讨糖南瓜灯",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "吃",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "俏皮",
+      "view": "正面",
+      "scene": "节庆夜街",
+      "props": [
+        "南瓜灯与糖"
+      ],
+      "staging": "一手提灯一手讨糖，猫尾打圈",
+      "weight": 16,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 111,
+      "actionId": "超大伸懒腰",
+      "displayName": "超大伸懒腰",
+      "referenceAsset": "超大伸懒腰",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "小动作",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "舒展",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "夸张伸展，猫耳与尾巴同步拉长",
+      "weight": 10,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 112,
+      "actionId": "踢毽子",
+      "displayName": "踢毽子",
+      "referenceAsset": "踢毽子",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "玩",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "开心",
+      "view": "侧面",
+      "scene": "草地",
+      "props": [
+        "毽子"
+      ],
+      "staging": "毽子为星团，踢出弧线",
+      "weight": 18,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": null,
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 113,
+      "actionId": "骑木马",
+      "displayName": "骑星木马",
+      "referenceAsset": "骑木马",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "玩",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "开心",
+      "view": "侧面",
+      "scene": "庭院",
+      "props": [
+        "木马"
+      ],
+      "staging": "**星木马**；上下起伏与猫尾同相",
+      "weight": 18,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": "**命名**：木马 → 星木马",
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    },
+    {
+      "index": 114,
+      "actionId": "鲸鱼吐泡泡特效",
+      "displayName": "星辰吐泡泡特效",
+      "referenceAsset": "鲸鱼吐泡泡特效",
+      "placement": "ambient",
+      "actionState": null,
+      "category": "玩",
+      "kind": "ONE_SHOT",
+      "trigger": {
+        "event": "ambient_idle",
+        "wiring": "已接线（氛围空闲链）"
+      },
+      "timeline": {
+        "durationMs": 10042,
+        "fps": 24
+      },
+      "expression": "欢快",
+      "view": "正面",
+      "scene": "星夜室内",
+      "props": [],
+      "staging": "**角色专属替换项**：吐出的泡泡是星辰不是鲸鱼",
+      "weight": 18,
+      "interruptible": true,
+      "cooldownMs": 0,
+      "audioPolicy": "none",
+      "mirrorAllowed": false,
+      "ownerConfirm": "**角色专属替换**：鲸鱼吐泡 → 星辰吐泡",
+      "acceptance": [],
+      "batch": "B3-长尾氛围"
+    }
+  ]
+}

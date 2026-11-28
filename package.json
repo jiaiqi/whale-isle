@@ -23,6 +23,7 @@
     "soak:real": "tsc -b tools/soak-real && tsx tools/soak-real/src/cli.ts",
     "prepare": "git config core.hooksPath .githooks || true",
     "gen:pet-manifest": "tsx tools/scripts/gen-pet-manifest.mjs",
+    "gen:xiaoxing-action-list": "tsx tools/scripts/gen-xiaoxing-action-list.mjs",
     "sync:pet-packs": "node tools/scripts/sync-pet-packs.mjs",
     "forage:guides": "node tools/guide-forager/run.mjs",
     "forage:guides:export": "node tools/guide-forager/run.mjs --export",
