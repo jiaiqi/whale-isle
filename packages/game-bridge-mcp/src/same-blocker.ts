@@ -74,6 +74,29 @@ export function detectBlocker(tool: string, summary: string): BlockerHit | null 
     return { kind: '目标物品不在箱子里', key: 'all-chests', tool, line };
   }
 
+  // 箱子四周站不进人（真机 2026-11-28 秋25 17:30）：take_items 对 (69,16) 连撞 5 次，
+  // 回执「(69,16) 四周没有可以站的地方」，中间还换过一次 interact(70,16)/(69,18) 也失败。
+  // 这是**地形硬约束**：同一个坐标怎么试都进不去，要换箱子或换获取方式。
+  const noStand = /\((\d{1,3})\s*,\s*(\d{1,3})\)\s*四周没有可以站的地方/.exec(first);
+  if (noStand !== null) {
+    return { kind: '箱子不可达', key: `(${noStand[1]},${noStand[2]})`, tool, line };
+  }
+
+  // 把宝箱当可交互物（真机 2026-11-28 秋25 17:30）：interact(70,16) 回执
+  // 「是宝箱…箱子不用 interact，取东西用 take_items，放东西用 store_items」。
+  if (/是宝箱[（(][^）)]*[）)][：:]箱子不用\s*interact|箱子不用\s*interact/.test(first)) {
+    const coord = /\((\d{1,3})\s*,\s*(\d{1,3})\)/.exec(first);
+    const at = coord === null ? '' : `(${coord[1]},${coord[2]})`;
+    return { kind: '箱子误用 interact', key: at === '' ? 'chest' : at, tool, line };
+  }
+
+  // 买不起（真机 2026-11-28 秋25 16:30）：buy 回执「钱不够（单价 3000g，你只有 810g）」。
+  // 换着买同一件东西、或加数量都不会变，得先攒钱或换更便宜的替代品。
+  const poor = /钱不够[（(]单价\s*(\d+)\s*g/.exec(first);
+  if (poor !== null) {
+    return { kind: '钱不够', key: `${poor[1]}g`, tool, line };
+  }
+
   return null;
 }
 
@@ -126,7 +149,13 @@ export function buildSameBlockerSection(recentReceipts: readonly string[]): stri
       ? '\n  回执只说明这个设备需要什么，不代表你背包里已经有；先按背包核对缺哪一样，缺就先去弄到（买/挖/翻箱），别对着设备反复按。'
       : a.kind === '目标物品不在箱子里'
         ? '\n  已经换了箱子还是没有：这一样东西现在哪个箱子里都没有。要么换获取方式（自己种/挖/买/砍树），要么换个目标，别再逐箱试。'
-        : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
+        : a.kind === '箱子不可达'
+          ? '\n  这个箱子周围没有能站的位置，换相邻格、换动作都不会变；暂时当它拿不到，改用别的箱子或别的获取方式。'
+          : a.kind === '箱子误用 interact'
+            ? '\n  宝箱不是用 interact 开的：取东西用 take_items，放东西用 store_items，别再对着箱子 interact。'
+            : a.kind === '钱不够'
+              ? '\n  钱不够这件东西就不会卖出：别再对它 buy/sell，先攒钱（卖货/交任务）或换更便宜的替代方案。'
+              : '\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。';
     return `- ${a.kind}${who} 已在最近 ${a.count} 次失败里反复挡路（用过 ${a.tools.join(' / ')}），最近一次：${a.lastLine}${extra}`;
   });
   return `\n\n## 同一门槛被反复撞（真实回执事实）\n${lines.join('\n')}`;

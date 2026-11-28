@@ -115,6 +115,45 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     expect(section).not.toContain('「」');
   });
 
+  it('箱子四周站不进人 → 归成「箱子不可达」（秋25 17:30）', () => {
+    // 真机 2026-11-28 秋25 17:30：take_items 对 (69,16) 连撞 5 次，中间换过 interact(70,16)/(69,18)
+    const receipts = [
+      'FAILED take_items: 失败：(69,16) 四周没有可以站的地方',
+      'FAILED interact: 失败：(70,16) 是宝箱（里面有 破损的眼镜x2）：箱子不用 interact，取东西用取回物品（take_items）',
+      'FAILED take_items: 失败：(69,16) 四周没有可以站的地方',
+    ];
+    const hit = detectBlocker('take_items', '失败：(69,16) 四周没有可以站的地方');
+    expect(hit?.kind).toBe('箱子不可达');
+    expect(hit?.key).toBe('(69,16)');
+    const section = buildSameBlockerSection(receipts);
+    expect(section).toContain('箱子不可达');
+    expect(section).toContain('(69,16)');
+  });
+
+  it('把宝箱当可交互物 → 归成「箱子误用 interact」', () => {
+    const line = '失败：(70,16) 是宝箱（里面有 破损的眼镜x2）：箱子不用 interact，取东西用取回物品（take_items）（可以传 x=70 y=16 指定这个箱子）';
+    const hit = detectBlocker('interact', line);
+    expect(hit?.kind).toBe('箱子误用 interact');
+    expect(hit?.key).toBe('(70,16)');
+    // 没有坐标时也不出空「」
+    const section = buildSameBlockerSection([
+      'FAILED interact: 失败：这是宝箱：箱子不用 interact，取东西用取回物品',
+      'FAILED interact: 失败：这是宝箱：箱子不用 interact，取东西用取回物品',
+    ]);
+    expect(section).toContain('箱子误用 interact');
+    expect(section).not.toContain('「」');
+  });
+
+  it('买不起 → 归成「钱不够」（秋25 16:30）', () => {
+    const line = '失败：钱不够（单价 3000g，你只有 810g）';
+    const hit = detectBlocker('buy', line);
+    expect(hit?.kind).toBe('钱不够');
+    expect(hit?.key).toBe('3000g');
+    const section = buildSameBlockerSection([`FAILED buy: ${line}`, `FAILED buy: ${line}`]);
+    expect(section).toContain('钱不够');
+    expect(section).toContain('先攒钱');
+  });
+
   it('没有坐标的普通失败、非 FAILED 行、空摘要都被跳过', () => {
     expect(detectBlocker('move_to', '走不到那里')).toBeNull();
     const mixed = [
