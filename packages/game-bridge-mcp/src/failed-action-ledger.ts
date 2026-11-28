@@ -17,6 +17,13 @@
 import { createHash } from 'node:crypto';
 /** 同一签名累计失败多少次才提示（1 次可能是偶发，2 次即开始像物理限制） */
 export const FAILED_ACTION_ALERT_THRESHOLD = 2;
+/**
+ * 同一签名累计多少次就按「确认不可达」陈述（2026-11-28 秋14 真机）：
+ * `take_items(69,16)` 累计 15 次全是「四周没有可以站的地方」，而夜里自我复盘写下的心得
+ * 却是「属站位不可达，应先靠近或换站」——这条心得会怂恿它继续撞同一个点。
+ * 同一坐标被其它箱子/建筑围死时，换站位根本无从下手，必须按事实说成「取不到」。
+ */
+export const UNREACHABLE_CONFIRM_COUNT = 4;
 /** 账本最多保留多少条签名（避免无限增长） */
 export const FAILED_ACTION_LEDGER_LIMIT = 60;
 
@@ -126,7 +133,9 @@ export function recordFailedAction(ledger: FailedActionLedger, record: FailedAct
  * 只给「五大类方向」太笼统，模型仍会原样重试同一坐标；给一条对得上号的更有效。
  */
 export function concreteHintForFailure(summary: string): string {
-  if (/四周没有可以站的地方|四周没有可站/.test(summary)) return '取放箱前先 move_to 到箱子相邻的空地再调该工具';
+  if (/四周没有可以站的地方|四周没有可站/.test(summary)) {
+    return '取放箱前先 move_to 到箱子相邻的空地再调该工具（若该点四周被其它箱子/建筑围死，换站也进不去，那就取不到，换用别的箱子）';
+  }
   if (/走不到|找不到通往|路被封|被挡住了/.test(summary)) {
     // 真机 2026-11-28 秋9→秋14：interact(13,7) 跨日反复失败，回执原文是
     // 「走不到(13,7) 旁边（路上的杂草石头清掉了也过不去）」——这是**确认不可达**，
@@ -187,7 +196,12 @@ export function buildFailedActionLedgerSection(ledger: FailedActionLedger, curre
       : '';
     const hint = concreteHintForFailure(r.lastSummary);
     const hintText = hint === '' ? '' : ` → ${hint}`;
-    return `- ${r.tool} 在「${r.subject}」已累计失败${r.count}次${todayTally}${crossDay}，最近一次（${r.lastClock}）：${r.lastSummary.slice(0, 120)}${hintText}`;
+    // 跨日累计到「确认不可达」的次数时，额外把结论摆出来（秋14：(69,16) 累计 15 次仍是
+    // 「四周没有可以站的地方」，夜里自我复盘却写成「应先靠近或换站」，等于继续鼓励重试）。
+    const hopeless = r.count >= UNREACHABLE_CONFIRM_COUNT
+      && /四周没有可以站的地方|四周没有可站|清掉了也过不去|哪个箱子里都没有/.test(r.lastSummary);
+    const hopelessText = hopeless ? '；该限制在多次尝试后仍未消失，这个目标已不是「再试一次」能解决的' : '';
+    return `- ${r.tool} 在「${r.subject}」已累计失败${r.count}次${todayTally}${crossDay}，最近一次（${r.lastClock}）：${r.lastSummary.slice(0, 120)}${hintText}${hopelessText}`;
   });
   return '\n\n## 跨日累计失败动作（真实回执事实）\n'
     + lines.join('\n')

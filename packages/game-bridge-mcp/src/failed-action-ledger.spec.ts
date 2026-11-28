@@ -95,6 +95,18 @@ describe('跨日失败动作账本（V2-P4-01 秋5 真机）', () => {
     expect(section.indexOf('(13,7)')).toBeLessThan(section.indexOf('(69,16)'));
   });
 
+  it('累计到确认不可达次数时要摆出结论，而不只是「再试一次」的建议', () => {
+    const records: FailedActionRecord[] = [
+      { signature: 'take_items|(69,16)', tool: 'take_items', subject: '(69,16)', count: 15, lastClock: '第1年秋14日 12:50', lastDayKey: '1-秋14', todayCount: 1, lastSummary: '失败：(69,16) 四周没有可以站的地方', lastTs: '', firstDayKey: '1-秋11' },
+    ];
+    const section = buildFailedActionLedgerSection({ records }, '1-秋14');
+    expect(section).toContain('不是「再试一次」能解决的');
+
+    // 偶发两次不该被说成无解（阈值未到）
+    const twice = [{ ...records[0]!, count: 2, todayCount: 2 }];
+    expect(buildFailedActionLedgerSection({ records: twice }, '1-秋14')).not.toContain('不是「再试一次」能解决的');
+  });
+
   it('不同签名互不干扰', () => {
     let ledger = createFailedActionLedger();
     ledger = recordFailedAction(ledger, rec('FAILED take_items: 失败：(69,16) 四周没有可以站的地方')!);
@@ -124,6 +136,9 @@ describe('跨日失败动作账本（V2-P4-01 秋5 真机）', () => {
 
   it('按回执真实措辞给出一条对得上号的方向（不新增玩法规则）', () => {
     expect(concreteHintForFailure('失败：(69,16) 四周没有可以站的地方')).toContain('move_to');
+    // 真机 2026-11-28 秋14：夜间自我复盘把「四周没有可站的地方」写成「应先靠近或换站」，
+    // 而该箱四周被其它箱子围死，换站无从下手——提示必须给出「取不到」的出口。
+    expect(concreteHintForFailure('失败：(69,16) 四周没有可以站的地方')).toContain('取不到');
     expect(concreteHintForFailure('失败：走不到(13,7) 旁边')).toContain('可站坐标');
     // 真机 2026-11-28 秋9→秋14：清过障仍走不到 = 确认不可达，不能再鼓励「换一侧接近」
     expect(concreteHintForFailure('失败：走不到(13,7) 旁边（路上的杂草石头清掉了也过不去）')).toContain('放弃');
