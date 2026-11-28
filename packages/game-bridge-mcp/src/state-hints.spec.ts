@@ -537,5 +537,22 @@ describe('T-M6-69 规则日程解析器', () => {
       ['COMPLETED clear_area: 成功：区域内没有可以清理的东西'],
     );
     expect(oneClear).not.toContain('这块地现在确实没有杂物');
+
+    // 真机 2026-11-28 秋24 12:50：背包空位 0 就下矿（explore_mine levels:10），
+    // 敲了 20 块石头，地上矿石全捡不起来，一趟白跑。
+    const fullBagInMine = extractEnvironmentHints(
+      '时间：第1年秋24日 12:50\n金钱：810g  体力：233/270  生命：114/120\n## 位置\n地点：Mine\n## 背包（序号: 物品）\n1: 斧头\n背包空位：0 个（共 24 格）',
+      12 * 60 + 50,
+      [],
+    );
+    expect(fullBagInMine).toContain('背包 0 空位还在矿洞里');
+    expect(fullBagInMine).toContain('先回农场 tidy_backpack');
+    // 在农场满背包不该出这条（有别的腾格提示）
+    const fullBagAtFarm = extractEnvironmentHints(
+      '时间：第1年秋24日 12:50\n金钱：810g  体力：233/270  生命：114/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 斧头\n背包空位：0 个（共 24 格）',
+      12 * 60 + 50,
+      [],
+    );
+    expect(fullBagAtFarm).not.toContain('背包 0 空位还在矿洞里');
   });
 });

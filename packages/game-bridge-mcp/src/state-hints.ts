@@ -447,6 +447,14 @@ export function extractEnvironmentHints(
     }
   }
 
+  // 真机 2026-11-28 秋24 12:50：背包空位 0 就下矿（explore_mine levels:10），
+  // 敲了 20 块石头，地上的矿石/宝石全都捡不起来，一趟白跑。
+  // 上面的「满背包」提示只在「在农场」时才出，矿洞里 slots=0 完全没人管。
+  if (free?.[1] !== undefined && Number(free[1]) === 0
+    && /地点：(?:Mine|UndergroundMine\d*)\b|正在执行[^\n]*explore_mine/.test(stateRaw)) {
+    urgent.push('背包 0 空位还在矿洞里：敲下来的矿石/宝石会捡不起来、直接留在地上。先回农场 tidy_backpack 或存箱腾格，再下来挖');
+  }
+
   if (Number.isFinite(clockMinutes)) {
     const weekday = parseWeekday(stateRaw);
     // 真机 2026-11-28 秋8：06:50 调了 sleep({"force":true})，把整白天睡掉、当天空手结束。
