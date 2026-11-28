@@ -481,6 +481,13 @@ export function extractEnvironmentHints(
 
   if (chest !== '') {
     normal.push(`刚查到的箱子：${chest.slice(0, 80)}`);
+    // 真机 2026-11-28 秋10：箱子 36/36 格全满，模型仍反复 take_items/store_items 撞「箱子满了」。
+    // 只陈述「已满」这个事实与两条不改玩法的出口。
+    const full = /(\d+)\/(\d+)\s*格/.exec(chest);
+    if (full?.[1] !== undefined && full[2] !== undefined && Number(full[1]) >= Number(full[2])) {
+      // 满箱是硬阻塞，放 urgent 段以免被 240 字预算截断（真机秋10 撞了 4 次）。
+      urgent.push(`最近的箱子已满 ${full[1]}/${full[2]} 格：先腾箱（取出或出货）或用 50 木材 craft(Chest)+place_item 添新箱，再往回放`);
+    }
   }
 
   const text = [...urgent, ...normal].join('；');

@@ -58,6 +58,15 @@ describe('extractEnvironmentHints', () => {
     expect(extractEnvironmentHints(STATE, 10 * 60, ['COMPLETED list_chests:   '])).not.toContain('刚查到的箱子');
   });
 
+  it('箱子 36/36 格满时点名已满，别反复存取（真机 2026-11-28 秋10）', () => {
+    const full = 'COMPLETED list_chests: Farm (69,16)【宝石】 36/36 格：石头x984、铜矿石x764';
+    const hints = extractEnvironmentHints(STATE, 10 * 60, [full]);
+    expect(hints).toContain('最近的箱子已满 36/36 格');
+    // 未满时不点名
+    const roomy = 'COMPLETED list_chests: Farm (69,13)【作物】 12/36 格：木材 x29';
+    expect(extractEnvironmentHints(STATE, 10 * 60, [roomy])).not.toContain('已满');
+  });
+
   it('总长 ≤240 字（注入预算硬上限）', () => {
     const huge = `${STATE}\n${'COMPLETED list_chests: ' + '箱子：' + '物品'.repeat(200)}`;
     const hints = extractEnvironmentHints(huge, 18 * 60, [huge.split('\n').pop() ?? '']);
