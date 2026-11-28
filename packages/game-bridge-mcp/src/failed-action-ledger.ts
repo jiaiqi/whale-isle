@@ -149,6 +149,12 @@ export function concreteHintForFailure(summary: string): string {
   if (/还没开门|营业\s*\d{2}:\d{2}-\d{2}:\d{2}/.test(summary)) return '先做别的，等营业时间再出发';
   if (/哪个箱子里都没有|箱子里没有符合的东西/.test(summary)) return '先 list_chests({}) 看全览再决定去哪找';
   if (/是宝箱|是出货箱|不用\s*interact/.test(summary)) return '箱子走 take_items / store_items / ship_items，不用 interact';
+  // 真机 2026-11-28 秋20：ship_items 被拒「史莱姆泥 是社区中心“冒险家的”要交的，卖了就交不了」。
+  // 这跟好感门是同一类问题——同一门槛（要交任务的东西不能卖）被按物品名拆成
+  // ship_items|建筑 / ship_items|冒险家的 / ship_items|冬季采集 多条，单条永远到不了阈值。
+  if (/要交的|卖了就交不了|先留着/.test(summary)) {
+    return '这东西要交任务/收集包，卖了交不了：交完（或交不了就留着）之前别再调 ship_items';
+  }
   if (/没有打开商店/.test(summary)) return '先 open_shop({}) 再 buy';  // 真机 2026-11-28 秋11 09:20-10:40：连着 8 次 open_shop 失败「对着柜台按了动作键，没弹出商店」，
   // 而同一坐标 12:30 之后 interact 又能打开——原因是刚跟皮埃尔聊完天，他离开了柜台走动。
   // 这是真实游戏行为，不是参数错：把事实说清楚，别再原地连试。
@@ -170,7 +176,11 @@ export function concreteHintForFailure(summary: string): string {
  * ② 历史累计（按总次数排，补足到 5 条）。今天的永远优先占位。
  */
 export function buildFailedActionLedgerSection(ledger: FailedActionLedger, currentDayKey?: string): string {
-  const repeated = ledger.records.filter((r) => r.count >= FAILED_ACTION_ALERT_THRESHOLD);
+  // 先按门槛合并（好感门按 npc、「要交任务的物品不能卖」按门槛），
+  // 否则同一门槛被拆成多条、每条都到不了阈值（真机 2026-11-28 秋17/秋20）。
+  // 合并只影响**显示**，不改账本签名、不改历史累计。
+  const merged = mergeByBlockerSubject(ledger.records);
+  const repeated = merged.filter((r) => r.count >= FAILED_ACTION_ALERT_THRESHOLD);
   if (repeated.length === 0) return '';
 
   const isToday = (r: FailedActionRecord): boolean =>
@@ -250,6 +260,19 @@ export function buildUnreachableBrief(ledger: FailedActionLedger): string {
  */
 function mergeByBlockerSubject(records: readonly FailedActionRecord[]): FailedActionRecord[] {
   const groups = new Map<string, FailedActionRecord>();
+  // 合并时保留 todayCount：账本段的「今天这一段」按它排序（真机秋14 修过）。
+  const merge = (prev: FailedActionRecord | undefined, r: FailedActionRecord, subject: string, key: string): FailedActionRecord => {
+    if (prev === undefined) return { ...r, subject, signature: key };
+    return {
+      ...prev,
+      count: prev.count + r.count,
+      todayCount: (prev.todayCount ?? 0) + (r.todayCount ?? 0),
+      lastClock: r.lastClock,
+      lastDayKey: r.lastDayKey,
+      lastSummary: r.lastSummary,
+      lastTs: r.lastTs,
+    };
+  };
   for (const r of records) {
     const summary = r.lastSummary;
     // 好感/剧情门：按 npc 名归并（坐标不同也算同一扇门）
@@ -257,10 +280,17 @@ function mergeByBlockerSubject(records: readonly FailedActionRecord[]): FailedAc
     if (favor !== null) {
       const who = favor[1] ?? favor[2] ?? '';
       const key = `favor\u0000${who}`;
-      const prev = groups.get(key);
-      groups.set(key, prev === undefined
-        ? { ...r, subject: `${who}的好感门`, signature: key }
-        : { ...prev, count: prev.count + r.count });
+      groups.set(key, merge(groups.get(key), r, `${who}的好感门`, key));
+      continue;
+    }
+    // 「要交任务/收集包的东西不能卖」：同一门槛按物品名被拆成多条
+    // （真机 2026-11-28 秋20：ship_items|建筑 / ship_items|冒险家的 / ship_items|冬季采集），
+    // 单条永远到不了阈值，实际是同一个门槛。按门槛归并。
+    // 注意：这个门槛是**可恢复**的（交完任务就能卖），所以不进「确认不可行」速查，
+    // 只让账本段能把它聚成一条显示（见 buildFailedActionLedgerSection 的合并用）。
+    if (/要交的|卖了就交不了|先留着/.test(summary)) {
+      const key = 'reserved\u0000sell-blocked';
+      groups.set(key, merge(groups.get(key), r, '要交任务的物品', key));
       continue;
     }
     // 其余保持原签名累计
@@ -269,7 +299,6 @@ function mergeByBlockerSubject(records: readonly FailedActionRecord[]): FailedAc
   }
   return [...groups.values()];
 }
-
 /** 物理不可逆的失败原因（不会因为再试一次而消失）。 */
 function isPhysicallyBlocked(summary: string): boolean {
   return /四周没有可以站的地方|四周没有可站|清掉了也过不去|哪个箱子里都没有|得先和[^。\n]{0,12}有\s*\d+\s*心好感|只有[^。\n]{0,12}的(?:好朋友|朋友)/.test(summary);

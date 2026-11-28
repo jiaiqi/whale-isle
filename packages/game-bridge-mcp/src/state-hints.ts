@@ -472,7 +472,9 @@ export function extractEnvironmentHints(
   // 放在 urgent 段靠前位置：提示按加入顺序拼接、240 字预算从后截断（真机秋10 满箱同理）。
   const moneyM = /金钱：(\d+)g/.exec(stateRaw);
   const money = moneyM?.[1] === undefined ? null : Number(moneyM[1]);
-  const shipRejected = recentReceipts.slice(-12).some((r) => /ship_items[\s\S]{0,120}(?:是社区中心|要交的|留着|卖了就交不了)/.test(r));
+  // 回执窗口只有最近 8 条（autodrive-host 保留 recentReceipts.slice(-8)），
+  // 且跨重启会清零——「ship_items 被拒」这类事实必须靠跨日账本才留得住。
+  const shipRejected = recentReceipts.slice(-8).some((r) => /ship_items[\s\S]{0,120}(?:是社区中心|要交的|留着|卖了就交不了)/.test(r));
   if (money !== null && money < 100) {
     if (shipRejected) {
       urgent.unshift(`钱只有 ${money}g，而刚才 ship_items 被拒（东西要交任务不能卖）：今天要有收入只能靠挖矿出货、捐博物馆或交任务换奖励，别再对同一批东西调 ship_items`);

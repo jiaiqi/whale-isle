@@ -137,8 +137,27 @@ describe('跨日失败动作账本（V2-P4-01 秋5 真机）', () => {
     expect(buildUnreachableBrief({ records })).toBe('');
   });
 
-  it('好感门被拆成多个坐标时按 npc 合并计数（秋17 玛妮卧室 6 条各 1-2 次）', () => {
-    const coords = ['(13,7)', '(14,8)', '(12,7)', '(13,9)', '(13,8)', '(11,8)'];
+  it('「要交任务的物品不能卖」按门槛合并（秋20：ship_items 被拆成 建筑/冒险家的/冬季采集 三条各 1 次）', () => {
+    const records: FailedActionRecord[] = [
+      { signature: 'ship_items|建筑', tool: 'ship_items', subject: '建筑', count: 1, lastClock: '第1年秋20日 12:00', lastDayKey: '1-秋20', todayCount: 1, lastSummary: '失败：石头 是社区中心“建筑”要交的，卖了就交不了，先留着', lastTs: '', firstDayKey: '1-秋20' },
+      { signature: 'ship_items|冒险家的', tool: 'ship_items', subject: '冒险家的', count: 1, lastClock: '第1年秋20日 12:00', lastDayKey: '1-秋20', todayCount: 1, lastSummary: '失败：史莱姆泥 是社区中心“冒险家的”要交的，卖了就交不了，先留着', lastTs: '', firstDayKey: '1-秋20' },
+      { signature: 'ship_items|冬季采集', tool: 'ship_items', subject: '冬季采集', count: 1, lastClock: '第1年秋19日 13:20', lastDayKey: '1-秋19', todayCount: 1, lastSummary: '失败：水晶果 是社区中心“冬季采集”要交的，卖了就交不了，先留着', lastTs: '', firstDayKey: '1-秋19' },
+    ];
+    const section = buildFailedActionLedgerSection({ records }, '1-秋20');
+    // 合并成一条、次数累加（3 次）
+    expect(section).toContain('要交任务的物品');
+    expect(section).toContain('已累计失败3次');
+    // 单条原本都到不了阈值（≥2），合并后才有意义
+    expect(section).not.toContain('ship_items 在「建筑」');
+    // 可恢复门槛 → 不进「确认不可行」速查
+    expect(buildUnreachableBrief({ records })).toBe('');
+    // 提示要说清「交完才能卖」
+    const first = records[0];
+    expect(first).toBeDefined();
+    expect(concreteHintForFailure(first?.lastSummary ?? '')).toContain('卖了交不了');
+  });
+
+  it('好感门被拆成多个坐标时按 npc 合并计数（秋17 玛妮卧室 6 条各 1-2 次）', () => {    const coords = ['(13,7)', '(14,8)', '(12,7)', '(13,9)', '(13,8)', '(11,8)'];
     const records: FailedActionRecord[] = coords.map((c, i) => ({
       signature: `move_to|${c}`, tool: 'move_to', subject: c, count: i < 2 ? 2 : 1,
       lastClock: '第1年秋15日 09:40', lastDayKey: '1-秋15', todayCount: 1,
