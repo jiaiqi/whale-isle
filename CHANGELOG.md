@@ -39,6 +39,14 @@
 
 ## [Unreleased] — 2026-11-28
 
+### Added（`ECO-01` 效果语义回执：`status` 与 `effect` 并列，`[SIMULATION]`）
+
+- **新增 `packages/game-bridge-mcp/src/receipt-effect.ts`**：`GameActionEffect`（`verified-change | not-applicable | already-satisfied | no-effect | unknown`）+ `classifyActionEffect()` 纯函数。判定只读回执文本，不额外发 `get_state`；无法归纳一律 `unknown`，由下游按旧行为处理。独立成模块是因为 `planner.ts` 也要消费，而 `adapter.ts` 依赖 `planner.ts`——类型放任一侧会被 `no-circular` 拦下。
+- **`adapter.ts`**：`classifyStardewReceipt` 的 COMPLETED 分支并列产出 `effect`；`status` 三态判定一行未动（含节日无主活动特例）。判定前先 `humanizeBwfReceipt` 还原 `\uXXXX`——BWF 会原样回显参数，不还原则中文特征永远匹配不上。
+- **三个下游消费点认 `no-effect`**：`llm-planner.ts` 不清失败记忆、不把经验记成验证有效；`planner.ts` 不记日程完成步骤、不清工具失败记忆、不清空救援阶梯；`autodrive.ts` 不结算 `objectiveDone`。对应夏 26（`clear_area` 空区域）与夏 27（书商摊 `interact` 11 次 / `close_menu` 10 次）两处「每步 COMPLETED 但状态零进展」的真实卡死。
+- **`action-receipt.spec.ts`（新，16 用例）**：真机原文判定、`interact`/`dialogue` 故意不判 `no-effect`、`\uXXXX` 还原、失败分支无 `effect`、三个消费点各自断言、`effect` 缺省时与旧版逐项一致。
+- **验证**：`game-bridge-mcp` 27 文件 / 368 用例全绿，`receipt-effect.ts` 覆盖率 100%，`pnpm typecheck` 零错误，`pnpm verify:gate` **8 过 / 0 跳过 / 0 待接线**。`llm-prompt.ts` 的三处提示层补丁按计划保留，待真机复验后再撤。证据见 [ECO-01-receipt-effect.md](docs/v2/evidence/ECO-01-receipt-effect.md)。**真机效果待人工验收**。
+
 ### Fixed（V2-P4-01 每日 Todo 记录，持续验收中）
 
 - 模型计划显示显式0基ref，避免完成/推进/移除错项；重排保留旧目标创建时间和完成时间，完成项不被无意重开，移除最后目标后正确发布空计划。
