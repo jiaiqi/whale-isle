@@ -1201,11 +1201,21 @@ export function extractEnvironmentHints(
   if (toolMiss !== null) {
     const asked = String(toolMiss[1]);
     const ascii = /^[\x20-\x7e]+$/.test(asked);
+    const cnName = ASCII_TO_CN[asked.toLowerCase()] ?? asked;
     // 已经取回来了（状态里的背包段有这件中文名工具）就不再劝——那是当下最可信的事实
-    const backInBag = inBag(ASCII_TO_CN[asked.toLowerCase()] ?? asked);
+    const backInBag = inBag(cnName);
     if (!backInBag) {
+      // 真机 2026-11-29 第2年春9 06:50→07:20：只提醒「tool 只认中文名」是不够的——
+      // 模型把 axe 改成「斧头」后照样连撞两次（斧头根本不在背包，正躺在 (69,13) 箱子里），
+      // 还白跑了一趟 Forest。所以：**若中文名此刻也不在背包，必须把这条一起说清**，
+      // 否则它只会以为改名就能解决。状态背包段是当下事实，比回执窗口可信。
+      // 「一件工具都没有」那句已经把「先取回」说透了，不再重复占预算
+      const toollessSaid = mustFacts.some((m) => m.includes('一件工具都没有'));
+      const alsoGone = bag !== null && stashedNote === '' && !toollessSaid;
       mustFacts.push(ascii
-        ? `回执「背包里没有工具“${asked}”」：tool 只认中文名（斧头/十字镐/锄头/喷壶/鱼竿/镰刀）${stashedNote}`
+        ? (alsoGone
+          ? `回执「背包里没有工具“${asked}”」：tool 只认中文名（斧头/十字镐/锄头/喷壶/鱼竿/镰刀），而且「${cnName}」此刻也不在背包（状态背包段没有）——光改名还是空手，先 list_chests 找箱 + take_items 取回`
+          : `回执「背包里没有工具“${asked}”」：tool 只认中文名（斧头/十字镐/锄头/喷壶/鱼竿/镰刀）${stashedNote}`)
         : `回执「背包里没有工具“${asked}”」：它确实不在手上${stashedNote === '' ? '（在箱子里或正在 Clint 那升级），先 list_chests 确认，别空手去砍/挖' : stashedNote}`);
     }
   } else if (stashedTools.length > 0) {

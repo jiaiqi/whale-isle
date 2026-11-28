@@ -1316,6 +1316,25 @@ describe('T-M6-69 规则日程解析器', () => {
     expect(noKept).toContain('斧头');
   });
 
+  it('axe 改成中文名后背包里仍没有 → 一并说清「光改名还是空手」（春9 连撞 3 次）', () => {
+    // 真机 2026-11-29 第2年春9：06:50 use_tool(axe) → 提示「只认中文名」，
+    // 模型立刻改成「斧头」空跑两次（06:50 喷壶刚取回，斧头其实躺在 (69,13) 箱子里）。
+    const state = '时间：第2年春9日 07:10\n金钱：82g  体力：256/270  生命：130/130\n## 位置\n地点：Forest\n## 背包（序号: 物品）\n1: 喷壶\n背包空位：13 个（共 24 格）';
+    const hints = extractEnvironmentHints(state, 7 * 60 + 10, ['FAILED use_tool: 失败：背包里没有工具“axe”']);
+    expect(hints).toContain('只认中文名');
+    expect(hints).toContain('光改名还是空手');
+    expect(hints).toContain('take_items');
+    // 斧头已经在背包 → 不再说「光改名还是空手」（状态是当下事实）
+    const hasAxe = '时间：第2年春9日 07:10\n金钱：82g  体力：256/270  生命：130/130\n## 位置\n地点：Forest\n## 背包（序号: 物品）\n1: 斧头\n2: 喷壶\n背包空位：12 个（共 24 格）';
+    expect(extractEnvironmentHints(hasAxe, 7 * 60 + 10, ['FAILED use_tool: 失败：背包里没有工具“axe”']))
+      .not.toContain('光改名还是空手');
+    // 一件工具都没有时，由「一件工具都没有」那句统一说，不再叠加
+    const noTools = '时间：第2年春9日 07:10\n金钱：82g  体力：256/270  生命：130/130\n## 位置\n地点：Forest\n## 背包（序号: 物品）\n1: 石头\n背包空位：13 个（共 24 格）';
+    const noToolsHints = extractEnvironmentHints(noTools, 7 * 60 + 10, ['FAILED use_tool: 失败：背包里没有工具“axe”']);
+    expect(noToolsHints).toContain('一件工具都没有');
+    expect(noToolsHints).not.toContain('光改名还是空手');
+  });
+
   it('合成材料缺口：把「还差 N」写成可核对的数字（春1 一天撞 6 次同一句）', () => {
     const state = '时间：第2年春1日 16:50\n金钱：472g  体力：200/270  生命：120/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 十字镐\n背包空位：14 个（共 24 格）';
     const hints = extractEnvironmentHints(state, 16 * 60 + 50, [
