@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   AutodriveRunner,
+  buildReceiptWindow,
   gameAdapters,
   LlmPlanner,
   PausedBrainPlanner,
@@ -231,6 +232,18 @@ export function createAutodriveHost(
   let brainProviders: string[] = [];
   let brainMissingKeys: string[] = [];
   let recentReceipts: string[] = [];
+  /**
+   * 回执**全量历史**（按时间正序，最新在最后）。
+   *
+   * 真机 2026-11-29 第2年春11 06:30：跨 `sleep` 后 8 条成功回执（travel_to/sleep/
+   * chat_reply/take_items/quest_board/move_to…）把春10 那条 `give_gift(花椰菜)` 失败
+   * 完全挤出窗口 → `extractEnvironmentHints` 里「回执说 X 不在背包」的判据全部失效，
+   * 模型在同一分钟内两次送同一件拿不到的东西，而当日计划里还写着「先确认背包里的花椰菜」。
+   *
+   * 教训与第 14 笔同源：**别让确定性否定被日常成功回执冲掉**。
+   * 这里保留全量（每条已按 220/80 字截断，增长可控），窗口由 `buildReceiptWindow` 装配。
+   */
+  const receiptHistory: string[] = [];
   /** 主人刚下的单（T-M6-53）：执行失败要把原因回灌到聊天/气泡，避免「只回复不办事」的感知 */
   let pendingChatOrder: { tool: string; intent: string } | null = null;
   /** 当前生效的多步目标：新单步指令/「算了」/切换游戏时清空，防止旧目标继续驱动 */
@@ -804,8 +817,8 @@ export function createAutodriveHost(
         // 回执摘要长度：失败回执常含多个前置缺口（钱/材料/等级/加工时间），
         // 80 字会截掉后半段关键信息，模型据此无法核对真实缺口；成功回执保持短摘要即可。
         const slice = event.tool === 'bundle_info' ? 400 : (event.status === 'COMPLETED' ? 80 : 220);
-        recentReceipts.push(event.status + ' ' + event.tool + ': ' + (event.summary ?? '').slice(0, slice));
-        if (recentReceipts.length > 8) recentReceipts = recentReceipts.slice(-8);
+        receiptHistory.push(event.status + ' ' + event.tool + ': ' + (event.summary ?? '').slice(0, slice));
+        recentReceipts = buildReceiptWindow(receiptHistory);
         llmPlanner?.setRecentReceipts(recentReceipts);
       }
       broadcast(event, meta);
@@ -874,6 +887,7 @@ export function createAutodriveHost(
           ? initialDirectiveProfile
           : directiveProfileFor(gameId, adapter);
         memoryHost?.setDayKeyExtractor(dayKeyExtractorFor(gameId));
+        receiptHistory.length = 0;
         recentReceipts = [];
         llmPlanner?.setRecentReceipts(recentReceipts);
         pendingChatOrder = null;

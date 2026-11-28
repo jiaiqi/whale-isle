@@ -12,6 +12,7 @@ export * from './skill-tool';
 export * from './stardew-knowledge-server';
 export * from './state-cache';
 export * from './state-hints';
+export * from './receipt-window';
 export * from './team-blackboard';
 export * from './huddle-orchestrator';
 export * from './coop-runtime';

@@ -1,5 +1,6 @@
 /** 环境障碍摘要（T-M6-57）：商店打烊/无鱼竿/低空位/箱子摘要 + ≤240 字上限。 */
 import { describe, expect, it } from 'vitest';
+import { buildReceiptWindow } from './receipt-window';
 import {
   extractEnvironmentHints,
   hasToolInBag,
@@ -649,6 +650,35 @@ describe('extractEnvironmentHints', () => {
     ]);
     expect(inBag).toContain('就在背包里');
     expect(inBag).not.toContain('翻遍所有箱子都没有');
+  });
+
+  it('跨 sleep 后失败回执仍在窗口里 → 提示才能生效（春11 06:30 花椰菜二次空跑）', () => {
+    // 真机 2026-11-29 第2年春11 06:30：模型在同一分钟内两次 give_gift(花椰菜)，
+    // 而当日计划写着「带花椰菜找乔迪交任务（先确认背包里的花椰菜）」。
+    // 根因不是提示缺失，而是**失败回执被 8 条成功回执挤出窗口**。
+    const state = '时间：第2年春11日 06:30\n金钱：110g  体力：270/270  生命：130/130\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 煤炭 x5\n2: 蒲公英\n3: 韭葱\n4: 骨头碎片\n5: 白藻\n6: 石头 x20\n背包空位：7 个（共 24 格）';
+    const history = [
+      'FAILED give_gift: 失败：背包里没有可以送人的“花椰菜”。背包里能用的有：蒲公英、野山葵、白藻、山洞萝卜、绿藻',
+      'FAILED give_gift: 失败：文森特不喜欢蒲公英，送了好感会掉 160 点（今天是他生日，8 倍），没有送',
+      'COMPLETED gift_info: 成功：文森特（Vincent）生日：春10日，就是今天！',
+      'COMPLETED travel_to: 成功：已到达 Farm，位置 (78,17)',
+      'COMPLETED travel_to: 成功：已到达 Mine，位置 (18,13)',
+      'COMPLETED explore_mine: 成功：从第 70 层下到第 75 层',
+      'COMPLETED dialogue: 成功：对话已推进。当前界面：无',
+      'COMPLETED travel_to: 成功：已到达 Farm，位置 (40,0)',
+      'COMPLETED sleep: 成功：睡醒了，第2年春11日 06:00',
+      'COMPLETED chat_reply: 今日计划（春11）',
+      'COMPLETED travel_to: 成功：已到达 Farm，位置 (64,15)',
+      'COMPLETED take_items: 成功：从箱子取出：煤炭x30',
+      'COMPLETED quest_board: 成功：接受了委托（2 天内完成）',
+      'COMPLETED move_to: 成功：目标格不可站立，已走到最近的 (42,57)',
+    ];
+    // 旧行为：直接取最近 8 条 → 花椰菜那条已经不在窗口里
+    expect(history.slice(-8).some((l) => l.includes('花椰菜'))).toBe(false);
+    // 新窗口：失败回执保住 → 提示必须出现
+    const hints = extractEnvironmentHints(state, 6 * 60 + 30, buildReceiptWindow(history));
+    expect(hints).toContain('花椰菜');
+    expect(hints).toContain('不在背包');
   });
 
   it('合成材料缺口必须排在 mustFacts 最前（春8 又撞「还差 17」：提示被预算挤掉）', () => {
