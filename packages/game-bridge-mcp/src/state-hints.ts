@@ -427,6 +427,27 @@ export function extractEnvironmentHints(
     normal.push('多箱查找先 list_chests({}) 看全览坐标；1.6工具名 喷壶/十字镐/竹鱼竿');
   }
 
+  // 真机 2026-11-28 秋9：interact(13,7) 撞「只有玛妮的好朋友才能进她的卧室」对话框 →
+  // dialogue 关掉 → 再 move_to/interact 又被同一个对话框打断，连续 11 次失败。
+  // 这类「再次靠近就重新弹同一句拒绝对话」的门是硬前置（好感/剧情/时间），当场无法绕过。
+  const blockedDoor = /(?:有界面打开了|移动被打断)[\s\S]{0,40}对话框[\s\S]{0,80}?(?:只有|才能|得先)/.test(last3Receipts)
+    || /(?:只有[^。\n]{0,20}(?:好朋友|朋友|好感)|得先和[^。\n]{0,20}好感)[^。\n]{0,10}(?:才能|才可)/.test(last3Receipts);
+  if (blockedDoor) {
+    const door = /对话框[：:]\s*([^\n]{1,40})/.exec(last3Receipts)?.[1]?.trim() ?? '';
+    // 回执若已给出「几点出门/wait until=X」这类**限时**预兆，门槛是会自己消失的，
+    // 不能只说「改日再来」（真机 2026-11-28 秋9：玛妮 10:00 出门，模型仍先去撞门）。
+    const timed = /(\d{1,2}:\d{2})[^。\n]{0,20}出门|wait[^。\n]{0,12}until\s*=\s*(\d{1,2}:\d{2})/.exec(last3Receipts);
+    const at = timed?.[1] ?? timed?.[2] ?? '';
+    if (at !== '') {
+      urgent.push(`这扇门是限时的：回执说 ${at} 之后就能进（现在还没到）。先去别处做事，或 wait({"until":"${at}"})，不要继续在门口换坐标试探`);
+    } else {
+      normal.push(`靠近就被同一句对话挡住${door === '' ? '' : `（「${door.slice(0, 30)}」）`}：这属好感/剧情/时间门槛，当场再试不会变，换个目标或改日再来`);
+    }
+  } else if (/(?:移动被打断|有界面打开了)[\s\S]{0,30}DialogueBox/.test(last3Receipts)) {
+    // 刚 dialogue 完又被说「有界面打开」：界面状态需以 get_state 为准，别在怀疑中反复重试同一坐标。
+    normal.push('刚关过对话又报「有界面打开」：先 get_state 确认真实界面，再决定是否重试同一坐标');
+  }
+
   // 真机 2026-11-28 秋8：Farm → Town → Farm → Town 连续往返（travelPingPong 3 次），
   // 每次都是「去下一件事」而没把当前地图的事收尾。这里只陈述往返事实。
   const travelDests = recentReceipts
@@ -437,7 +458,17 @@ export function extractEnvironmentHints(
   if (travelDests.length >= 3) {
     const back = travelDests.slice(-3);
     if (back[0] === back[2] && back[0] !== back[1]) {
-      normal.push(`最近在 ${back.join(' → ')} 之间来回：同一地点两次折返通常说明前一处的事没做完就走了`);
+      // 真机 2026-11-28 秋9：AnimalShop → Town → AnimalShop → Town → AnimalShop → Town（6 次里 4 次折返），
+      // 原因是「去牧场拿短裤」这件事在同一地图反复失败后仍回去试。
+      // 折返 ≥2 轮时点明「同一件事在往返中被反复尝试」，否则单轮折返只是正常的来回办事。
+      const dests = travelDests.slice(-5);
+      let flips = 0;
+      for (let i = 2; i < dests.length; i += 1) if (dests[i] === dests[i - 2] && dests[i] !== dests[i - 1]) flips += 1;
+      if (flips >= 2) {
+        urgent.push(`已在 ${dests.join(' → ')} 之间折返 ${flips} 轮：同一件事在这里反复没办成，先确认它到底缺什么（门没开/好感不够/东西不在），别再把往返当进度。若确认今天做不到，可用 planUpdate.remove 放弃该目标并写 why`);
+      } else {
+        normal.push(`最近在 ${back.join(' → ')} 之间来回：同一地点两次折返通常说明前一处的事没做完就走了`);
+      }
     }
   }
 

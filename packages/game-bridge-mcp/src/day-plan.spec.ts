@@ -62,6 +62,20 @@ describe('每日计划引用与时间线回归', () => {
     expect(result?.history?.at(-1)?.summary).toContain('移除「去找矮人」');
   });
 
+  it('同一时刻只保留一件「进行中」：晨间按顺序留第一件，update 留本轮点名的那件', () => {
+    const store = new DayPlanStore();
+    store.setMorningPlan('秋9', [
+      { goal: '回农场翻箱取木材', why: '', status: 'pending' },
+      { goal: '去种子店买土豆', why: '', status: 'in_progress' },
+      { goal: '进种子店找乔迪搭话', why: '', status: 'in_progress' },
+    ], undefined, dawn);
+    expect(store.snapshot()?.items.map((item) => item.status)).toEqual(['in_progress', 'pending', 'pending']);
+
+    const advanced = store.applyUpdate('秋9', { inProgress: ['去种子店买土豆', '进种子店找乔迪搭话'] }, later);
+    expect(advanced?.items.map((item) => item.status)).toEqual(['pending', 'in_progress', 'pending']);
+    expect(advanced?.items[2]?.status).toBe('pending');
+  });
+
   it('计划条目达到 6 条时提示先确认是否与已有目标重复', () => {
     const store = new DayPlanStore();
     const items = Array.from({ length: 5 }, (_, i) => ({ goal: `目标${i + 1}`, why: '', status: 'pending' as const }));

@@ -151,8 +151,7 @@ export function normalizeToolArgs(args: Record<string, unknown>, tool = ''): Rec
       delete out['item'];
     }
   }
-  if (tool === 'plant_seeds' && out['seed'] === undefined) {
-    const source = args['seeds'] ?? args['item'];
+  if (tool === 'plant_seeds' && out['seed'] === undefined) {    const source = args['seeds'] ?? args['item'];
     if (source !== undefined) {
       out['seed'] = firstItemName(source);
       delete out['seeds'];
@@ -180,12 +179,22 @@ export function normalizeToolArgs(args: Record<string, unknown>, tool = ''): Rec
       delete out['name'];
     }
   }
+  if (tool === 'explore_mine') {
+    // 真机 2026-11-28 秋8：体力 12 + 背包剩 1 格时连续两次调 explore_mine({"levels":0})，
+    // 0 层等于什么都不做，两次都失败。levels 有下限 1；非法/缺失时不塞默认值（交给回执说明）。
+    const rawLevels = out['levels'];
+    if (typeof rawLevels === 'number' && Number.isFinite(rawLevels)) {
+      out['levels'] = Math.max(1, Math.min(30, Math.round(rawLevels)));
+    }
+    if (out['start_level'] !== undefined && typeof out['start_level'] === 'number' && Number.isFinite(out['start_level'])) {
+      out['start_level'] = Math.max(1, Math.min(120, Math.round(out['start_level'])));
+    }
+  }
   if (tool === 'clear_area') {
     if (out['radius'] === undefined && out['r'] !== undefined) {
       out['radius'] = out['r'];
       delete out['r'];
-    }
-    if (out['radius'] === undefined && out['count'] !== undefined) {
+    }    if (out['radius'] === undefined && out['count'] !== undefined) {
       const rawCount = out['count'];
       if (typeof rawCount === 'number' && Number.isFinite(rawCount) && rawCount > 0) {
         out['radius'] = Math.min(6, Math.max(2, Math.round(Math.sqrt(rawCount))));
@@ -553,6 +562,11 @@ export function buildSurvivalReminder(state: GameStateSnapshot, effectiveFreeSlo
   // 2026-11-28 秋1 真机：背包只剩 1 格仍下矿，explore_mine 敲 0 块就因背包满停下（白费一次下矿）；
   // 下矿/长时间采集会持续捡入矿石与怪物掉落，1~2 格几乎必然中途卡住。只在数值层提前点名，不阻止动作。
   else if (effectiveFreeSlots <= 2) warnings.push(`⚠️ 背包仅剩 ${effectiveFreeSlots} 个空位：下矿或长时间采集会陆续拾取矿石/宝物/怪物掉落，很可能中途卡住；建议先出货、存箱或 tidy_backpack 腾出更多空位`);
+  // 2026-11-28 秋8 真机：体力 12/270（4%）+ 背包剩 1 格时连续两次调 explore_mine({"levels":0})，
+  // 两次都失败（0 层 0 石头）。体力极低时下矿在第一块石头前就会停下，属可预估的必然失败。
+  if (staminaPct <= 10 && effectiveFreeSlots <= 2) {
+    warnings.push(`⚠️ 体力 ${state.stamina}/${state.staminaMax} 且背包仅剩 ${effectiveFreeSlots} 格：这种组合下矿/长采集几乎必然在原地停住，先吃饱/腾格再做`);
+  }
 
   return [
     '## 生存与资源提醒（仅作风险提示，具体行动完全由你自主决定）',
@@ -598,6 +612,30 @@ export function buildRepeatedNoProgressSection(recentReceipts: readonly string[]
   for (const [line, count] of emptyCounts) {
     if (count >= 2 && !hits.some((h) => h.kind === '空区域清理')) {
       hits.push({ kind: '空区域清理', count, line: line.slice(0, 160) });
+    }
+  }
+  // 2026-11-28 秋9 真机：书摊 interact(109,26) → 进商店 → close_menu → 又 interact(109,26)。
+  // 同一坐标重复打开同类界面属于无进展重复；按「工具 + 坐标」聚合（≥2 次即提示）。
+  const sameSpot = new Map<string, { count: number; last: string }>();
+  for (const receipt of window) {
+    const m = /^COMPLETED\s+(interact|dialogue)\s*[:：]\s*成功：(.*)$/s.exec(receipt);
+    if (m?.[1] === undefined) continue;
+    const detail = m[2] ?? '';
+    if (!/打开了界面|对话已推进/.test(detail)) continue;
+    // 回执里没写坐标时退化为按「界面名」聚合（书摊/Billboard/MineElevatorMenu 等）
+    const menu = /菜单：([A-Za-z]+)|对话框：([^，。\n]{1,12})/.exec(detail);
+    const key = m[1] === 'interact'
+      ? `interact|${(menu?.[1] ?? menu?.[2] ?? detail.slice(0, 12)).trim()}`
+      : '';
+    if (key === '') continue;
+    const prev = sameSpot.get(key);
+    sameSpot.set(key, { count: (prev?.count ?? 0) + 1, last: receipt.split('\n')[0] ?? receipt });
+  }
+  for (const [key, info] of sameSpot) {
+    if (info.count < 2) continue;
+    const target = key.split('|')[1] ?? key;
+    if (!hits.some((h) => h.kind === '重复打开同一界面')) {
+      hits.push({ kind: '重复打开同一界面', count: info.count, line: `${target}：${info.last.slice(0, 120)}` });
     }
   }
   if (hits.length === 0) return '';

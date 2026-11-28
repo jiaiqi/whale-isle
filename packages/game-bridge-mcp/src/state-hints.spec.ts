@@ -178,6 +178,39 @@ describe('T-M6-69 规则日程解析器', () => {
     expect(night).toContain('sleep({"force":true})');
   });
 
+  it('限时门槛（几点出门）给 wait 方案而不是只说改日再来（真机 2026-11-28 秋9）', () => {
+    const stateRaw = '时间：第1年秋9日 09:00（Wed）\n## 位置\n地点：Forest';
+    const timed = [
+      'FAILED move_to: 失败：找不到通往(13,7)的路（要穿过玛妮的房门，得先和玛妮有 2 心好感才能进。玛妮按今天的日程 10:00 出门去皮埃尔的杂货店（SeedShop），到时候再找（wait 可以写 until=10:00））',
+    ];
+    const hints = extractEnvironmentHints(stateRaw, 9 * 60, timed);
+    expect(hints).toContain('这扇门是限时的');
+    expect(hints).toContain('10:00');
+    expect(hints).toContain('wait');
+    // 限时门槛不该退化成「改日再来」
+    expect(hints).not.toContain('改日再来');
+  });
+
+  it('反复撞同一扇好感门时点名门槛（真机 2026-11-28 秋9 玛妮卧室）', () => {
+    const stateRaw = '时间：第1年秋9日 09:10（Wed）\n## 位置\n地点：Forest';
+    const receipts = [
+      'FAILED interact: 失败：移动被打断：有界面打开了（DialogueBox），请先处理界面。当前界面：\n对话框：只有玛妮的好朋友才能进入她的卧室。\n（用 dialogue 不带参数继续/关闭对话）',
+      'COMPLETED dialogue: 成功：对话已推进。当前界面：无（可以自由行动）',
+      'FAILED move_to: 失败：移动被打断：有界面打开了（DialogueBox），请先处理界面。当前界面：',
+    ];
+    const hints = extractEnvironmentHints(stateRaw, 9 * 60 + 10, receipts);
+    expect(hints).toContain('好感/剧情/时间门槛');
+    expect(hints).toContain('玛妮');
+
+    // 普通对话打断（不是拒绝对话）给的是核对界面，不是门槛结论
+    const plain = [
+      'FAILED interact: 失败：移动被打断：有界面打开了（DialogueBox），请先处理界面。当前界面：\n对话框：你好呀。',
+    ];
+    const plainHints = extractEnvironmentHints(stateRaw, 9 * 60 + 10, plain);
+    expect(plainHints).toContain('先 get_state 确认真实界面');
+    expect(plainHints).not.toContain('好感/剧情/时间门槛');
+  });
+
   it('当季作物收益事实进入环境提示；季末来不及成熟时不给数字', () => {
     const autumnEarly = '时间：第1年秋2日 08:00（Tue）\n## 位置\n地点：Farm';
     const h = extractEnvironmentHints(autumnEarly, 8 * 60, []);
@@ -194,8 +227,31 @@ describe('T-M6-69 规则日程解析器', () => {
     expect(extractEnvironmentHints(winter, 8 * 60, [])).not.toContain('当季作物收益');
   });
 
-  it('同一地点来回折返时陈述往返事实（真机 2026-11-28 秋8）', () => {
-    const stateRaw = '时间：第1年秋8日 10:00（Tue）\n## 位置\n地点：Town';
+  it('同一地点折返 ≥2 轮时升级为 urgent 并点名「同一件事没办成」（真机 2026-11-28 秋9）', () => {
+    const stateRaw = '时间：第1年秋9日 11:20（Wed）\n## 位置\n地点：Town';
+    // 真机形态：AnimalShop → Town → AnimalShop → Town → AnimalShop → Town
+    const six = [
+      'COMPLETED travel_to: 成功：已到达 AnimalShop',
+      'COMPLETED travel_to: 成功：已到达 Town',
+      'COMPLETED travel_to: 成功：已到达 AnimalShop',
+      'COMPLETED travel_to: 成功：已到达 Town',
+      'COMPLETED travel_to: 成功：已到达 AnimalShop',
+      'COMPLETED travel_to: 成功：已到达 Town',
+    ];
+    const hints = extractEnvironmentHints(stateRaw, 11 * 60 + 20, six);
+    expect(hints).toContain('折返');
+    expect(hints).toContain('同一件事在这里反复没办成');
+    // 给出现成的退出机制，但不代替模型决定放弃（AI-first：提供能力，不强制）
+    expect(hints).toContain('planUpdate.remove');
+
+    // 单轮折返只给 normal 提示，不升级
+    const single = six.slice(0, 3);
+    const once = extractEnvironmentHints(stateRaw, 11 * 60 + 20, single);
+    expect(once).toContain('来回');
+    expect(once).not.toContain('同一件事在这里反复没办成');
+  });
+
+  it('同一地点来回折返时陈述往返事实（真机 2026-11-28 秋8）', () => {    const stateRaw = '时间：第1年秋8日 10:00（Tue）\n## 位置\n地点：Town';
     const receipts = [
       'COMPLETED travel_to: 成功：已到达 Farm',
       'COMPLETED travel_to: 成功：已到达 Town',

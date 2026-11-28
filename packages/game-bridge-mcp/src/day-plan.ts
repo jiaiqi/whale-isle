@@ -52,6 +52,27 @@ export interface DayPlanUpdate {
 
 const VALID_STATUSES: ReadonlySet<string> = new Set(['pending', 'in_progress', 'done']);
 
+/**
+ * 「进行中」是**结构**约束而不是玩法规则：同一时刻只保留一件在推进。
+ * 2026-11-28 真机秋9：模型把「回农场翻箱取花椰菜」「去种子店买土豆」「进种子店买土豆顺手搭话」
+ * 三条同时标 in_progress，随后每轮决策在它们之间来回挑，Farm↔Town↔SeedShop 反复折返
+ * （trace 里 14 次 travel 里 5 次折返）。计划里同时挂多个 in_progress 只是自欺，不构成进度。
+ * 这里只留一件「进行中」：update 里点名了就用点名的第一件，否则用列表最靠前的一件，
+ * 其余降回 pending。模型仍可自由决定先做哪件、也可随时 remove。
+ */
+function keepSingleInProgress(items: DayPlanItem[], preferred: readonly string[] = []): DayPlanItem[] {
+  if (items.filter((item) => item.status === 'in_progress').length <= 1) return items;
+  // 优先保留本轮 update 明确点名为「进行中」的那一件（按点名顺序取第一个），
+  // 否则保留列表里最靠前的一件（晨间计划本身的优先级顺序）。
+  const named = preferred.find((goal) => items.some((i) => i.status === 'in_progress' && i.goal === goal)) ?? '';
+  let kept = false;
+  return items.map((item) => {
+    if (item.status !== 'in_progress') return item;
+    if (!kept && (named === '' ? true : item.goal === named)) { kept = true; return item; }
+    return { ...item, status: 'pending' as const };
+  });
+}
+
 function normalizeStatus(raw: unknown): DayPlanStatus {
   return typeof raw === 'string' && VALID_STATUSES.has(raw) ? (raw as DayPlanStatus) : 'pending';
 }
@@ -217,6 +238,7 @@ export class DayPlanStore {
         ...(status === 'done' ? { completedAt: item.completedAt ?? stamp } : {}),
       };
     });
+    const deduped = keepSingleInProgress(normalized);
     this.history = [{
       atClock: stamp,
       atTs: Date.now(),
@@ -226,7 +248,7 @@ export class DayPlanStore {
     }];
     this.current = {
       dayKey,
-      items: normalized,
+      items: deduped,
       ...(mood === undefined ? {} : { mood }),
       history: this.history.map((entry) => ({ ...entry })),
     };
@@ -314,6 +336,7 @@ export class DayPlanStore {
     }
 
     if (nextItems.length === 0 && baseItems.length === 0) return null;
+    nextItems = keepSingleInProgress(nextItems, progressGoals);
     this.attemptedDay = dayKey;
     const changeParts: string[] = [];
     if (replacedCount !== null) changeParts.push(`重排为 ${replacedCount} 项`);

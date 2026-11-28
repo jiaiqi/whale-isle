@@ -275,8 +275,27 @@ describe('JSON 提取、参数归一化与辅助纯函数', () => {
     expect(sameOut).toContain('upgrade_tool 在最近8条里失败3次');
   });
 
-  it('生命 39% 时提前点名偏低风险，不改写为指定行动', () => {
-    const mid = parseGameState(`时间：第1年夏28日 14:00（Sun），天气：晴
+  it('体力极低 + 背包将满的组合点名必然失败（真机 2026-11-28 秋8）', () => {
+    // 真机：体力 12/270（4%）+ 背包剩 1 格时连续两次 explore_mine({"levels":0})，两次都失败
+    const exhausted = parseGameState(`时间：第1年秋8日 14:20（Tue），天气：晴
+金钱：1125g  体力：12/270  生命：54/120
+## 位置
+地点：UndergroundMine15`);
+    const text = buildSurvivalReminder(exhausted, 1);
+    expect(text).toContain('几乎必然在原地停住');
+    expect(text).toContain('12/270');
+    // 只点名组合风险，不写死玩法
+    expect(text).not.toMatch(/必须|只能|立刻前往/);
+
+    // 体力充足时不出现这条组合提示
+    const fine = parseGameState(`时间：第1年秋8日 14:20（Tue），天气：晴
+金钱：1125g  体力：200/270  生命：120/120
+## 位置
+地点：Farm`);
+    expect(buildSurvivalReminder(fine, 1)).not.toContain('几乎必然在原地停住');
+  });
+
+  it('生命 39% 时提前点名偏低风险，不改写为指定行动', () => {    const mid = parseGameState(`时间：第1年夏28日 14:00（Sun），天气：晴
 金钱：771g  体力：170/270  生命：47/120
 ## 位置
 地点：Farm（鲸屿两季农场），室外`);
@@ -306,8 +325,32 @@ describe('JSON 提取、参数归一化与辅助纯函数', () => {
     expect(healthyText).not.toContain('生命值危险');
   });
 
-  it('重复空结果与反复开合界面都保留成功事实并提醒核对进展，不指定玩法', () => {
-    const empty = 'COMPLETED clear_area: 成功：区域内没有可以清理的东西';
+  it('同一界面被重复打开时点名（真机 2026-11-28 秋9 书摊/电梯菜单）', () => {
+    // 书摊：interact 打开对话框 → 进商店 → close_menu → 又 interact 同一书摊
+    const stall = [
+      'COMPLETED interact: 成功：交互后打开了界面： 对话框：我是马尔赛罗，欢迎来到我的书摊！ 选项（用 dialogue 并传 c',
+      'COMPLETED dialogue: 成功：对话已推进。当前界面：商店界面（Bookseller）。你的钱：1150g。用 buy 购买、se',
+      'COMPLETED close_menu: 成功：已关闭。当前界面：无（可以自由行动）',
+      'COMPLETED interact: 成功：交互后打开了界面： 对话框：我是马尔赛罗，欢迎来到我的书摊！ 选项（用 dialogue 并传 c',
+      'COMPLETED dialogue: 成功：对话已推进。当前界面：无（可以自由行动）',
+    ];
+    const out = buildRepeatedNoProgressSection(stall);
+    expect(out).toContain('重复打开同一界面');
+    expect(out).toContain('马尔赛罗');
+
+    // 电梯菜单：interact 开 MineElevatorMenu → close_menu，再来一遍
+    const elevator = [
+      'COMPLETED interact: 成功：交互后打开了界面： 菜单：MineElevatorMenu。如果不需要，用 close_menu 关闭',
+      'COMPLETED close_menu: 成功：已关闭。当前界面：无（可以自由行动）',
+      'COMPLETED interact: 成功：交互后打开了界面： 菜单：MineElevatorMenu。如果不需要，用 close_menu 关闭',
+    ];
+    expect(buildRepeatedNoProgressSection(elevator)).toContain('MineElevatorMenu');
+
+    // 只开一次不提示
+    expect(buildRepeatedNoProgressSection([stall[0]!])).toBe('');
+  });
+
+  it('重复空结果与反复开合界面都保留成功事实并提醒核对进展，不指定玩法', () => {    const empty = 'COMPLETED clear_area: 成功：区域内没有可以清理的东西';
     expect(buildRepeatedNoProgressSection([empty])).toBe('');
     expect(buildRepeatedNoProgressSection([empty.replace('COMPLETED', 'FAILED'), empty])).toBe('');
     expect(buildRepeatedNoProgressSection(['COMPLETED fish: 成功：钓到沙丁鱼', 'COMPLETED fish: 成功：钓到沙丁鱼'])).toBe('');
@@ -1087,8 +1130,7 @@ describe('S01–S07 卡死回归剧本内存同构验证（免端口绑定验证
   }
 });
 
-describe('V2-P4-01：跨日失败动作账本注入 LlmPlanner（秋5 真机）', () => {
-  it('同一签名跨日累计失败后，事实提示段进入自主决策 prompt', async () => {
+describe('V2-P4-01：跨日失败动作账本注入 LlmPlanner（秋5 真机）', () => {  it('同一签名跨日累计失败后，事实提示段进入自主决策 prompt', async () => {
     const prompts: string[] = [];
     let callIdx = 0;
     const planner = new LlmPlanner({
@@ -1211,7 +1253,11 @@ describe('V2-P4-01：长期记忆与知识库检索注入 LlmPlanner', () => {
     expect(normalizeToolArgs({ count: 9 }, 'clear_area')).toEqual({ radius: 3 });
     expect(normalizeToolArgs({ chest_x: 68, chest_y: 17, items: ['石头'], count: 10 }, 'store_items')).toEqual({ x: 68, y: 17, items: '石头' });
     expect(normalizeToolArgs({ box_x: 68, box_y: 17, from_chest: true, chest: 'home', location: 'Farm', items: '喷壶' }, 'take_items')).toEqual({ x: 68, y: 17, items: '喷壶' });
-    expect(normalizeToolArgs({ item: '昆虫头部', container: 'Farm (68,18)' }, 'store_items')).toEqual({ items: '昆虫头部', x: 68, y: 18 });
+    // 真机 2026-11-28 秋8：explore_mine({"levels":0}) 等于什么都不做，两次都失败；levels 必须有下限。
+    expect(normalizeToolArgs({ levels: 0 }, 'explore_mine')).toEqual({ levels: 1 });
+    expect(normalizeToolArgs({ levels: -3, start_level: 0 }, 'explore_mine')).toEqual({ levels: 1, start_level: 1 });
+    expect(normalizeToolArgs({ levels: 999 }, 'explore_mine')).toEqual({ levels: 30 });
+    expect(normalizeToolArgs({ levels: 5, start_level: 45 }, 'explore_mine')).toEqual({ levels: 5, start_level: 45 });    expect(normalizeToolArgs({ item: '昆虫头部', container: 'Farm (68,18)' }, 'store_items')).toEqual({ items: '昆虫头部', x: 68, y: 18 });
 
     const spMessages = buildAutonomousDecisionMessages({
       state: state(),
