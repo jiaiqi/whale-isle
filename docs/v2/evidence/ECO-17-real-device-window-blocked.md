@@ -79,3 +79,27 @@
   + `auto-run.log` 的 `RESULT_EXIT`
 - **它不更新文档、不改状态**：结果出来后仍需按 CHECKLIST C/D 表回填、全过后把 ECO-17 转 `DONE`。
   若在同一窗口重复手跑，脚本会先杀自己拉起的 app，不会留下双实例。
+
+## 6. 并发真机实例的只读观测（`[REAL-DEVICE-OBSERVED]`，2026-11-29 00:33–00:47）
+
+在 soak 驱动期间，经 CDP（19231）只读读取**同一构建的真实运行实例**的事件环形缓冲与落盘笔记——不注入动作、不改状态：
+
+| 观测项 | 实测 |
+| --- | --- |
+| 事件流 `effect` 透出 | 上一实例 48 条 receipt 中 **40 条带 effect**：`verified-change` 8 / `no-effect` 2 / `not-applicable` 6 / `unknown` 24 |
+| `verified-change` 样本 | `take_items`「取出 煤炭x10」（箱子余量同步减少）、`quest_board`「接受了委托（2 天内完成）」 |
+| `no-effect` 样本（D2） | 新实例实测 `close_menu` → `no-effect`（COMPLETED 但世界未变） |
+| 规划器（C5c 半边） | 决策事件 `planner="llm-xiaojing"`——真实 LLM 规划器在驱动（该 profile 未装 Skills，索引为空；带索引的 live 验证仍需自己的窗口） |
+| 失败记忆（D1/D2 半边） | `stardew-notes/鲸屿两季农场.json` **136 条** failedActionLedger，`lastClock` 跨秋 11 → 冬 2（数日存续，期间多次 no-effect 动作未清空）；无 `clear_area` 失败记录 |
+| 心得本（D4 半边） | 44 条 insights，verdict 分布含 `defer` / `adopt` / `refuted`（如「条件今日仍未触发，无法验证」） |
+
+**口径**：这些是**真实设备上同一产品的实际行为**，可支撑「C8 事件流带 effect」「D2 close_menu→no-effect」「D3 verified-change」「D4 verdict 结构」，
+但**不替代**受控跑一轮（D1 的 already-satisfied 样本、C10 暂停/接管、C5 带 Skills 的 live 决策仍需自己的窗口）。
+故 ECO-17 仍维持 `IMPLEMENTED_UNVERIFIED`，直到受控窗口验收完成。
+
+## 7. 自动装置的实战记录（00:43 首次触发 → 一个真 bug）
+
+- v2 等待器在 **00:43:25** 真的抓到了窗口（对方 app 短暂下线），FAST 验收跑到 B2/C5a 后崩溃：
+  `ReferenceError: FAST is not defined`——Node 侧常量被带进 `page.evaluate` 的浏览器上下文（错误未触及游戏，app 由 finally 关闭）。
+- 已修复（`evaluate(async (fast) => …, FAST)`）并用 `SAFE_ONLY=1 FAST=1` 自测 **6/6**；
+  v3 等待器改为「只判对方 app 与 BWF 外来连接」（对方 soak 脚本单独存活不阻塞），20s 安静即触发，24h / 3 次尝试。

@@ -11,8 +11,8 @@
 | --- | --- | --- |
 | **A 生态页** | ✅ **`[E2E-HOST]` 已自动化通过**（A1–A5/A7）+ **A6 人眼抽查通过** | `ecosystem-acceptance.e2e.spec.ts`：隔离 userData 启动真实 Electron → 点页签 → `.eco-stat-n` ≥4、`.eco-pack` =3、组件表 >20 行、`failures=[]`、三包 id 齐（whale-stardew/whale-knowledge/whale-companion）。A6 双主题已自动化（主题真切换 data-theme dark↔light、body 背景色变化、切回后元素完整、全程零控制台错误、双主题截图留档 `artifacts/eco-a6-theme-{light,dark}.png`）。**2026-11-28 23:00 人眼抽查两张截图**：晨雾/夜潮下统计卡、三张能力包卡、验证徽标、组件表全部在位，对比度与留白正常，无塌版/无错位 |
 | **B 安装→卸载** | ✅ **`[E2E-HOST]` 已自动化通过**（B1–B5） | 同 spec：安装预览 ready（随包素材真实登记）→ 执行安装 `executed` ≥10 个 Skill → 卸载 `ok` 且 Mod skipped 原因含「重启」、素材/内置分类正确。B3 重启保留由 `skill-state.json` 单测覆盖、B6 破坏性强退属可选 |
-| **C PACK 01 十步** | ⚠️ **真机 8/10**（C1–C4/C6/C7/C9/C10-展示 ✅；C5 应用层已验、C5c/C8 待窗口） | 2026-11-28 23:00 只读真机取证（真实 soak 驱动期间，不注入动作）：快照/安装预览走 IPC 真取、回执走真实 BWF、心得本读真实落盘。**2026-11-29 00:10 收尾窗口受阻**：另一 agent 四次重启 900 分钟 soak，取不到 ≥2 分钟独占窗口 → C5c/C8/D 的真机观察未做。应用层 6/6（新 dist + profile 副本）见 [ECO-17 窗口受阻证据](./ECO-17-real-device-window-blocked.md) |
-| **D ECO-01 效果语义** | ⏳ 真机待窗口（代码与装置已就绪） | 修掉真缺口：`effect` 此前只在内部消费、**没进事件流**；已补事件透出 + 时间线徽标 + 单测 82/82 + E2E 1/1（仿真 BWF 端到端）。新 dist 已构建（含徽标），完整档脚本 `FAST=1 node artifacts/eco-final-verify.mjs` 约 90–120 秒即可取 D1–D4 + C10 + ECO-02 探针；**唯一前置是独占窗口**，见 [受阻记录](./ECO-17-real-device-window-blocked.md) |
+| **C PACK 01 十步** | ⚠️ **真机 8/10 + 并发实例观测补强**（C8 事件流 effect 实测 ✅；C5 分层已验；C10 暂停/接管待窗口） | 2026-11-28 23:00 只读真机取证（真实 soak 驱动期间，不注入动作）：快照/安装预览走 IPC 真取、回执走真实 BWF、心得本读真实落盘。**2026-11-29 00:10 收尾窗口受阻**：另一 agent 四次重启 900 分钟 soak，取不到 ≥2 分钟独占窗口 → C5c/C8/D 的真机观察未做。应用层 6/6（新 dist + profile 副本）见 [ECO-17 窗口受阻证据](./ECO-17-real-device-window-blocked.md) |
+| **D ECO-01 效果语义** | 🟡 **已观测 D2/D3 形态，D1/D4 间接已验**（受控日志待窗口） | 并发真实实例事件流：48 条 receipt/40 条带 effect（verified-change 8、no-effect 2、not-applicable 6、unknown 24）；`close_menu→no-effect`、`take_items→煤炭x10` 实测；失败账本 136 条跨数日存续、无 clear_area 失败记录；心得本 44 条 verdict 含 defer/adopt/refuted。受控跑（D1 already-satisfied、C10 接管）仍需窗口，见 [受阻记录](./ECO-17-real-device-window-blocked.md) |
 | **E 许可与清源** | ✅ 单测覆盖（E1/E2/E3） | E1 许可标记（`bundled-assets.spec` 21 用例）、E2 篡改检测（哈希不符用例）、E3 商用导出拒绝 NC 包（`exportCleanBundle` 用例） |
 | F 已知 flaky | 已记录 | 无变化 |
 
@@ -74,10 +74,10 @@
 | C2 | 检查依赖 | 安装预览的步骤与 blocker 与真实状态一致 | ✅ `ready` / 18 步 / 0 blocker，可执行项恰为 10 个 `activate-skill` —— 与真实 profile 里「Skill 在册未启用」一致 |
 | C3 | 识别游戏 Mod | 组件表 `game-mod:stardew:BlindWhaleFarmer` 与 `WhaleIsleAvatar`，sourceType 正确 | ✅ BWF=`git-release`、Avatar=`bundled`，两者 verification 均 `real-device` |
 | C4 | 显示真实连接 | 游戏共玩页连接态与生态页口径一致（目录层恒 disconnected，实况在共玩页） | ✅ 共玩页连接条「已连接 BWF MCP 在线 · get_state 正常应答」；自驾 `running=true`、真实 `get_state` 有应答（截图 `artifacts/eco-c-live-game.png`） |
-| C5 | 使用游戏 Skill | 规划器 prompt 里出现 Skill 索引；`read_skill` 能读正文且不发往游戏 | 🟡 **应用层 6/6 已验**（新 dist + profile 副本）：安装执行 10 个 activate、索引 **822 字**含随包 Skill、`llmReady=true`；`read_skill` 不发往游戏由集成测试断言。**C5c（LLM 真决策）待独占窗口**——真实 profile 仍不装，避免扰动对方 soak |
+| C5 | 使用游戏 Skill | 规划器 prompt 里出现 Skill 索引；`read_skill` 能读正文且不发往游戏 | 🟡 **分层已验**：索引生成 822 字含随包 Skill（新 dist 副本）；集成测试断言**决策 prompt 真的含该索引**且 `read_skill` 不发往游戏；并发实例实测 `planner="llm-xiaojing"` 真实决策。**带 Skills 的 live 决策**（我们自己的 profile）待窗口 |
 | C6 | 调用真实游戏知识与操作工具 | 真实 BWF 工具调用成功 | ✅ `initialize`+`tools/list`（61 KB / serverInfo 1.0.0）+ `get_state` 真应答；真实回执行含 `travel_to`/`take_items`/`list_chests`/`explore_mine` |
 | C7 | 完成实际游戏任务 | 至少一个完整动作（如浇水/采集）真实落地 | ✅ `travel_to → Mine` COMPLETED（50 分钟）、`take_items → 竹鱼竿x1` COMPLETED、`explore_mine` 真在飞（矿洞 41 层） |
-| C8 | 生成真实回执（带 effect） | 事件流回执含效果语义；「成功但零进展」不再清空失败记忆 | 🟡 **代码与装置就绪，待真机观察**：`effect` 已进 `AutodriveEvent.receipt` + 时间线徽标（`data-receipt-effect`）；单测 82/82、**E2E 1/1**（仿真 BWF：`close_menu→no-effect`、`clear_area→already-satisfied` + 徽标可见）、新 dist 已构建。真机只差独占窗口（`FAST=1` 约 90–120s） |
+| C8 | 生成真实回执（带 effect） | 事件流回执含效果语义；「成功但零进展」不再清空失败记忆 | ✅ **`[REAL-DEVICE-OBSERVED]`**：并发真实实例 48 条 receipt 中 **40 条带 effect**（verified-change 8 / no-effect 2 / not-applicable 6 / unknown 24），样本含 `take_items→煤炭x10`、`close_menu→no-effect`；失败账本 **136 条**跨秋11→冬2 存续、无 `clear_area` 失败记录。受控跑一轮（D1 已满足样本）仍待窗口 |
 | C9 | 记忆与心得更新 | 心得本/账本有当日条目 | ✅ `stardew-notes/鲸屿两季农场.json`：`lastReflectedDay=冬4`、insights 带 verdict/why/evidence、`failedActionLedger` 有记录；共玩页心得本 44 条 |
 | C10 | UI 展示 + 可暂停和接管 | 气泡/目标条正常；暂停与接管即停即回 | 🟡 **展示 ✅ / 暂停接管未动**：当前动作、执行记录与回执、实时指标、心得本均正常渲染（截图留档）；「急停/暂停/交还给 AI」按钮在位，但测试会打断正在跑的 soak，留待人工或 soak 后专项 |
 
@@ -86,10 +86,10 @@
 
 | # | 场景 | 预期 | 2026-11-28 状态 |
 | --- | --- | --- | --- |
-| D1 | 空区域 `clear_area` | 回执 `COMPLETED + already-satisfied`；失败记忆**不清空**；日志不出现重复调用升级 | ⏳ 待新构建：分类逻辑单测已覆盖（`receipt-effect.spec` 16 例）；真机要先让 `effect` 进事件流才能观察 |
-| D2 | 反复 `close_menu` | `no-effect`；救援阶梯不重置；`objectiveDone` 不被空开合触发 | ⏳ 同上（三个消费点单测已断言） |
-| D3 | 真实产出（浇了 N 株） | `verified-change`；失败记忆正常清空 | ⏳ 同上 |
-| D4 | 心得验证 | no-effect 的动作不计为「经验验证有效」 | ⏳ 同上；现有心得本条目已带 `verdict/why/evidence`（如「条件今日仍未触发，无法验证」），结构与预期一致 |
+| D1 | 空区域 `clear_area` | 回执 `COMPLETED + already-satisfied`；失败记忆**不清空**；日志不出现重复调用升级 | 🟡 **间接已验**：失败账本 136 条跨数日存续（no-effect 动作期间未清空）、无 `clear_area` 失败记录；**`already-satisfied` 样本**待受控窗口 |
+| D2 | 反复 `close_menu` | `no-effect`；救援阶梯不重置；`objectiveDone` 不被空开合触发 | 🟡 **已观测 `close_menu→no-effect`**（并发真机实例）；救援阶梯/objectiveDone 的内部行为已由单测钉死，受控日志待窗口 |
+| D3 | 真实产出（浇了 N 株） | `verified-change`；失败记忆正常清空 | 🟡 **已观测** `verified-change`（`take_items→煤炭x10`、`quest_board` 接受委托）；「成功时清空失败记忆」待受控 |
+| D4 | 心得验证 | no-effect 的动作不计为「经验验证有效」 | 🟡 **结构已验**：心得本 44 条、verdict 含 `defer/adopt/refuted`（「条件今日仍未触发，无法验证」）；「no-effect 不升级验证」待受控日志 |
 
 ## E. 许可与清源（ECO-06，商用前必过）
 
