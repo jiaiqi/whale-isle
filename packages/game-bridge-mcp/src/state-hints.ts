@@ -440,6 +440,19 @@ export function extractEnvironmentHints(
         // 只白天给：深夜该说的是睡觉，不是别下矿（真机会被这条挤掉「立刻 sleep」）。
         urgent.push(`这种血量下矿，explore_mine 第一次受伤就会停下（真机实测敲 0 块就撤），路程和电梯全白跑：先补血或改做不接触怪的事`);
       }
+      // 真机 2026-11-28 冬5 12:20-12:30：生命 49/125、背包无回血食物时，
+      // 先 fight（回执「挥了 0 下，打倒 0 只，赶紧撤退」），紧接着又 explore_mine
+      // （回执「从第 5 层下到第 5 层，敲了 0 块，停下原因：生命只剩 49/125」）——
+      // 两条都是「一进去就撤」，白耗两次 10 分钟。
+      // 这里把「同一个缺口连着换工具也一样」说成一条明确事实，比分别说两条更管用。
+      if (healers.length === 0 && Number.isFinite(clockMinutes)) {
+        const justWithdrew = recentReceipts.slice(-4).some((r) =>
+          /赶紧撤退|停下原因：生命只剩|挥了\s*0\s*下|敲了\s*0\s*块[\s\S]{0,40}生命只剩/.test(r));
+        if (justWithdrew) {
+          // 240 字预算是从后截断的：这条必须放最前面，否则会被挤掉（真机反复验证过）。
+          urgent.unshift(`刚刚已经有一次「一进去就撤」了（生命 ${hp}/${hpMax} 且背包无回血食物）：换 fight / explore_mine / 换层数结果都一样。先解决回血来源（商店买/回家做饭/等第二天），再谈下矿`);
+        }
+      }
     }
   }
 

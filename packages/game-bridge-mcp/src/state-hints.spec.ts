@@ -71,6 +71,20 @@ describe('extractEnvironmentHints', () => {
     expect(extractEnvironmentHints(STATE, 10 * 60, [roomy])).not.toContain('已满');
   });
 
+  it('低血刚「一进去就撤」过：明说换 fight/explore_mine 都一样（冬5 12:20-12:30）', () => {
+    const lowHp = `时间：第1年冬5日 12:30（Tue），天气：雪
+金钱：2982g  体力：63/270  生命：49/125
+## 位置
+地点：Mine (18,13)
+## 背包
+5: 石头 x20
+背包空位：8 个（共 36 格）`;
+    const withdrew = ['FAILED fight: 失败：生命只剩 49/125，背包里没有能回血的食物，赶紧撤退'];
+    expect(extractEnvironmentHints(lowHp, 12 * 60 + 30, withdrew)).toContain('换 fight / explore_mine / 换层数结果都一样');
+    // 没有「刚撤过」的回执时不给这条（避免和既有的两条提示重复堆叠）
+    expect(extractEnvironmentHints(lowHp, 12 * 60 + 30, [])).not.toContain('换 fight / explore_mine / 换层数结果都一样');
+  });
+
   it('体力降到 25% 以下就提前提醒留回家余量；透支时说得更重（秋28）', () => {
     const mk = (st: string) => `时间：第1年秋28日 13:00（Tue），天气：晴
 金钱：4302g  体力：${st}  生命：100/100
