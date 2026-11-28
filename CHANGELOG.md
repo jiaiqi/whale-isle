@@ -48,6 +48,12 @@
 
 ## [Unreleased] — 2026-11-28
 
+### Added（`ECO-18`+`ECO-19` Whale Knowledge / Whale Companion 能力包清单，`[SIMULATION]`）
+
+- **PACK 02 知识学习**：requires 三件全真实（knowledge-host 04A–D / memory-graph / strategy-notebook）→ ready 等级 e2e-host；五个缺口如实列 optional 带 hint——Envoy（owner 自装外部进程）、video-understanding MCP 与 ASR（**尚未立项**）、两个知识 Skill（ECO-14 后续批次）。不冒充「材料学习链路已可用」。
+- **PACK 03 角色陪伴**：复用度最高——12 项 requires（渲染三件套 / voice-runtime / character-core / life-runtime / memory-graph + 五个随包素材包）在素材登记后全 present → ready；整包等级按最小值 = simulation，**不许整包冒领 real-device**。氛围动作（ECO-15）/陪伴 Skill/工作伴随适配器列 optional 带 hint。
+- **验证**：`packs.spec` 17/17、catalog 全量 **90/90**、装配 7/7、`verify:gate` **8 过 / 0 跳过**。三包全部可解析、可在生态页显示；两包组合真机端到端未跑。
+
 ### Added（`ECO-08` 生态中心只读装配与 UI，`[SIMULATION]`）
 
 - **新建 `ecosystem-host.ts` 薄装配**：native（21）/ skill（SkillHost）/ asset（AssetRegistryV2）/ mod（随包 4 Mod）/ adapter（三泳道）五域进 `EcosystemCatalog`，`v2:ecosystem-snapshot` 单通道输出「组件 + pack 解析 + 类型计数 + 失败域」。目录层不做探活——实况连接态由各游戏面板展示，目录给存在性/许可/验证等级/依赖可用性。
