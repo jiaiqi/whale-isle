@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gemini 娘 V3.0 · 三套原创定妆候选并排对比</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f7f5f0; --card:#ffffff; --line:#e9e3d6; --line-soft:#f0ece3;
+  --ink:#14171e; --ink2:#3a4256; --muted:#7c7a72;
+  --violet:#8371ce; --violet-deep:#414c99; --gold:#c08b3a; --gold-soft:#eac36a;
+  --shadow:0 2px 8px rgba(0,0,0,.04); --shadow-lg:0 8px 28px -8px rgba(20,23,30,.14);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:'Outfit','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;
+  font-size:15px; line-height:1.6; -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1240px;margin:0 auto;padding:0 24px 96px}
+.mono{font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:-.01em}
+
+/* header */
+header{padding:56px 0 40px;border-bottom:1px solid var(--line);margin-bottom:44px}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--gold);font-weight:600;margin-bottom:18px
+}
+.eyebrow::before{content:"";width:22px;height:1px;background:var(--gold);opacity:.55}
+h1{
+  font-family:'DM Serif Display',serif;font-weight:400;font-size:36px;line-height:1.22;
+  letter-spacing:-.01em;margin-bottom:14px
+}
+h1 em{font-style:normal;color:var(--violet-deep)}
+.lede{color:var(--ink2);max-width:74ch;font-size:15px}
+.meta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+.chip{
+  background:#fff;border:1px solid var(--line);border-radius:999px;
+  padding:5px 13px;font-size:12.5px;color:var(--ink2);box-shadow:var(--shadow)
+}
+.chip b{color:var(--ink);font-weight:600}
+.chip.pass{border-color:#cfe3d8;background:#f4faf7;color:#2f6f5e}
+.chip.warn{border-color:#eeddc4;background:#fdf8ef;color:#a06a20}
+
+/* section */
+section{margin-bottom:52px}
+.sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:22px}
+.sec-num{
+  font-family:'DM Serif Display',serif;font-size:15px;color:#fff;background:var(--violet-deep);
+  width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;
+  transform:translateY(2px)
+}
+h2{font-family:'DM Serif Display',serif;font-weight:400;font-size:25px;letter-spacing:-.005em}
+.sec-note{color:var(--muted);font-size:13.5px;margin-left:auto;max-width:46ch;text-align:right}
+
+/* three-up comparison */
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.cand{
+  background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;
+  box-shadow:var(--shadow);transition:transform .2s,box-shadow .2s;display:flex;flex-direction:column
+}
+.cand:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg)}
+.cand-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line-soft)}
+.cand-badge{
+  width:30px;height:30px;border-radius:9px;background:var(--violet-deep);color:#fff;
+  display:grid;place-items:center;font-family:'DM Serif Display',serif;font-size:16px;flex:none
+}
+.cand h3{font-size:15px;font-weight:600;flex:1}
+.cand-tag{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+.figure{position:relative;background:#fdfcfa;padding:10px}
+.figure img{width:100%;display:block;border-radius:10px}
+figure figcaption{
+  padding:11px 16px 0;color:var(--muted);font-size:12.5px;line-height:1.55
+}
+
+/* annotation pins overlay */
+.figure.annotated{padding:0}
+.anno{position:relative}
+.anno img{border-radius:0}
+.pin{
+  position:absolute;width:26px;height:26px;border-radius:50%;
+  background:rgba(65,76,153,.94);color:#fff;border:2px solid #fff;
+  font-size:12px;font-weight:600;display:grid;place-items:center;
+  box-shadow:0 2px 8px rgba(20,23,30,.28);transform:translate(-50%,-50%)
+}
+.pin::after{
+  content:"";position:absolute;inset:-7px;border-radius:50%;
+  border:1.5px solid rgba(65,76,153,.35)
+}
+.legend{padding:12px 16px;border-top:1px solid var(--line-soft);display:grid;gap:7px}
+.leg-row{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:var(--ink2)}
+.leg-num{
+  width:19px;height:19px;border-radius:50%;background:var(--violet-deep);color:#fff;
+  font-size:11px;display:grid;place-items:center;flex:none;margin-top:1px
+}
+.leg-row b{color:var(--ink);font-weight:600}
+
+/* diff table */
+table{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);
+  border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+th,td{padding:13px 15px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line-soft);font-size:13.5px}
+thead th{background:#fbf9f5;font-size:11.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:600}
+thead th:first-child{width:118px}
+tbody tr:last-child td{border-bottom:none}
+td.dim{font-weight:600;color:var(--ink);background:#fbf9f5}
+td.v{color:var(--ink2)}
+td.v b{color:var(--violet-deep);font-weight:600}
+
+/* checklist */
+.checks{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.chk{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);
+  border-radius:11px;padding:11px 14px;box-shadow:var(--shadow)}
+.chk-ic{width:19px;height:19px;border-radius:50%;background:#eaf5ef;color:#2f6f5e;flex:none;
+  display:grid;place-items:center}
+.chk-ic svg{width:11px;height:11px}
+.chk span{font-size:13.5px;color:var(--ink2)}
+.chk span b{color:var(--ink);font-weight:600}
+
+/* baseline */
+.base-grid{display:grid;grid-template-columns:200px 1fr;gap:22px;align-items:start}
+.base-fig{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:var(--shadow)}
+.base-fig img{width:100%;display:block;border-radius:9px}
+.base-fig figcaption{font-size:11.5px;color:var(--muted);padding-top:9px;line-height:1.5}
+.base-body{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:var(--shadow)}
+.base-body h4{font-size:14px;margin-bottom:9px}
+.base-body p{font-size:13.5px;color:var(--ink2);margin-bottom:12px}
+.base-body ul{list-style:none;display:grid;gap:7px}
+.base-body li{font-size:13px;color:var(--ink2);padding-left:15px;position:relative}
+.base-body li::before{content:"";position:absolute;left:0;top:8px;width:5px;height:5px;border-radius:50%;background:var(--gold)}
+.verdict{
+  margin-top:14px;padding:12px 14px;border-radius:10px;background:#f4faf7;
+  border:1px solid #cfe3d8;font-size:13px;color:#2f6f5e
+}
+.verdict b{font-weight:600}
+.risk{margin-top:10px;padding:12px 14px;border-radius:10px;background:#fdf8ef;
+  border:1px solid #eeddc4;font-size:13px;color:#8a5f1e}
+
+/* next */
+.next{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.nx{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:var(--shadow)}
+.nx h4{font-size:13.5px;margin-bottom:7px;display:flex;align-items:center;gap:8px}
+.nx h4 svg{width:15px;height:15px;color:var(--violet-deep)}
+.nx p{font-size:13px;color:var(--ink2)}
+.nx.blocked{background:#fbfaf7}
+.nx.blocked h4 svg{color:var(--gold)}
+
+footer{border-top:1px solid var(--line);padding-top:22px;color:var(--muted);font-size:12.5px;
+  display:flex;flex-wrap:wrap;gap:8px 26px}
+
+@media (max-width:980px){
+  .three{grid-template-columns:1fr}
+  .checks,.next,.base-grid{grid-template-columns:1fr}
+  .sec-note{margin-left:0;text-align:left;max-width:none;margin-top:6px}
+  h1{font-size:28px}
+  .wrap{padding:0 16px 64px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Whale Isle · V2-P2-10 · 定妆锚点确认</div>
+  <h1>Gemini 娘（双子星灵）三套<em>原创定妆候选</em>并排对比</h1>
+  <p class="lede">
+    三套候选全部<strong>纯文本生成</strong>，未使用任何第三方角色图作为输入；均在 1024×1536 竖幅、纯暖白背景、2.5 头身下完整呈现头顶、猫耳、双丸子头、长发、猫尾、双手、裙摆与双脚。
+    差异集中在 Owner 指定的四个维度：<strong>脸型、发束结构、服装剪影、徽记饰品结构</strong>；其余九项核心特征完全一致。
+  </p>
+  <div class="meta-row">
+    <span class="chip">生成服务 <b>codex-imagegen</b>（免 Key 本机链路）</span>
+    <span class="chip">输入方式 <b>text-only</b></span>
+    <span class="chip">分辨率 <b>1024×1536 PNG ×3</b></span>
+    <span class="chip pass">门禁 <b>8 过 / 0 跳过</b></span>
+    <span class="chip">相似性审查 <b>distinct_enough</b></span>
+    <span class="chip warn">商用 <b>未授权 · 三开关 false</b></span>
+  </div>
+</header>
+
+<section>
+  <div class="sec-head">
+    <div class="sec-num">1</div>
+    <h2>并排总览</h2>
+    <div class="sec-note">点击任一候选卡片可在下方标注视图中聚焦对比</div>
+  </div>
+  <div class="three" id="overview"></div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <div class="sec-num">2</div>
+    <h2>差异标注</h2>
+    <div class="sec-note">标注点为该候选的独立设计部位，编号对应下方四项对照</div>
+  </div>
+  <div class="three" id="annotated"></div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <div class="sec-num">3</div>
+    <h2>四维设计对照</h2>
+    <div class="sec-note">同一维度下三套刻意拉开距离，避免「仅换色」式伪原创</div>
+  </div>
+  <table id="diffTable"></table>
+</section>
+
+<section>
+  <div class="sec-head">
+    <div class="sec-num">4</div>
+    <h2>核心特征核验</h2>
+    <div class="sec-note">九项核心特征在三套中均逐图核对通过</div>
+  </div>
+  <div class="checks" id="checks"></div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <div class="sec-num">5</div>
+    <h2>与已有 Gemini 形象的相似性基线</h2>
+    <div class="sec-note">基线仅用于审查，未作为生成输入</div>
+  </div>
+  <div class="base-grid">
+    <figure class="base-fig">
+      <img id="baselineImg" alt="crosspet Gemini 形象基线">
+      <figcaption>审查基线 · crosspet Gemini（CC BY-NC-SA 4.0，仓内随包素材）</figcaption>
+    </figure>
+    <div class="base-body">
+      <h4>审查结论</h4>
+      <p>
+        基线角色本身即为「紫发 + 猫耳 + 紫金异色瞳 + 星形发饰 + 蓬松尾」的猫系星海魔法少女，
+        与本角色共享的共性元素<strong>全部来自 Owner 明令不可删除的核心特征</strong>，不是本轮新增。
+      </p>
+      <ul>
+        <li>脸型：A 圆脸微尖 / B 方圆脸宽腮 / C 心形尖下巴，基线为单一圆润脸型</li>
+        <li>发束结构：三套分用环形编发 / 三股盘绕辫 / 扁平螺旋辫，基线无丸子头</li>
+        <li>服装剪影：A 燕尾 A 字 / B 高腰扇贝 / C 不对称后摆，基线为单层短裙 + 尾摆</li>
+        <li>徽记饰品：双星交轨双核体系贯穿发饰 / 胸前 / 腰间 / 靴侧，基线为单枚四角星发饰</li>
+        <li>构图用途：本轮为纯暖白背景无道具正装定妆，基线为带星空场景的插画</li>
+      </ul>
+      <div class="verdict"><b>Verdict：distinct_enough</b> — 四维均已独立化，判定为可区分的独立设计。</div>
+      <div class="risk">
+        <b>残余风险（待 Owner 拍板）</b>：共性元素的整体组合仍落在同类猫系星海魔法少女题材内。
+        因 Owner 规定核心特征不得删减，无法靠删减消除差异。商用路径为：① 取得权利人授权，或
+        ② 继续调整<strong>非核心</strong>视觉设计（配色排布 / 纹样 / 徽记几何 / 发型分区走向）。
+        在授权明确前，商用、直播、再分发三开关一律为 false。
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <div class="sec-num">6</div>
+    <h2>选定之后</h2>
+    <div class="sec-note">闸门未开前不会产生任何批量资源</div>
+  </div>
+  <div class="next">
+    <div class="nx">
+      <h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>选定后立即可做</h4>
+      <p>按 CrossPet 方法「只改一个明确变量再生成」做局部修订，产出最终定妆图并登记为唯一身份锚点；随后写入 Character Bible 实例并接入 CharacterRegistry（需补齐 WebM 资产包与 manifest）。</p>
+    </div>
+    <div class="nx blocked">
+      <h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>当前闸门（未开）</h4>
+      <p>Owner 确认正式定妆前，禁止三视图 / 12 表情 / 24 姿态 / WebM / Live2D / VRM 等大批量资源生产。另有两项待办：Gemini 名称商标与授权审查、本轮生成服务的条款留档。</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <span>提示词真源 · docs/v2/prompts/gemini-character-sheet.md</span>
+  <span>契约真源 · packages/shared-protocol/src/gemini-astral.ts</span>
+  <span>证据 · docs/v2/evidence/V2-P2-10-gemini-costume-candidates.md</span>
+  <span class="mono">commit bd0289c</span>
+</footer>
+
+</div>
+<script>
+const IMG = { a: "gemini-costume-candidate-a.png", b: "gemini-costume-candidate-b.png", c: "gemini-costume-candidate-c.png", baseline: "../../../../assets/pet-packs/crosspet/characters/gemini/portrait.webp" };
+const CANDS = [
+  { k:'a', name:'候选 A', tag:'Round & Swallowtail', variant:'宽 A 字裙 · 柔和圆脸',
+    face:'柔和圆脸，下巴微尖，眉眼上扬，笑起来眼睛弯',
+    hair:'精细环形编发丸子头，细金色星环发绳，发圈贴合头型',
+    outfit:'宽 A 字裙、前摆燕尾开衩；披肩垂至背中部；圆润大泡袖',
+    emblem:'柔和圆形胸针 + 椭圆轨道环，腰间双环扣略纤细',
+    pins:[['1',14,17],['2',50,29],['3',43,49],['4',50,63]] },
+  { k:'b', name:'候选 B', tag:'Angular & Structured', variant:'高腰扇贝裙 · 方圆脸',
+    face:'柔和方圆脸，腮线开阔，双眼更大更开，神情自信',
+    hair:'三股盘绕辫丸子头（更高更饱满），三股辫纹清晰可辨',
+    outfit:'紧凑高腰剪裁，双层扇贝短裙；短硬披肩过肘；小泡袖',
+    emblem:'锐角胸针 + 更厚重双环腰扣，金属线条更硬朗',
+    pins:[['1',14,16],['2',50,30],['3',43,51],['4',50,62]] },
+  { k:'c', name:'候选 C', tag:'Heart & Asymmetric', variant:'不对称下摆 · 心形脸',
+    face:'心形脸，尖下巴，眼睛极大，俏皮带一点自信',
+    hair:'扁平螺旋辫丸子头，辫面平铺、层次最细腻',
+    outfit:'不对称下摆（后长前短）；深 V 领 + 短披肩肩甲；窄袖带金线',
+    emblem:'纤细金线花丝徽记 + 金色弧线，最轻巧',
+    pins:[['1',14,16],['2',50,28],['3',43,50],['4',50,63]] },
+];
+const LEGEND = [
+  ['1','发束结构','丸子头编法与发绳'],
+  ['2','脸型 / 异色瞳','五官轮廓与紫金瞳位'],
+  ['3','双星交轨徽记','胸前徽章几何'],
+  ['4','服装剪影','裙型与披肩轮廓'],
+];
+const CHECKS = [
+  '蓝紫长发（根深空蓝紫 / 中星辰紫 / 尾浅星云紫 + 银紫高光）',
+  '双丸子头 + 细金星环发绳，与猫耳结构分离',
+  '异色瞳：观察者左紫 / 右金，<b>三套均未互换</b>',
+  '一对真实猫耳（内耳淡紫粉）',
+  '一条蓬松长猫尾（深蓝紫→浅银紫，尾端圆润）',
+  'AI 模型拟人世界观（星瞳感知 / 星图知识库等）',
+  '2.5 头身 Q 版比例',
+  '星空魔法少女服装（白上衣 / 星图领口 / 双层裙 / 蓝紫短靴）',
+  '精致日系萌系风格，轮廓可缩小辨识',
+];
+const DIFF = [
+  ['脸型','<b>柔和圆脸</b>，下巴微尖，眉眼上扬','<b>柔和方圆脸</b>，腮线开阔，双眼更大更开','<b>心形脸</b>，尖下巴，眼睛极大'],
+  ['发束结构','<b>精细环形编发</b>丸子头，细金星环发绳','<b>三股盘绕辫</b>丸子头，更高更饱满','<b>扁平螺旋辫</b>丸子头，辫面平铺'],
+  ['服装剪影','<b>宽 A 字裙</b> + 前摆燕尾开衩；披肩垂背；圆润泡袖','<b>紧凑高腰</b> + 双层扇贝短裙；短硬披肩过肘；小泡袖','<b>不对称下摆</b>（后长前短）；深 V 领 + 短披肩肩甲；窄袖'],
+  ['徽记饰品','<b>柔和圆形胸针</b> + 椭圆轨道环；腰扣纤细','<b>锐角胸针</b> + 厚重双环腰扣；线条硬朗','<b>纤细花丝徽记</b> + 金色弧线；最轻巧'],
+];
+const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+document.getElementById('overview').innerHTML = CANDS.map(c => `
+  <article class="cand" data-k="${c.k}">
+    <div class="cand-head">
+      <div class="cand-badge">${c.k.toUpperCase()}</div>
+      <h3>${c.name}</h3>
+      <span class="cand-tag">${c.variant}</span>
+    </div>
+    <figure class="figure"><img src="${IMG[c.k]}" alt="${c.name} 全身定妆候选"></figure>
+    <figcaption>${c.tag}</figcaption>
+  </article>`).join('');
+
+document.getElementById('annotated').innerHTML = CANDS.map(c => `
+  <article class="cand">
+    <div class="cand-head">
+      <div class="cand-badge">${c.k.toUpperCase()}</div>
+      <h3>${c.name}</h3>
+      <span class="cand-tag">差异标注</span>
+    </div>
+    <figure class="figure annotated">
+      <div class="anno">
+        <img src="${IMG[c.k]}" alt="${c.name} 差异标注">
+        ${c.pins.map(p => `<span class="pin" style="left:${p[1]}%;top:${p[2]}%">${p[0]}</span>`).join('')}
+      </div>
+    </figure>
+    <div class="legend">
+      ${LEGEND.map(l => `<div class="leg-row"><span class="leg-num">${l[0]}</span><span><b>${l[1]}</b> · ${c[['hair','face','emblem','outfit'][Number(l[0])-1]]}</span></div>`).join('')}
+    </div>
+  </article>`).join('');
+
+document.getElementById('diffTable').innerHTML =
+  `<thead><tr><th>维度</th><th>候选 A</th><th>候选 B</th><th>候选 C</th></tr></thead><tbody>` +
+  DIFF.map(r => `<tr><td class="dim">${r[0]}</td><td class="v">${r[1]}</td><td class="v">${r[2]}</td><td class="v">${r[3]}</td></tr>`).join('') +
+  '</tbody>';
+
+document.getElementById('checks').innerHTML = CHECKS.map(c => `
+  <div class="chk">
+    <span class="chk-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></span>
+    <span>${c}</span>
+  </div>`).join('');
+
+document.getElementById('baselineImg').src = IMG.baseline;
+</script>
+</body>
+</html>
