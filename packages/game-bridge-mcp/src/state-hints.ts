@@ -374,6 +374,14 @@ export function extractEnvironmentHints(
     urgent.push(`设备是空的不是缺料：interact 要带 item，如 {"x":${emptyMachine[1]},"y":${emptyMachine[2]},"item":"铜矿石"}（熔炉还需背包里有煤炭）；不带 item 再按多少次都是同一句`);
   }
 
+  // 真机 2026-11-28 冬2 17:50：状态提示「地上有 2 处扭动的蚯蚓…要用锄头挖：use_tool tool=hoe x= y」，
+  // 模型直接 use_tool(hoe, 19,89)（人在 (10,86)，隔着好几个格），回执「目标从“空地”变为“空地”」——
+  // BWF 的 use_tool 是**原地挥动**，不负责走过去，隔远了就是空挥耗体力。
+  const artifactHint = /地上有\s*\d+\s*处扭动的[“"]?蚯蚓/.test(stateRaw);
+  if (artifactHint) {
+    urgent.push('要挖的蚯蚓/远古斑点得先 move_to 到它**相邻格**，再 use_tool({"tool":"hoe","x":..,"y":..})；隔着好几格直接 use_tool 会空挥（回执是「空地变空地」）且照样耗体力');
+  }
+
   if (/地点：Farm\b/.test(stateRaw)) {
     const farm = parseFarmSummary(stateRaw);
     const isWinter = /时间：第\d+年冬\d+日/.test(stateRaw);

@@ -71,6 +71,19 @@ describe('extractEnvironmentHints', () => {
     expect(extractEnvironmentHints(STATE, 10 * 60, [roomy])).not.toContain('已满');
   });
 
+  it('状态里有扭动的蚯蚓时，明说要先走到相邻格再 use_tool（冬2 17:50）', () => {
+    const s = `时间：第1年冬2日 17:50（Tue），天气：雪
+金钱：4302g  体力：152/270  生命：100/100
+## 位置
+地点：Town (10,86)
+地上有 2 处扭动的“蚯蚓”（远古斑点/种子点，能挖出古物、种子），不算采集品，要用锄头挖：使用工具（use_tool）tool=hoe`;
+    const hints = extractEnvironmentHints(s, 17 * 60 + 50, []);
+    expect(hints).toContain('相邻格');
+    expect(hints).toContain('空挥');
+    // 没有蚯蚓时不出现
+    expect(extractEnvironmentHints(STATE, 10 * 60, [])).not.toContain('空挥');
+  });
+
   it('冬季在农场：明说户外不能开垦也不能播种（冬1 06:00）', () => {
     const winter = `时间：第1年冬1日 06:00（Mon），天气：晴
 金钱：4302g  体力：270/270  生命：100/100
