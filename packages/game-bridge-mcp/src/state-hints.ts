@@ -647,6 +647,20 @@ export function extractEnvironmentHints(
     }
   }
 
+  // 真机 2026-11-28 冬12 16:25 / 16:25:53：模型两次 interact 打开马尔赛罗书摊、
+  // 每次紧接着 close_menu，一次都没买（钱只剩 7g 而书最低 3000g）。
+  // 每次开合实测耗 20–40 分钟游戏时间，且回执**在打开时就已经写明「你的钱：7g」
+  // 与每本书的单价**——不需要打开才知道买不起。这里把这条成本说清楚。
+  if (/商店界面[（(][^）)]{1,24}[）)][^\n]{0,40}你的钱[：:]\s*(\d+)\s*g/.test(last3Receipts)) {
+    const shopMoney = /商店界面[（(][^）)]{1,24}[）)][^\n]{0,40}你的钱[：:]\s*(\d+)\s*g/.exec(last3Receipts);
+    const cheapest = /\n\s*\d+:\s*[^\n]{1,24}?\s(\d{3,6})g/.exec(last3Receipts);
+    const price = cheapest?.[1] === undefined ? null : Number(cheapest[1]);
+    const cash = shopMoney?.[1] === undefined ? null : Number(shopMoney[1]);
+    if (cash !== null && price !== null && cash < price) {
+      urgent.unshift(`这家店里最便宜的一件要 ${price}g，而你只有 ${cash}g：打开商店白耗时间（每次开合实测 20–40 分钟游戏时间），不用打开也知道买不起。想买东西先去弄钱（出货/交任务/捐博物馆），或者干脆别进这家店`);
+    }
+  }
+
   if (/可以捐给博物馆/.test(stateRaw)) {
     normal.push('有可捐矿物/古物（08:00-18:00 可 donate_museum）');
   }

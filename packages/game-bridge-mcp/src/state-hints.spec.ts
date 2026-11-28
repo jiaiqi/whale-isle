@@ -25,6 +25,24 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('背包只剩 2 个空位');
   });
 
+  it('商店里最便宜的也买不起 → 说明开商店是白耗时间（真机 2026-11-28 冬12 书摊开合 2 次）', () => {
+    const stateRaw = '时间：第1年冬12日 16:26（Fri）\n## 位置\n地点：Town\n金钱：7g';
+    const receipts = [
+      'COMPLETED interact: 成功：交互后打开了界面：当前界面：商店界面（Bookseller）。你的钱：7g。用 buy 购买、sell 出售、close_menu 离开。商品：\n  0: 樵夫周刊 10000g 库存1\n  1: 采矿月刊 5000g 库存1\n  5: 价格目录 3000g',
+    ];
+    const hints = extractEnvironmentHints(stateRaw, 16 * 60 + 26, receipts);
+    expect(hints).toContain('买不起');
+    expect(hints).toContain('7g');
+    expect(hints).toContain('白耗时间');
+    // 钱够买最便宜那件时不该出现（回执里的「你的钱」也要同步改成够花）
+    const rich = extractEnvironmentHints(
+      stateRaw.replace('金钱：7g', '金钱：20000g'),
+      16 * 60 + 26,
+      [receipts[0]!.replace('你的钱：7g', '你的钱：20000g')],
+    );
+    expect(rich).not.toContain('白耗时间');
+  });
+
   it('一笔花掉绝大部分现金时点明现金见底（真机 2026-11-28 冬12 16:17 买书 3000g）', () => {
     const stateRaw = '时间：第1年冬12日 16:20（Fri）\n## 位置\n地点：ArchaeologyHouse\n金钱：7g';
     const receipts = ['COMPLETED buy: 成功：买了 1 个 价格目录，花费 3000g，剩余 7g'];
