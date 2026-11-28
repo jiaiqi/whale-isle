@@ -1233,6 +1233,9 @@ describe('V2-P4-01：长期记忆与知识库检索注入 LlmPlanner', () => {
     expect(prompts).toHaveLength(2);
     expect(prompts[0]).toContain('已实测知识与避坑清单');
     expect(prompts[0]).toContain('长期经验与主人记忆');
+    // 晨间编排就要看得到开店时间：真机 2026-11-28 秋9/秋10 连续两天把牧场排在 06:00-07:40
+    expect(prompts[0]).toContain('常去店铺营业时间');
+    expect(prompts[0]).toContain('AnimalShop 09:00-18:00');
     expect(prompts[1]).toContain('之前在 Farm 捡到过韭葱');
     expect(prompts[1]).toContain('[已晋升 90%] Farm');
     expect(planner.debugSnapshot()['retrieval']).toEqual({ memoryConfigured: true, knowledgeConfigured: true });
@@ -1274,6 +1277,8 @@ describe('V2-P4-01：长期记忆与知识库检索注入 LlmPlanner', () => {
       effectiveFreeSlots: 8,
     });
     expect(spMessages[0]?.content).not.toContain('say,');
+    // 单人存档里 set_mode 必然失败（真机 2026-11-28 秋9：「只有联机时才有联机模式」），不该出现在候选里
+    expect(spMessages[0]?.content).not.toContain('set_mode');
 
     const mpMessages = buildAutonomousDecisionMessages({
       state: { ...state(), raw: `${state().raw}\n模式：联机` },
@@ -1290,6 +1295,7 @@ describe('V2-P4-01：长期记忆与知识库检索注入 LlmPlanner', () => {
       effectiveFreeSlots: 8,
     });
     expect(mpMessages[0]?.content).toContain(', say,');
+    expect(mpMessages[0]?.content).toContain('set_mode');
 
     // StrategyNotebook 跨日近似表述去重合并，防止 56 天泛滥同义心得，同时不误合并不同作物策略
     const nb = new StrategyNotebook();

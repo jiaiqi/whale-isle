@@ -69,6 +69,26 @@ export function isSeasonEndDay(season: string, day: number): boolean {
 }
 
 /**
+ * 常去店铺的常年营业时间（客观事实，不是玩法规定）。
+ *
+ * 真机 2026-11-28 秋9/秋10：晨间计划连续两天把「去玛妮牧场」排在 06:00–07:40，
+ * 到门口被回执劝回，一天白跑两趟。晨间编排时就该看得到这几家的开门时间。
+ */
+const SHOP_HOURS: ReadonlyArray<{ name: string; hours: string; note?: string }> = [
+  { name: '皮埃尔杂货店 SeedShop', hours: '09:00-17:00', note: '周三休息' },
+  { name: '玛妮牧场 AnimalShop', hours: '09:00-18:00' },
+  { name: '铁匠铺 Blacksmith', hours: '09:00-16:00' },
+  { name: '威利鱼店 FishShop', hours: '09:00-17:00' },
+  { name: '木匠店 ScienceHouse', hours: '09:00-17:00' },
+  { name: '星之果实酒吧 Saloon', hours: '12:00-00:00' },
+];
+
+export function shopHoursLine(): string {
+  const body = SHOP_HOURS.map((s) => `${s.name} ${s.hours}${s.note === undefined ? '' : `（${s.note}）`}`).join('；');
+  return `- 常去店铺营业时间（节日当天多数组店关门）：${body}`;
+}
+
+/**
  * 汇总「今日安排事实」段落；无任何事实时返回空串（不塞空标题）。
  */
 export function buildTodayScheduleFacts(input: {

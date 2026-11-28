@@ -13,6 +13,7 @@ import {
 } from '@workbench/shared-protocol';
 import { cleanItemName, inventoryTexts, type GameStateSnapshot } from './planner';
 import { parsePlanUpdate, type DayPlanUpdate } from './day-plan';
+import { shopHoursLine } from './today-schedule';
 import { InsightVerdictSchema, type LlmInsightDraft } from './strategy-notebook';
 
 /** 根据当前游戏局面拼出长期记忆检索查询（Generative Agents 相关性检索前置）。 */
@@ -891,6 +892,8 @@ export function buildMorningPlanMessages(params: {
     params.longTermMemoryText?.trim() ? `## 长期经验与主人记忆（历史回顾，仅供参考）\n${params.longTermMemoryText.trim()}` : '',
     params.tomorrowHint !== undefined && params.tomorrowHint.trim() !== '' ? `昨日复盘给今天的建议：${params.tomorrowHint.trim()}` : '',
     params.todayFacts !== undefined && params.todayFacts.trim() !== '' ? params.todayFacts.trim() : '',
+    // 常去店铺的营业时间：晨间编排时就要看得到，别把「06:00 去牧场」排进计划（真机 2026-11-28 秋9/秋10）。
+    shopHoursLine(),
   ].filter((x) => x !== '');
   const system = `${persona}，此刻你正在替主人全自动游玩《星露谷物语》。
 新的一天刚起床（${params.state.season}${params.state.day}日），请根据当前季节/季末、日期、天气（下雨/绿雨不用浇水）、节日、金钱、体力与矿石储备、攻略与经验心得，自主制定今天的游玩计划（2～5 条目标 + 理由 + 今日心情）。
@@ -928,7 +931,11 @@ export function buildAutonomousDecisionMessages(
   params: DecisionPromptParams,
 ): Array<{ role: 'system' | 'user' | 'assistant'; content: string }> {
   const isMultiplayer = /联机|多人|farmhand|multiplayer/i.test(params.state.raw);
-  const displayedAllowedTools = [...params.allowedTools].filter((t) => t !== 'say' || isMultiplayer);
+  // say 只在联机有意义；set_mode 在单人存档里必然失败（真机 2026-11-28 秋9：「只有联机时才有联机模式」），
+  // 这类「能力不存在」的工具不必摆进候选，省掉一整轮无效调用。
+  const displayedAllowedTools = [...params.allowedTools].filter(
+    (t) => isMultiplayer || (t !== 'say' && t !== 'set_mode'),
+  );
   const persona = params.personaPrompt?.trim() || '你是「小鲸」——一条住在主人桌面上的傲娇干饭蓝鲸女仆';
   const system = `${persona}，此刻你正在替主人全自动游玩《星露谷物语》。
 你拥有完全的自主决策权：每天干什么、先做什么后做什么、要不要采纳攻略或主人的普通建议，全部由你结合当前游戏状态、性格与经验自己决定。

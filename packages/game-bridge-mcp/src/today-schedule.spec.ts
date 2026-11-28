@@ -5,7 +5,9 @@ import {
   parseActionableQuests,
   parseTodayBirthday,
   parseTodayFestival,
+  shopHoursLine,
 } from './today-schedule';
+import { buildMorningPlanMessages } from './llm-prompt';
 
 const RAW = `时间：第1年夏28日 06:00（Sun），天气：晴，明天天气：晴
 金钱：771g  体力：263/270  生命：120/120  今日运气：+0.09
@@ -62,5 +64,25 @@ describe('今日安排事实（V2-P4-01）', () => {
     expect(isSeasonEndDay('夏', 27)).toBe(false);
     expect(isSeasonEndDay('夏', 28)).toBe(true);
     expect(isSeasonEndDay('秋', 28)).toBe(true);
+  });
+
+  it('晨间计划 prompt 带上常去店铺营业时间（真机秋9/秋10 提前去牧场的教训）', () => {
+    const line = shopHoursLine();
+    expect(line).toContain('AnimalShop 09:00-18:00');
+    expect(line).toContain('SeedShop 09:00-17:00');
+    expect(line).toContain('周三休息');
+
+    const messages = buildMorningPlanMessages({
+      state: {
+        raw: RAW, season: '夏', day: 28, weather: '晴', location: 'FarmHouse',
+        clockMinutes: 6 * 60, gameClock: '第1年夏28日 06:00', money: 771,
+        stamina: 263, staminaMax: 270, health: 120, healthMax: 120,
+        freeSlots: 8, menu: '无（可以自由行动）',
+        posX: 4, posY: 9, birthday: null, festival: '月光水母之舞',
+      },
+      guidesHint: '',
+    });
+    expect(messages[0]?.content).toContain('常去店铺营业时间');
+    expect(messages[0]?.content).toContain('Saloon 12:00-00:00');
   });
 });

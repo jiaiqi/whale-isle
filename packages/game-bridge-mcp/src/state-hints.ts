@@ -387,7 +387,10 @@ export function extractEnvironmentHints(
     } else if (weekday === 3 && clockMinutes >= 8 * 60 && clockMinutes < 22 * 60) {
       normal.push('今天周三皮埃尔杂货店歇业，买种子改去 JojaMart（09:00-23:00）');
     } else if (clockMinutes < 9 * 60) {
-      normal.push(`现在 ${clockLabel(clockMinutes)}，鱼店和皮埃尔 09:00 才开门，别白跑`);
+      // 真机 2026-11-28 秋9 07:40 / 秋10 06:00：连续两天提前出发去玛妮牧场，
+      // 回执已写明「09:00-18:00，还要 80/180 分钟才开」，模型仍当天又跑一次。
+      // 这里把镇上几家 09:00 开门的店一起点明（只陈述营业时间，不指定该做什么）。
+      normal.push(`现在 ${clockLabel(clockMinutes)}，鱼店、皮埃尔、玛妮牧场（AnimalShop）都要 09:00 才开门，别白跑`);
     } else if (clockMinutes >= 17 * 60) {
       normal.push(`现在 ${clockLabel(clockMinutes)}，鱼店和皮埃尔 17:00 已打烊，别白跑`);
     }
