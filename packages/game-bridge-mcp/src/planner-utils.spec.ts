@@ -108,6 +108,24 @@ describe('背包解析工具的边界分支', () => {
     expect(hasFishingRod(bag('1: 竹鱼竿'))).toBe(true);
     expect(hasFishingRod(bag('1: 锄头'))).toBe(false);
     expect(hasFishingRod('## 状态\n没有背包段')).toBeNull();
+    // 真机 2026-11-28 秋22：get_state 里出现两个 `## 背包` 段，第一个是空壳、
+    // 第二个才是真物品。只看第一个会把「有鱼竿」误判成「没有鱼竿」。
+    const doubleBag = [
+      '## 背包（序号: 物品）',
+      '背包空位：12 个（共 24 格）',
+      '',
+      '## 穿戴',
+      '（省略）',
+      '',
+      '## 背包（序号: 物品）',
+      '1: 竹鱼竿',
+      '2: 锄头',
+      '背包空位：12 个（共 24 格）',
+    ].join('\n');
+    expect(hasFishingRod(doubleBag)).toBe(true);
+    // 只有空壳段 → 未知，不能判成「没有鱼竿」
+    const shellOnly = '## 背包（序号: 物品）\n背包空位：12 个（共 24 格）';
+    expect(hasFishingRod(shellOnly)).toBeNull();
   });
 
   it('parseBackpackUpgrade / findBuyBackpackSpot：能解析、缺信息时返回 null', () => {

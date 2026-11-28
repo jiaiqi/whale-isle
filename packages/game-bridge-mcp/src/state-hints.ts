@@ -9,9 +9,25 @@ import { canPlantBeforeSeasonEnd, formatCropEconomics, SEED_TABLE } from './seed
 
 const MAX_HINTS_CHARS = 240;
 
+/**
+ * 取背包段内容。
+ *
+ * 真机 2026-11-28 秋22：BWF 的 `get_state` 会在同一份文本里输出**两个** `## 背包（序号: 物品）` 段——
+ * 第一个是空壳（只有一行「背包空位：N 个」），第二个才是真正的物品列表。
+ * 原实现只取第一个匹配，于是拿到空串：`listEdibleNames` / `listHealingNames` 全返回空，
+ * 提示就说「背包里没有能吃的东西」，而模型随后真去 `eat({"item":"树液"})`（树液本来就不能吃）。
+ * 改为取**最后一个非空**的背包段（从后往前找，跳过只有「背包空位」的空壳）。
+ */
 function backpackSection(raw: string): string | null {
-  const match = /## 背包[^\n]*\n([\s\S]*?)(?=\n## |\n\n|$)/.exec(raw);
-  return match?.[1] ?? null;
+  const re = /## 背包[^\n]*\n([\s\S]*?)(?=\n## |\n\n|$)/g;
+  let best: string | null = null;
+  for (const m of raw.matchAll(re)) {
+    const body = m[1] ?? '';
+    // 有「序号: 物品」形态的行才算真背包内容；只有「背包空位」的是空壳
+    if (/^\s*\d+:\s*\S/m.test(body)) best = body;
+    else if (best === null && /背包空位/.test(body)) best = body;
+  }
+  return best;
 }
 
 /** 背包里的种子堆（T-M6-69 规则日程的「种子数」前置检查） */

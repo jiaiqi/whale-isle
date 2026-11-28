@@ -408,12 +408,22 @@ const SURVIVAL_TOOLS: ReadonlySet<string> = new Set([
  * 2026-11-24 真机：夏2日 Beach 没鱼竿仍反复 fish，靠这条前置检查在规则侧直接转采集。
  */
 export function hasFishingRod(raw: string): boolean | null {
-  const bagStart = raw.indexOf('## 背包');
-  if (bagStart < 0) return null;
-  const rest = raw.slice(bagStart + 4);
-  const nextSection = rest.indexOf('\n## ');
-  const bag = nextSection < 0 ? rest : rest.slice(0, nextSection);
-  return /鱼竿|钓竿|Rod/i.test(bag);
+  // 真机 2026-11-28 秋22：BWF 的 get_state 里会出现**两个** `## 背包（序号: 物品）` 段——
+  // 第一个是空壳（只有「背包空位：N 个」），第二个才是真正的物品列表。
+  // 原来只看第一个，会把「背包里有鱼竿」误判成「没有鱼竿」，进而把钓鱼日程错误跳过。
+  // 这里扫所有背包段，任一段有鱼竿就算有。
+  const re = /## 背包[^\n]*\n([\s\S]*?)(?=\n## |\n\n|$)/g;
+  let sawSection = false;
+  let sawBody = false;
+  for (const m of raw.matchAll(re)) {
+    sawSection = true;
+    const body = m[1] ?? '';
+    if (/鱼竿|钓竿|Rod/i.test(body)) return true;
+    if (/^\s*\d+:\s*\S/m.test(body)) sawBody = true;
+  }
+  // 没有任何背包段 → 未知；有段但都没物品行 → 也按未知（不阻断日程，避免空壳段造成误判）
+  if (!sawSection || !sawBody) return null;
+  return false;
 }
 
 /** 对话框/菜单优先处理表（BWF 语义：有界面时其他动作会被拒绝） */
