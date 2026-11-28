@@ -966,12 +966,37 @@ export function extractEnvironmentHints(
   // 只要（a）回执说过这件东西不在背包，（b）当前状态里的背包段确实没有它，
   // 这条就是确定性事实，不必等第二次。
   // ⚠️ 必须有背包段才算「确实没有」：bag === null 表示**未知**，不能用「没找到」冒充「没有」。
+  // ⚠️ 顺序很重要：mustFacts 按加入顺序拼接、240 字预算先到先得。
+  // 「刚从箱子取出来又不在背包」这条讲的是**能做成**（补一步 take_items 就行），
+  // 「已确认不在背包」讲的是**该放弃**。能做成的那条必须排在前面 —— 顺序反了，
+  // 模型只会看到「放弃」，而它本来只差一步。
+  const tookThenMissed: string[] = [];
+  const window10 = recentReceipts.slice(-10);
   for (const [item, times] of bagMissHits) {
-    if (times === 1 && bag !== null && !inBag(item)) {
-      mustFacts.push(`回执说「${item}」不在背包，状态里的背包段也确实没有它：这件东西现在拿不到。计划里如果挂着它，先 planUpdate.remove 或标「本周做不到」并写 why；要用得先去箱子/商店/种植拿到`);
-      break;
+    if (times !== 1) continue;
+    const tookIt = window10.some((r) => {
+      const m = /take_items[\s\S]{0,180}?从箱子取出[：:][\s\S]{0,180}/.exec(r);
+      return m !== null && m[0].includes(item);
+    });
+    if (tookIt && !inBag(item)) tookThenMissed.push(item);
+  }
+  if (tookThenMissed.length > 0) {
+    mustFacts.push(`「${tookThenMissed[0]}」刚从箱子取出来过、现在又不在背包（多半是 tidy_backpack 又收回去 / 或取出时被别的格子挤掉）：要送/要交之前先确认它还在背包里，不在就再 take_items 一次，别直接 give_gift`);
+  }
+  // 只有「没有刚从箱子取出」这条线索时，才劝它放弃
+  if (tookThenMissed.length === 0) {
+    for (const [item, times] of bagMissHits) {
+      if (times === 1 && bag !== null && !inBag(item)) {
+        mustFacts.push(`回执说「${item}」不在背包，状态里的背包段也确实没有它：这件东西现在拿不到。计划里如果挂着它，先 planUpdate.remove 或标「本周做不到」并写 why；要用得先去箱子/商店/种植拿到`);
+        break;
+      }
     }
   }
+
+  // 真机 2026-11-29 第2年春6 17:30 的现场：当日 PLAN 第一条明确写着
+  // 「箱子里翻甜瓜/啤酒/花椰菜/辣椒交任务」，而模型直接 `give_gift(花椰菜)`
+  // → 「背包里没有可以送人的“花椰菜”」。**它不是不知道要翻箱子，是漏了那一步。**
+  // 上面两条「不在背包」的提示都会劝它放弃，而这里恰恰是**能做成**的。
   if (/(?:箱子里没有符合的东西|哪个箱子里都没有)/.test(last3Receipts)) {
     normal.push('多箱查找先 list_chests({}) 看全览坐标；1.6工具名 喷壶/十字镐/竹鱼竿');
   }

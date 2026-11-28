@@ -535,6 +535,24 @@ describe('extractEnvironmentHints', () => {
     expect(extractEnvironmentHints('', Number.NaN, [])).toBe('');
   });
 
+  it('刚从箱子取出又不在背包 → 说「补一步 take_items」，不劝放弃（春6 17:30 花椰菜）', () => {
+    const state = '时间：第2年春6日 17:30\n金钱：722g  体力：200/270  生命：120/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 石头\n2: 沙丁鱼\n背包空位：4 个（共 24 格）';
+    const hints = extractEnvironmentHints(state, 17 * 60 + 30, [
+      'COMPLETED take_items: 成功：从箱子取出：花椰菜x1。箱子里（20/36 格）：甜瓜x2、啤酒x3',
+      'FAILED give_gift: 失败：背包里没有可以送人的“花椰菜”',
+    ]);
+    // 能做成的那条必须在前（补 take_items），而不是「该放弃」
+    expect(hints).toContain('刚从箱子取出来过');
+    expect(hints).toContain('再 take_items 一次');
+    expect(hints).not.toContain('现在拿不到');
+    // 没取过 → 走「该放弃」那条
+    const noTook = extractEnvironmentHints(state, 17 * 60 + 30, [
+      'FAILED give_gift: 失败：背包里没有可以送人的“花椰菜”',
+    ]);
+    expect(noTook).toContain('现在拿不到');
+    expect(noTook).not.toContain('刚从箱子取出来过');
+  });
+
   it('「走不到(X,Y) 旁边」点名坐标，别第二天再去同一格（春5–春6 两次 13,7）', () => {
     const state = '时间：第2年春6日 12:00\n金钱：722g  体力：200/270  生命：120/120\n## 位置\n地点：AnimalShop\n## 背包（序号: 物品）\n1: 斧头\n背包空位：8 个（共 24 格）';
     const hints = extractEnvironmentHints(state, 12 * 60, [
