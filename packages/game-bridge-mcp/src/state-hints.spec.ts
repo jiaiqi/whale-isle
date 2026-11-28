@@ -119,6 +119,26 @@ describe('extractEnvironmentHints', () => {
     ])).not.toContain('跳到节日结束');
   });
 
+  it('同一件礼物被同一人拒收 ≥2 次要点明「再送还是同一结果」（冬28 2.5 小时内 3 次）', () => {
+    const hints = extractEnvironmentHints('时间：第1年冬28日 09:20（Wed）', 9 * 60 + 20, [
+      'FAILED give_gift: 失败：乔迪不喜欢花椰菜种子，送了好感会掉 20 点，没有送。背包里可以换：喜欢：紫水晶。真要这么做就再调用一次并传 force=true',
+      'FAILED give_gift: 失败：乔迪不喜欢花椰菜种子，送了好感会掉 20 点，没有送。背包里可以换：喜欢：紫水晶。真要这么做就再调用一次并传 force=true',
+    ]);
+    expect(hints).toContain('乔迪');
+    expect(hints).toContain('花椰菜种子');
+    expect(hints).toContain('2 次拒收');
+    expect(hints).toContain('紫水晶');
+    // 只拒 1 次不提示（单次探测不写规则）
+    expect(extractEnvironmentHints('时间：第1年冬28日 09:20', 9 * 60 + 20, [
+      'FAILED give_gift: 失败：乔迪不喜欢花椰菜种子，送了好感会掉 20 点，没有送。',
+    ])).not.toContain('次拒收');
+    // 不同 NPC 各 1 次不归并
+    expect(extractEnvironmentHints('时间：第1年冬28日 09:20', 9 * 60 + 20, [
+      'FAILED give_gift: 失败：乔迪不喜欢花椰菜种子，送了好感会掉 20 点，没有送。',
+      'FAILED give_gift: 失败：阿比盖尔不喜欢花椰菜种子，送了好感会掉 20 点，没有送。',
+    ])).not.toContain('次拒收');
+  });
+
   it('冬25 信件写明「神秘朋友」时要摊出名字（晨间计划送错对象）', () => {
     const mail = 'COMPLETED read_mail: 成功：读了 1 封信：\n1. 信件：亲爱的小鲸（蓝鲸女仆）： …我们有一项好玩的传统 "秘密礼物交换"，每个人都会随机分配到一位朋友。… 今年，你的“神秘朋友”是: 艾利欧特  别告诉任何人哦！宴会在 25 号的 9 点到 2 点，在镇上的广场举行。';
     const hints = extractEnvironmentHints('时间：第1年冬25日 08:20（Mon）', 8 * 60 + 20, [mail]);

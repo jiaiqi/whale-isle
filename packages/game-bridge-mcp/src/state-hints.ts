@@ -520,6 +520,34 @@ export function extractEnvironmentHints(
     }
   }
 
+  // 真机 2026-11-29 冬28（同一构建第二轮）：07:00 与 09:20 两次 give_gift 都被拒
+  // 「乔迪不喜欢花椰菜种子，送了好感会掉 20 点，没有送。背包里可以换：喜欢：紫水晶」，
+  // 09:30 第三次才撞「今天已经给他送过礼了」。同一件被拒的东西在 2.5 小时内撞了 3 次。
+  //
+  // 判据：同 NPC + 同物品的「不喜欢」拒绝是**确定性事实**（偏好不会因为再试一次而变），
+  // 所以按 §20 判据一做成即时提示，且把回执已给出的偏好一并摊开（不指定该送什么）。
+  const disliked = new Map<string, { npc: string; item: string; liked: string; times: number }>();
+  for (const receipt of recentReceipts.slice(-10)) {
+    const m = /([^\s：:，。]{1,12})\s*不喜欢\s*([^\s，。]{1,20})[，,][^\n]{0,40}?没有送/.exec(receipt);
+    if (m === null) continue;
+    const npc = m[1] ?? '';
+    const item = m[2] ?? '';
+    if (npc === '' || item === '') continue;
+    const liked = /背包里可以换[：:]\s*喜欢[：:]\s*([^\n。]{1,30})/.exec(receipt)?.[1]?.trim() ?? '';
+    const key = `${npc}\u0000${item}`;
+    const prev = disliked.get(key);
+    disliked.set(key, { npc, item, liked: liked !== '' ? liked : (prev?.liked ?? ''), times: (prev?.times ?? 0) + 1 });
+  }
+  for (const { npc, item, liked, times } of disliked.values()) {
+    if (times >= 2) {
+      const hint = liked !== ''
+        ? `「${npc}」已经 ${times} 次拒收「${item}」（回执说他不喜欢）：再送还是同一结果，这个礼物作废。回执给出他喜欢「${liked}」——要么换这件，要么先 gift_info 查清楚再送`
+        : `「${npc}」已经 ${times} 次拒收「${item}」（回执说他不喜欢）：再送还是同一结果，先换别的礼物或 gift_info 查他喜欢什么`;
+      mustFacts.push(hint);
+      break;
+    }
+  }
+
   // 真机 2026-11-28 冬15 08:00–08:50：模型传 give_gift({"npc":"乔迪","item":"花椰菜"})，
   // 回执却是「送给 乔迪 一个 **花椰菜种子**（他不喜欢），好感 -20」——它要送的是**交任务用的
   // 花椰菜**，实际送出的是**花椰菜种子**。
