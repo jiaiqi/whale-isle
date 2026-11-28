@@ -14,6 +14,10 @@ describe('repeat-guard（重复执行防护）', () => {
   it('参数签名与键序无关，undefined 键被忽略', () => {
     expect(stableArgsKey({ x: 69, y: 16 })).toBe(stableArgsKey({ y: 16, x: 69 }));
     expect(stableArgsKey({ x: 69, y: undefined })).toBe(stableArgsKey({ x: 69 }));
+    // 无参数调用的两种写法必须等价（undefined 与 {}），否则同一动作会被判成两个签名
+    expect(stableArgsKey(undefined)).toBe('{}');
+    expect(stableArgsKey({})).toBe('{}');
+    expect(stableArgsKey({ a: null, b: 1 })).toBe(stableArgsKey({ b: 1 }));
     expect(actionSignature('take_items', { x: 69, y: 16 })).toBe(actionSignature('take_items', { y: 16, x: 69 }));
     expect(actionSignature('take_items', { x: 69, y: 16 })).not.toBe(actionSignature('take_items', { x: 70, y: 16 }));
   });

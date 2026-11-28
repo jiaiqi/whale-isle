@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import { buildSameBlockerSection, detectBlocker, SAME_BLOCKER_ALERT_COUNT } from './same-blocker';
+
+/** 真机 2026-11-28 秋15 09:40 的原始回执序列（一分钟内连撞 5 次，工具与坐标都不同）。 */
+const FALL15 = [
+  'FAILED interact: 失败：走不到(13,7) 旁边（路上的杂草石头清掉了也过不去）',
+  'FAILED move_to: 失败：找不到通往(13,9)的路（要穿过玛妮的房门，得先和玛妮有 2 心好感才能进）',
+  'FAILED move_to: 失败：找不到通往(13,8)的路（要穿过玛妮的房门，得先和玛妮有 2 心好感才能进）',
+  'FAILED give_gift: 失败：背包里没有可以送人的“幸运紫色短裤”。背包里能用的有：甜豌豆、石头',
+  'FAILED interact: 失败：走不到(13,7) 旁边（路上的杂草石头清掉了也过不去）',
+];
+
+describe('same-blocker（同一门槛被换着方法反复撞）', () => {
+  it('认得出好感门槛，并取到 npc 名', () => {
+    const hit = detectBlocker('move_to', '失败：找不到通往(13,9)的路（要穿过玛妮的房门，得先和玛妮有 2 心好感才能进）');
+    expect(hit?.kind).toBe('好感门槛');
+    expect(hit?.key).toBe('玛妮');
+  });
+
+  it('认得出「清障后仍走不到」的房间不可达，并取到坐标', () => {
+    const hit = detectBlocker('interact', '失败：走不到(13,7) 旁边（路上的杂草石头清掉了也过不去）');
+    expect(hit?.kind).toBe('房间不可达');
+    expect(hit?.key).toBe('(13,7)');
+  });
+
+  it('认得出「物品根本不在背包」', () => {
+    const hit = detectBlocker('give_gift', '失败：背包里没有可以送人的“幸运紫色短裤”。背包里能用的有：甜豌豆');
+    expect(hit?.kind).toBe('物品不在背包');
+    expect(hit?.key).toBe('幸运紫色短裤');
+  });
+
+  it('普通失败（无门槛线索）不当作门槛', () => {
+    expect(detectBlocker('craft', '失败：材料不够，宝箱 需要：木材 x50；木材 还差 20')).toBeNull();
+    expect(detectBlocker('take_items', '失败：箱子里没有符合的东西')).toBeNull();
+  });
+
+  it('同一门槛被不同工具撞够次数 → 生成事实段，并说明换工具/换坐标无用', () => {
+    const section = buildSameBlockerSection(FALL15);
+    expect(section).toContain('好感门槛');
+    expect(section).toContain('玛妮');
+    expect(section).toContain('换工具、换相邻坐标都不会让这个门槛消失');
+    // 只撞 1 次的不该出现在提示里
+    expect(section).toContain('房间不可达');
+    expect(section).not.toContain('幸运紫色短裤');
+  });
+
+  it('次数不够阈值时不出提示', () => {
+    expect(SAME_BLOCKER_ALERT_COUNT).toBe(2);
+    expect(buildSameBlockerSection(FALL15.slice(0, 2))).toBe('');
+    expect(buildSameBlockerSection([])).toBe('');
+  });
+
+  it('认得出「只有 X 的好朋友才能」这种措辞', () => {
+    const hit = detectBlocker('move_to', '失败：只有玛妮的好朋友才能进入她的卧室');
+    expect(hit?.kind).toBe('好感门槛');
+    expect(hit?.key).toBe('玛妮');
+  });
+
+  it('认得出「背包里没有“X”」的第二种措辞', () => {
+    const hit = detectBlocker('give_gift', '失败：背包里没有“花椰菜”。背包里能用的有：石头');
+    expect(hit?.kind).toBe('物品不在背包');
+    expect(hit?.key).toBe('花椰菜');
+  });
+
+  it('同一工具撞同一门槛两次：tools 只记一次', () => {
+    const twice = [
+      'FAILED move_to: 失败：要穿过房门，得先和玛妮有 2 心好感才能进',
+      'FAILED move_to: 失败：要穿过房门，得先和玛妮有 2 心好感才能进',
+    ];
+    const section = buildSameBlockerSection(twice);
+    expect(section).toContain('次失败里反复挡路');
+    expect(section).toContain('用过 move_to）');
+  });
+
+  it('房间不可达但回执里没有坐标时，key 为空且提示不出现空「」', () => {
+    const noCoord = [
+      'FAILED interact: 失败：走不到门口的远古斑点（清掉了也过不去）',
+      'FAILED interact: 失败：走不到门口的远古斑点（清掉了也过不去）',
+    ];
+    const section = buildSameBlockerSection(noCoord);
+    expect(section).toContain('房间不可达');
+    expect(section).not.toContain('「」');
+  });
+
+  it('没有坐标的普通失败、非 FAILED 行、空摘要都被跳过', () => {
+    expect(detectBlocker('move_to', '走不到那里')).toBeNull();
+    const mixed = [
+      'COMPLETED interact: 成功：交互后打开了界面：对话框：你好呀。',
+      'FAILED interact:',
+      'FAILED move_to: 失败：要穿过房门，得先和玛妮有 2 心好感才能进',
+      'FAILED interact: 失败：走不到(13,7) 旁边（清掉了也过不去）',
+      'FAILED interact: 失败：走不到(13,7) 旁边（清掉了也过不去）',
+    ];
+    const section = buildSameBlockerSection(mixed);
+    expect(section).toContain('房间不可达');
+    // 好感门槛只出现 1 次，未达阈值
+    expect(section).not.toContain('好感门槛');
+  });
+
+  it('同一门槛被三种工具撞：tools 保留全部三种', () => {
+    const three = [
+      'FAILED move_to: 失败：要穿过房门，得先和玛妮有 2 心好感才能进',
+      'FAILED interact: 失败：要穿过房门，得先和玛妮有 2 心好感才能进',
+      'FAILED travel_to: 失败：要穿过房门，得先和玛妮有 2 心好感才能进',
+    ];
+    const section = buildSameBlockerSection(three);
+    expect(section).toContain('move_to / interact / travel_to');
+  });
+});

@@ -1,0 +1,107 @@
+/**
+ * 同一失败**目标**在短时间内被换着工具/坐标反复撞的检测（V2-P4-01）。
+ *
+ * 真机 2026-11-28 秋15 09:40 一分钟内连撞 5 次，全是同一个目标「玛妮卧室（要 2 心好感）」：
+ *
+ *   interact(13,7)   → 走不到(13,7) 旁边（清掉了也过不去）
+ *   move_to(13,9)    → 要穿过玛妮的房门，得先和玛妮有 2 心好感才能进
+ *   move_to(13,8)    → 同上
+ *   give_gift(幸运紫色短裤) → 背包里没有可以送人的“幸运紫色短裤”
+ *   interact(13,7)   → 走不到(13,7) 旁边
+ *
+ * 每一次的工具和参数都不同，所以「同参数同状态」的 action 级防护抓不到；
+ * 但它们撞的是**同一个前置条件**（好感门槛 + 那个物品在门后）。
+ *
+ * 边界（AI-first 红线）：只按回执措辞**聚合事实**并把「同一门槛已被撞 N 次」说出来，
+ * 不判定该做什么、不删计划项、不替换模型决策。回执里没写门槛原因的不算。
+ */
+
+/** 同一门槛在窗口内撞到几次就提示（换工具换坐标也算同一次撞墙） */
+export const SAME_BLOCKER_ALERT_COUNT = 2;
+
+export interface BlockerHit {
+  /** 门槛类型（好感 / 房间不可达 / 物品不在背包 …） */
+  kind: string;
+  /** 门槛的关键标识：npc 名 / 坐标 / 物品名 */
+  key: string;
+  /** 触发它的工具与回执首行 */
+  tool: string;
+  line: string;
+}
+
+/** 从一条失败回执里认出「这是硬前置门槛」，认不出返回 null。 */
+export function detectBlocker(tool: string, summary: string): BlockerHit | null {
+  const first = summary.split(/\r?\n/)[0] ?? summary;
+  const line = first.slice(0, 160);
+
+  // 好感/剧情门槛：回执会点明「得先和 X 有 N 心好感」「只有 X 的好朋友才能」。
+  const favor = /得先和\s*([^\s，。]{1,12})\s*有\s*\d+\s*心好感|只有\s*([^\s，。]{1,12})\s*的(?:好朋友|朋友)/.exec(first);
+  if (favor !== null) {
+    const who = favor[1] ?? favor[2] ?? '';
+    return { kind: '好感门槛', key: who, tool, line };
+  }
+
+  // 门里的人/物取不到：清障后仍走不到，或「走不到…房门」。
+  if (/走不到[^\n]{0,24}(?:清掉了也过不去|房门)|清掉了也过不去/.test(first)) {
+    const coord = /\((\d{1,3})\s*,\s*(\d{1,3})\)/.exec(first);
+    const at = coord === null ? '' : `(${coord[1]},${coord[2]})`;
+    return { kind: '房间不可达', key: at, tool, line };
+  }
+
+  // 任务物品根本不在背包：送不了也交不了。
+  const missing = /背包里没有可以送人的[“"「]([^”"」]{1,20})[”"」]|背包里没有[“"「]([^”"」]{1,20})[”"」]/.exec(first);
+  if (missing !== null) {
+    const item = missing[1] ?? missing[2] ?? '';
+    return { kind: '物品不在背包', key: item, tool, line };
+  }
+
+  return null;
+}
+
+export interface BlockerAlert {
+  kind: string;
+  key: string;
+  count: number;
+  tools: string[];
+  lastLine: string;
+  text: string;
+}
+
+/**
+ * 在最近回执里找「同一门槛被换着方法撞了 ≥N 次」。
+ * 返回的 text 只陈述事实：撞了几次、用了哪些工具、最近原文，并指出「换工具换坐标不会改变这个门槛」。
+ */
+export function buildSameBlockerSection(recentReceipts: readonly string[]): string {
+  const window = recentReceipts.slice(-12);
+  const hits = new Map<string, BlockerAlert>();
+  for (const receipt of window) {
+    const m = /^FAILED\s+([A-Za-z_]+)\s*[:：]\s*([\s\S]*)$/.exec(receipt);
+    if (m?.[1] === undefined) continue;
+    const tool = m[1];
+    const summary = m[2] ?? '';
+    const hit = detectBlocker(tool, summary);
+    if (hit === null) continue;
+    const id = `${hit.kind}\u0000${hit.key}`;
+    const prev = hits.get(id);
+    if (prev === undefined) {
+      hits.set(id, {
+        kind: hit.kind, key: hit.key, count: 1,
+        tools: [tool], lastLine: hit.line,
+        text: '',
+      });
+    } else {
+      prev.count += 1;
+      if (!prev.tools.includes(tool)) prev.tools.push(tool);
+      prev.lastLine = hit.line;
+    }
+  }
+
+  const alerts = [...hits.values()].filter((a) => a.count >= SAME_BLOCKER_ALERT_COUNT);
+  if (alerts.length === 0) return '';
+  const lines = alerts.map((a) => {
+    const who = a.key === '' ? '' : `「${a.key}」`;
+    return `- ${a.kind}${who} 已在最近 ${a.count} 次失败里反复挡路（用过 ${a.tools.join(' / ')}），最近一次：${a.lastLine}`
+      + `\n  换工具、换相邻坐标都不会让这个门槛消失——它是要满足某个前置条件（好感/剧情/物品在门后）才会开。`;
+  });
+  return `\n\n## 同一门槛被反复撞（真实回执事实）\n${lines.join('\n')}`;
+}

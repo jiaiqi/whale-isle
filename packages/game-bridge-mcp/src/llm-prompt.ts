@@ -14,6 +14,7 @@ import {
 import { cleanItemName, inventoryTexts, type GameStateSnapshot } from './planner';
 import { parsePlanUpdate, type DayPlanUpdate } from './day-plan';
 import { shopHoursLine } from './today-schedule';
+import { buildSameBlockerSection } from './same-blocker';
 import { InsightVerdictSchema, type LlmInsightDraft } from './strategy-notebook';
 
 /** 根据当前游戏局面拼出长期记忆检索查询（Generative Agents 相关性检索前置）。 */
@@ -671,6 +672,22 @@ export function buildRepeatedNoProgressSection(recentReceipts: readonly string[]
     }
   }
   if (hits.length === 0) return '';
+  // 空清理单独给一条更具体的事实（真机 2026-11-28 秋15 10:30/10:50：clear_area({radius:8,include_trees:true})
+  // 连回 3 次「区域内没有可以清理的东西」，但当时它是想清 (6,10) 的远古斑点——那是要用锄头挖的点，
+  // 不是杂物。泛泛说「空区域清理出现 N 次」不足以让它停下，必须点明「这类点 clear_area 清不出来」）。
+  const clearOnly = hits.filter((h) => h.kind === '空区域清理');
+  if (clearOnly.length > 0) {
+    const n = clearOnly[0]?.count ?? 0;
+    return '\n\n## 重复无进展动作（真实回执，仍保留 COMPLETED 状态）\n'
+      + hits.filter((h) => h.kind !== '空区域清理').map((h) => `- 最近8条回执中「${h.kind}」出现${h.count}次，最近一条：${h.line}`).join('\n')
+      + (hits.length > clearOnly.length ? '\n' : '')
+      + `- 最近8条回执中「clear_area」连续 ${n} 次回「区域内没有可以清理的东西」（最近一条：${clearOnly[0]?.line ?? ''}）\n`
+      + '  这说明该半径内**确实没有可清理的杂物**：换半径、加 include_trees、换相邻坐标结果都一样。'
+      + '如果本来想挖的是「扭动的蚯蚓/远古斑点」（远古斑点/种子点），那是用锄头挖的点，clear_area 永远清不出来；'
+      + '如果确实需要清杂物，先看状态里的【农场】段是不是真的写着有杂草/石头/树枝。\n'
+      + '这些调用虽然返回成功，但界面开合/空区域清理本身不推进游戏时间，也不增加任何资源或状态。'
+      + '若没有真的前进，换一件能改变时间或资源的事，不要仅改写意图重做同一步。';
+  }
   return '\n\n## 重复无进展动作（真实回执，仍保留 COMPLETED 状态）\n'
     + hits.map((h) => `- 最近8条回执中「${h.kind}」出现${h.count}次，最近一条：${h.line}`).join('\n')
     + '\n这些调用虽然返回成功，但界面开合/空区域清理本身不推进游戏时间，也不增加任何资源或状态。请对照当前游戏时间、背包与目标核对是否真的前进了；若没有，换一件能改变时间或资源的事，不要仅改写意图重做同一步。';
@@ -743,7 +760,7 @@ export function buildFailureMemorySection(memory: FailureMemoryContext, recentRe
     }
   }
 
-  const emptyResults = buildRepeatedNoProgressSection(recentReceipts) + buildRepeatedFailureSection(recentReceipts);
+  const emptyResults = buildRepeatedNoProgressSection(recentReceipts) + buildRepeatedFailureSection(recentReceipts) + buildSameBlockerSection(recentReceipts);
   if (sig === null && memory.clockStallSec < 60) return emptyResults;
   const lines = ['## 失败与停滞记忆（短期记忆）'];
   if (sig !== null) {
@@ -914,6 +931,12 @@ export function buildMorningPlanMessages(params: {
   state: GameStateSnapshot;
   /** 今日安排事实（节日/生日/天气/季末/可执行任务）；无则空串 */
   todayFacts?: string;
+  /**
+   * 跨日累计失败事实（同决策阶段也注入的那份）。
+   * 真机 2026-11-28 秋15：晨间计划连续多天把「去玛妮牧场捡紫色短裤」排第一条，
+   * 而那条路要 2 心好感才进得去，当天永远做不到——晨间编排看不到失败账本就会重排。
+   */
+  failedActionLedgerText?: string;
 }): Array<{ role: 'system' | 'user'; content: string }> {
   const persona = params.personaPrompt?.trim() || '你是「小鲸」——一条住在主人桌面上的傲娇干饭蓝鲸女仆';
   const extraParts = [
@@ -923,6 +946,10 @@ export function buildMorningPlanMessages(params: {
     params.longTermMemoryText?.trim() ? `## 长期经验与主人记忆（历史回顾，仅供参考）\n${params.longTermMemoryText.trim()}` : '',
     params.tomorrowHint !== undefined && params.tomorrowHint.trim() !== '' ? `昨日复盘给今天的建议：${params.tomorrowHint.trim()}` : '',
     params.todayFacts !== undefined && params.todayFacts.trim() !== '' ? params.todayFacts.trim() : '',
+    // 跨日失败事实：排计划时就要看到「这条路昨天/前天已经证明走不通」，否则每天重排同一件做不到的事。
+    params.failedActionLedgerText !== undefined && params.failedActionLedgerText.trim() !== ''
+      ? `## 已反复失败的目标（真实回执事实，排计划时请先核对这些限制是否仍然存在）\n${params.failedActionLedgerText.trim()}`
+      : '',
     // 常去店铺的营业时间：晨间编排时就要看得到，别把「06:00 去牧场」排进计划（真机 2026-11-28 秋9/秋10）。
     shopHoursLine(),
   ].filter((x) => x !== '');

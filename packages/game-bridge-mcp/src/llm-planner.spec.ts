@@ -389,14 +389,16 @@ describe('JSON 提取、参数归一化与辅助纯函数', () => {
     // 单次开合不应误报
     expect(buildRepeatedNoProgressSection(bookShop.slice(0, 2))).toBe('');
     const prompt = buildFailureMemorySection({ lastSignature: null, streak: 0, lastSummary: '', clockStallSec: 0 }, [empty, empty]);
-    expect(prompt).toContain('空区域清理');
-    expect(prompt).toContain('出现2次');
+    expect(prompt).toContain('clear_area');
+    expect(prompt).toContain('确实没有可清理的杂物');
+    // 真机 2026-11-28 秋15：想清的其实是 (6,10) 的远古斑点（要用锄头挖），clear_area 永远清不出来
+    expect(prompt).toContain('锄头');
     expect(prompt).toContain('仍保留 COMPLETED 状态');
     expect(prompt).toContain('换一件能改变时间或资源的事');
     expect(prompt).not.toContain('最近失败签名');
     expect(prompt).not.toContain('下矿');
     const withFailure = buildFailureMemorySection({ lastSignature: 'eat|缺少食物', streak: 1, lastSummary: '缺少食物', clockStallSec: 61 }, [empty, empty]);
-    expect(withFailure).toContain('出现2次');
+    expect(withFailure).toContain('连续 2 次回「区域内没有可以清理的东西」');
     expect(withFailure).toContain('最近失败签名');
   });
 

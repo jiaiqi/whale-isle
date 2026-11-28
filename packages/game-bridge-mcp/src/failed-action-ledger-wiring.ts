@@ -36,3 +36,14 @@ export function observeFailedAction(
 export function failedActionLedgerPromptText(host: FailedActionLedgerHost, currentDayKey: string): string {
   return buildFailedActionLedgerSection(host.failedActionLedgerSnapshot(), currentDayKey);
 }
+
+/**
+ * 晨间计划要用的注入参数（真机 2026-11-28 秋15）：
+ * 晨间编排原先完全不看失败账本，于是连续多天把「去玛妮牧场捡紫色短裤」排第一条，
+ * 而那条路要 2 心好感才进得去，当天永远做不到。
+ *
+ * 放在这里是为了让 `llm-planner.ts` 保持在 500 行硬门禁内（T-M6-70）。
+ */
+export function morningPlanLedgerParams(text: string): { failedActionLedgerText?: string } {
+  return text.trim() === '' ? {} : { failedActionLedgerText: text };
+}

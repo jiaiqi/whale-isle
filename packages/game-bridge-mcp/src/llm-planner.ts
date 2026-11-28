@@ -11,7 +11,7 @@ import { BrainSwitch, type BrainMode } from './brain-switch';
 import { DayPlanStore, parseMorningPlanObject, type DayPlanSnapshot } from './day-plan';
 import { detectRuntimeContextFromState, formatReadGuideReply, GuideLibrary } from './guide-library';
 import { extractSaveNameFromState, StrategyNotebook, type StrategyInsight } from './strategy-notebook';
-import { observeFailedAction, failedActionLedgerPromptText } from './failed-action-ledger-wiring';
+import { observeFailedAction, failedActionLedgerPromptText, morningPlanLedgerParams } from './failed-action-ledger-wiring';
 import { runNightlyReflection, summarizeReceiptsForReflection, type ReceiptRecord } from './reflection';
 import {
   buildAdapterDecisionMessages, buildAutonomousDecisionMessages, buildMorningPlanMessages, extractDecisionJson,
@@ -302,13 +302,13 @@ export class LlmPlanner implements Planner {
     if (!freeToAct || this.dayPlanStore.hasAttemptedToday(dayKey) || this.activeCommand !== null || this.objective !== null) return {};
     this.dayPlanStore.markAttempted(dayKey);
     const tomorrowHint = this.notebook.getTomorrowHint();
-    const todayFacts = buildTodayScheduleFacts({
-      raw: state.raw, season: state.season, day: state.day, weather: state.weather,
-    });
+    const todayFacts = buildTodayScheduleFacts({ raw: state.raw, season: state.season, day: state.day, weather: state.weather });
     const messages = buildMorningPlanMessages({
       ...(personaPrompt === undefined ? {} : { personaPrompt }), guidesHint, insightsText, ...extra,
       ...(tomorrowHint === '' ? {} : { tomorrowHint }), state,
       ...(todayFacts === '' ? {} : { todayFacts }),
+      // 排计划时就要看到「这些目标已经跨日反复失败」（秋15 连续多天把要 2 心好感的门排第一条）
+      ...morningPlanLedgerParams(failedActionLedgerPromptText(this.notebook, dayKey)),
     });
     try {
       this.askCount += 1;
