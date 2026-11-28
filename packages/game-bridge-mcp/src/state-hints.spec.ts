@@ -67,6 +67,21 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('没有能回血的食物');
   });
 
+  it('矿里低效食物撑不住时说明别再硬挖（冬20 绿藻 +13，体力 270 挖到 14）', () => {
+    const stateRaw = [
+      '时间：第1年冬20日 15:00（Sun）',
+      '## 位置',
+      '地点：Mine',
+      '体力：45/270',
+      '## 背包（6/24）',
+      '  0: 十字镐（手持）',
+      '  1: 绿藻 x4 [可食用 +13体力]',
+    ].join('\n');
+    const hints = extractEnvironmentHints(stateRaw, 15 * 60, []);
+    expect(hints).toContain('每份只回 13 体力');
+    expect(hints).toContain('掉得比这快');
+  });
+
   it('本周送礼已满时持续提示，别等再次被拒（冬19 09:00 与 16:30 相隔 7.5 小时）', () => {
     const stateRaw = '时间：第1年冬19日 16:30（Thu）\n## 位置\n地点：Town';
     const hints = extractEnvironmentHints(stateRaw, 16 * 60 + 30, [

@@ -582,6 +582,15 @@ export function extractEnvironmentHints(
       const edibles = listEdibleNames(bag);
       if (edibles.length > 0) {
         urgent.push(`体力仅 ${stamina}：可 eat({"item":"${edibles[0]}"})${edibles.length > 1 ? ` 等(${edibles.slice(1, 2).join('、')})` : ''}`);
+        // 真机 2026-11-29 冬20：背包只有绿藻（每次 +13 体力），模型边挖边吃，
+        // 体力 270 → 24 → 37 → 14 → 27，越吃越少，最后 17:30 被迫收工。
+        // 低效食物（+≤20）撑不起连续下矿——这里把「总量够不够」算给它看。
+        const gains = bag.match(/\+(\d+)\s*体力/g)?.map((s) => Number(/(\d+)/.exec(s)?.[1] ?? '0')) ?? [];
+        const perEat = gains.length > 0 ? Math.max(...gains) : 0;
+        const inMine = /地点：Mine\b|矿洞第\s*\d+\s*层/.test(stateRaw);
+        if (inMine && perEat > 0 && perEat <= 20 && stamina <= 60) {
+          urgent.unshift(`你背包里能吃的每份只回 ${perEat} 体力，而挖矿/打怪掉得比这快：边挖边吃撑不了多久（这次就是这么耗到 ${stamina} 的）。要么现在就上去（回 Farm/商店换更顶饱的），要么这轮少挖几层、把体力留够回家的余量`);
+        }
       } else {
         // 真机 2026-11-28 秋8：06:50 就调了 sleep({"force":true}) 把整白天睡掉。
         // sleep 会跳过整天，凌晨/深夜才是它的位置；白天体力低应先做零耗体事或找吃的。
