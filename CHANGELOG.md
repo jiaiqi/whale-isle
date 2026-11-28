@@ -48,6 +48,12 @@
 
 ## [Unreleased] — 2026-11-28
 
+### Added（`ECO-11`+`ECO-12` 版本锁定、更新差异、卸载与崩溃恢复规划，`[SIMULATION]`）
+
+- **`update-diff.ts`（R2/R5）**：`resolvePinnedSource` 拒绝 main/master/HEAD 漂移分支（commit SHA / release tag / 非漂移分支三形态）；`diffUpdate` 版本/文件/权限三项差；**版本号变化不触发审批，权限扩大（新增或 riskTier 提级）才要重新授权**，权限缩小直接通过。
+- **`recovery.ts`（R6/R7/R8）**：`planPackUninstall` 按引用计数规划——共享组件只解引用不卸载、用户数据**默认保留**、SMAPI Mod 给重启提示且目录层不可代执行；`planRecovery` 崩溃恢复三分支：pending 可执行 → resume，可逆 done 步骤 → rollback（逆序），逆操作缺失/损坏/空串 → needs-manual-recovery 并给人话指引。
+- **验证**：`update-diff.spec` 12 用例、`recovery.spec` 9 用例，catalog 全量 **126/126**；`verify:gate` **8 过 / 0 跳过**。纯规划层不执行——宿主接线（恢复 UI 与卸载入口）留后续。证据见 [ECO-10-install-planner.md](docs/v2/evidence/ECO-10-install-planner.md) 同系列。
+
 ### Added（`ECO-10` 安装 journal + 写引擎 + 安装编排器，`[SIMULATION]`）
 
 - **`SqliteStore` 加两表**：`ecosystem_install_journal`（逐步记录含逆操作 JSON——回滚与崩溃恢复的唯一依据）与 `ecosystem_component_state`（目录持久状态）；`pendingInstallOperationIds()` 供启动时发现未完成操作（绝不静默续跑）。
