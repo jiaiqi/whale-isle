@@ -42,6 +42,9 @@
       "path": "packages/memory-graph"
     },
     {
+      "path": "packages/ecosystem-catalog"
+    },
+    {
       "path": "packages/plugin-kit"
     },
     {

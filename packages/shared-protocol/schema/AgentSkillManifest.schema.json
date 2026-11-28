@@ -1,0 +1,108 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AgentSkillManifest",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/AgentSkillManifest",
+  "$defs": {
+    "AgentSkillManifest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "default": "",
+          "type": "string"
+        },
+        "version": {
+          "default": "1.0.0",
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "default": "local",
+          "type": "string",
+          "minLength": 1
+        },
+        "license": {
+          "default": "UNKNOWN",
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "default": "global",
+          "type": "string",
+          "enum": [
+            "global",
+            "character",
+            "task"
+          ]
+        },
+        "declaredPermissions": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "dependencies": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "hasReferences": {
+          "default": false,
+          "type": "boolean"
+        },
+        "hasScripts": {
+          "default": false,
+          "type": "boolean"
+        },
+        "hasAssets": {
+          "default": false,
+          "type": "boolean"
+        },
+        "safetyStatus": {
+          "type": "string",
+          "enum": [
+            "clean",
+            "warning",
+            "blocked"
+          ]
+        },
+        "safetyFindings": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "enabled": {
+          "default": false,
+          "type": "boolean"
+        },
+        "rootDir": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "safetyStatus",
+        "rootDir"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,506 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "EcosystemComponent",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/EcosystemComponent",
+  "$defs": {
+    "EcosystemComponent": {
+      "type": "object",
+      "properties": {
+        "componentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "componentType": {
+          "type": "string",
+          "enum": [
+            "native",
+            "plugin",
+            "mcp-server",
+            "skill",
+            "game-mod",
+            "provider",
+            "adapter",
+            "asset-pack",
+            "capability-pack",
+            "workflow"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "displayName": {
+          "default": "",
+          "type": "string"
+        },
+        "namespace": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "default": "",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "type": "string"
+        },
+        "sourceType": {
+          "default": "built-in",
+          "type": "string",
+          "enum": [
+            "bundled",
+            "built-in",
+            "local-dir",
+            "local-archive",
+            "git-release",
+            "git-commit",
+            "user-provided",
+            "external-engine",
+            "development"
+          ]
+        },
+        "sourceRepository": {
+          "type": "string"
+        },
+        "sourceCommit": {
+          "type": "string"
+        },
+        "sourceRelease": {
+          "type": "string"
+        },
+        "sourceFiles": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "publisher": {
+          "default": "",
+          "type": "string"
+        },
+        "contentHash": {
+          "type": "string"
+        },
+        "license": {
+          "default": "UNKNOWN",
+          "type": "string"
+        },
+        "licenseScope": {
+          "default": "unknown",
+          "type": "string",
+          "enum": [
+            "original-owned",
+            "commercial-ok",
+            "redistribution-with-attribution",
+            "dev-only-non-commercial",
+            "user-private",
+            "needs-authorization",
+            "unknown",
+            "prohibited"
+          ]
+        },
+        "licenseScopeSource": {
+          "default": "unknown",
+          "type": "string",
+          "enum": [
+            "declared",
+            "inferred",
+            "unknown"
+          ]
+        },
+        "attribution": {
+          "type": "string"
+        },
+        "derivatives": {
+          "type": "object",
+          "properties": {
+            "of": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "allowed": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "hostCompatibility": {
+          "default": {},
+          "type": "object",
+          "properties": {
+            "minHostVersion": {
+              "type": "string"
+            },
+            "maxHostVersion": {
+              "type": "string"
+            },
+            "manifestSchemaVersion": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "platformCompatibility": {
+          "default": {
+            "darwin-arm64": "unverified",
+            "darwin-x64": "unverified",
+            "win32-x64": "unverified"
+          },
+          "type": "object",
+          "properties": {
+            "darwin-arm64": {
+              "default": "unverified",
+              "type": "string",
+              "enum": [
+                "yes",
+                "no",
+                "unverified"
+              ]
+            },
+            "darwin-x64": {
+              "default": "unverified",
+              "type": "string",
+              "enum": [
+                "yes",
+                "no",
+                "unverified"
+              ]
+            },
+            "win32-x64": {
+              "default": "unverified",
+              "type": "string",
+              "enum": [
+                "yes",
+                "no",
+                "unverified"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "runtimeRequirements": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "node",
+                  "python",
+                  "dotnet",
+                  "smapi",
+                  "tmodloader",
+                  "dst",
+                  "stardew",
+                  "ffmpeg",
+                  "external-engine"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "versionRange": {
+                "type": "string"
+              },
+              "satisfied": {
+                "default": false,
+                "type": "boolean"
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "gameVersionRange": {
+          "type": "string"
+        },
+        "dependencies": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "componentId": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "versionRange": {
+                "type": "string"
+              },
+              "kind": {
+                "default": "required",
+                "type": "string",
+                "enum": [
+                  "required",
+                  "optional"
+                ]
+              },
+              "resolved": {
+                "default": false,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "conflicts": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "providedCapabilities": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "tool",
+                  "extension",
+                  "mcp-tool",
+                  "action",
+                  "asset-kind"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "riskTier": {
+                "type": "string",
+                "enum": [
+                  "P0_READ",
+                  "P1_PREPARE",
+                  "P2_REVERSIBLE_WRITE",
+                  "P3_EXTERNAL_WRITE",
+                  "P4_SENSITIVE",
+                  "P5_FORBIDDEN"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "requiredPermissions": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "resource": {
+                "type": "string",
+                "minLength": 1
+              },
+              "policy": {
+                "type": "string",
+                "minLength": 1
+              },
+              "riskTier": {
+                "type": "string",
+                "enum": [
+                  "P0_READ",
+                  "P1_PREPARE",
+                  "P2_REVERSIBLE_WRITE",
+                  "P3_EXTERNAL_WRITE",
+                  "P4_SENSITIVE",
+                  "P5_FORBIDDEN"
+                ]
+              }
+            },
+            "required": [
+              "resource",
+              "policy"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "supportedCharacters": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "catalogState": {
+          "default": "discovered",
+          "type": "string",
+          "enum": [
+            "discovered",
+            "reviewed",
+            "rejected"
+          ]
+        },
+        "installState": {
+          "default": "not-installed",
+          "type": "string",
+          "enum": [
+            "not-installed",
+            "installing",
+            "installed",
+            "install-failed",
+            "uninstalling"
+          ]
+        },
+        "enabledScope": {
+          "default": "disabled",
+          "type": "string",
+          "enum": [
+            "global",
+            "character",
+            "task",
+            "disabled"
+          ]
+        },
+        "characterIds": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "processState": {
+          "default": "not-running",
+          "type": "string",
+          "enum": [
+            "not-running",
+            "starting",
+            "running",
+            "degraded",
+            "crashed",
+            "stopped"
+          ]
+        },
+        "connectionState": {
+          "default": "disconnected",
+          "type": "string",
+          "enum": [
+            "disconnected",
+            "connecting",
+            "connected",
+            "auth-required",
+            "unreachable"
+          ]
+        },
+        "verification": {
+          "default": {
+            "level": "none"
+          },
+          "type": "object",
+          "properties": {
+            "level": {
+              "default": "none",
+              "type": "string",
+              "enum": [
+                "none",
+                "simulation",
+                "e2e-host",
+                "real-device",
+                "real-platform"
+              ]
+            },
+            "at": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "permissionState": {
+          "default": "none-declared",
+          "type": "string",
+          "enum": [
+            "none-declared",
+            "granted",
+            "partially-granted",
+            "denied",
+            "revoked"
+          ]
+        },
+        "assetLicenseState": {
+          "default": "not-applicable",
+          "type": "string",
+          "enum": [
+            "not-applicable",
+            "commercial-ok",
+            "attribution",
+            "dev-only",
+            "user-private",
+            "needs-authorization",
+            "unknown",
+            "prohibited"
+          ]
+        },
+        "health": {
+          "default": {
+            "status": "unknown",
+            "restarts": 0
+          },
+          "type": "object",
+          "properties": {
+            "status": {
+              "default": "unknown",
+              "type": "string",
+              "enum": [
+                "ok",
+                "warn",
+                "error",
+                "unknown"
+              ]
+            },
+            "summary": {
+              "type": "string"
+            },
+            "lastProbeAt": {
+              "type": "string"
+            },
+            "restarts": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "componentId",
+        "componentType",
+        "name",
+        "namespace"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

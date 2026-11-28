@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PluginSandboxHealth",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/PluginSandboxHealth",
+  "$defs": {
+    "PluginSandboxHealth": {
+      "type": "object",
+      "properties": {
+        "pluginId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "trustLevel": {
+          "type": "string",
+          "enum": [
+            "builtin-trusted",
+            "third-party-isolated"
+          ]
+        },
+        "isolated": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "idle",
+            "running",
+            "crashed",
+            "stopped"
+          ]
+        },
+        "restarts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "lastError": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "pluginId",
+        "trustLevel",
+        "isolated",
+        "status",
+        "restarts",
+        "timeoutMs"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -4551,6 +4551,418 @@ class StardewLaunchPrefs(BaseModel):
     syncPixelAvatar: bool | None = True
 
 
+class Scope(StrEnum):
+    global_ = 'global'
+    character = 'character'
+    task = 'task'
+
+
+class DeclaredPermission(RootModel[str]):
+    root: Annotated[str, Field(min_length=1)]
+
+
+class Dependency(RootModel[str]):
+    root: Annotated[str, Field(min_length=1)]
+
+
+class SafetyStatus(StrEnum):
+    clean = 'clean'
+    warning = 'warning'
+    blocked = 'blocked'
+
+
+class SafetyFinding(RootModel[str]):
+    root: Annotated[str, Field(min_length=1)]
+
+
+class AgentSkillManifest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: Annotated[str, Field(min_length=1)]
+    name: Annotated[str, Field(min_length=1)]
+    description: str | None = ''
+    version: Annotated[str | None, Field(min_length=1)] = '1.0.0'
+    source: Annotated[str | None, Field(min_length=1)] = 'local'
+    license: Annotated[str | None, Field(min_length=1)] = 'UNKNOWN'
+    scope: Scope | None = 'global'
+    declaredPermissions: Annotated[
+        list[DeclaredPermission] | None, Field(validate_default=True)
+    ] = []
+    dependencies: Annotated[list[Dependency] | None, Field(validate_default=True)] = []
+    hasReferences: bool | None = False
+    hasScripts: bool | None = False
+    hasAssets: bool | None = False
+    safetyStatus: SafetyStatus
+    safetyFindings: Annotated[
+        list[SafetyFinding] | None, Field(validate_default=True)
+    ] = []
+    enabled: bool | None = False
+    rootDir: Annotated[str, Field(min_length=1)]
+
+
+class Transport(StrEnum):
+    stdio = 'stdio'
+    streamable_http = 'streamable-http'
+
+
+class McpServerConfig(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: Annotated[str, Field(min_length=1)]
+    label: Annotated[str, Field(min_length=1)]
+    transport: Transport
+    endpoint: Annotated[str | None, Field(min_length=1)] = None
+    command: Annotated[str | None, Field(min_length=1)] = None
+    args: list[str] | None = []
+    authHeader: Annotated[str | None, Field(min_length=1)] = None
+    timeoutMs: Annotated[int | None, Field(gt=0)] = 10000
+
+
+class TrustLevel(StrEnum):
+    builtin_trusted = 'builtin-trusted'
+    third_party_isolated = 'third-party-isolated'
+
+
+class Status15(StrEnum):
+    idle = 'idle'
+    running = 'running'
+    crashed = 'crashed'
+    stopped = 'stopped'
+
+
+class PluginSandboxHealth(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    pluginId: Annotated[str, Field(min_length=1)]
+    trustLevel: TrustLevel
+    isolated: bool
+    status: Status15
+    restarts: Annotated[int, Field(ge=0)]
+    timeoutMs: Annotated[int, Field(gt=0)]
+    lastError: str | None = None
+
+
+class ComponentType(StrEnum):
+    native = 'native'
+    plugin = 'plugin'
+    mcp_server = 'mcp-server'
+    skill = 'skill'
+    game_mod = 'game-mod'
+    provider = 'provider'
+    adapter = 'adapter'
+    asset_pack = 'asset-pack'
+    capability_pack = 'capability-pack'
+    workflow = 'workflow'
+
+
+class SourceType6(StrEnum):
+    bundled = 'bundled'
+    built_in = 'built-in'
+    local_dir = 'local-dir'
+    local_archive = 'local-archive'
+    git_release = 'git-release'
+    git_commit = 'git-commit'
+    user_provided = 'user-provided'
+    external_engine = 'external-engine'
+    development = 'development'
+
+
+class LicenseScope11(StrEnum):
+    original_owned = 'original-owned'
+    commercial_ok = 'commercial-ok'
+    redistribution_with_attribution = 'redistribution-with-attribution'
+    dev_only_non_commercial = 'dev-only-non-commercial'
+    user_private = 'user-private'
+    needs_authorization = 'needs-authorization'
+    unknown = 'unknown'
+    prohibited = 'prohibited'
+
+
+class LicenseScopeSource(StrEnum):
+    declared = 'declared'
+    inferred = 'inferred'
+    unknown = 'unknown'
+
+
+class Derivatives(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    of: list[str] | None = []
+    allowed: bool | None = False
+
+
+class HostCompatibility(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    minHostVersion: str | None = None
+    maxHostVersion: str | None = None
+    manifestSchemaVersion: str | None = None
+
+
+class DarwinArm64(StrEnum):
+    yes = 'yes'
+    no = 'no'
+    unverified = 'unverified'
+
+
+class DarwinX64(StrEnum):
+    yes = 'yes'
+    no = 'no'
+    unverified = 'unverified'
+
+
+class Win32X64(StrEnum):
+    yes = 'yes'
+    no = 'no'
+    unverified = 'unverified'
+
+
+class PlatformCompatibility(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    darwin_arm64: Annotated[DarwinArm64 | None, Field(alias='darwin-arm64')] = (
+        'unverified'
+    )
+    darwin_x64: Annotated[DarwinX64 | None, Field(alias='darwin-x64')] = 'unverified'
+    win32_x64: Annotated[Win32X64 | None, Field(alias='win32-x64')] = 'unverified'
+
+
+class Kind7(StrEnum):
+    node = 'node'
+    python = 'python'
+    dotnet = 'dotnet'
+    smapi = 'smapi'
+    tmodloader = 'tmodloader'
+    dst = 'dst'
+    stardew = 'stardew'
+    ffmpeg = 'ffmpeg'
+    external_engine = 'external-engine'
+
+
+class RuntimeRequirement(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    kind: Kind7
+    id: Annotated[str, Field(min_length=1)]
+    versionRange: str | None = None
+    satisfied: bool | None = False
+    detail: str | None = None
+
+
+class Kind8(StrEnum):
+    required = 'required'
+    optional = 'optional'
+
+
+class Dependency1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    componentId: str | None = None
+    name: Annotated[str, Field(min_length=1)]
+    versionRange: str | None = None
+    kind: Kind8 | None = 'required'
+    resolved: bool | None = False
+
+
+class Kind9(StrEnum):
+    tool = 'tool'
+    extension = 'extension'
+    mcp_tool = 'mcp-tool'
+    action = 'action'
+    asset_kind = 'asset-kind'
+
+
+class RiskTier(StrEnum):
+    P0_READ = 'P0_READ'
+    P1_PREPARE = 'P1_PREPARE'
+    P2_REVERSIBLE_WRITE = 'P2_REVERSIBLE_WRITE'
+    P3_EXTERNAL_WRITE = 'P3_EXTERNAL_WRITE'
+    P4_SENSITIVE = 'P4_SENSITIVE'
+    P5_FORBIDDEN = 'P5_FORBIDDEN'
+
+
+class ProvidedCapability(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    kind: Kind9
+    id: Annotated[str, Field(min_length=1)]
+    riskTier: RiskTier | None = None
+
+
+class RequiredPermission(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    resource: Annotated[str, Field(min_length=1)]
+    policy: Annotated[str, Field(min_length=1)]
+    riskTier: RiskTier | None = None
+
+
+class CatalogState(StrEnum):
+    discovered = 'discovered'
+    reviewed = 'reviewed'
+    rejected = 'rejected'
+
+
+class InstallState(StrEnum):
+    not_installed = 'not-installed'
+    installing = 'installing'
+    installed = 'installed'
+    install_failed = 'install-failed'
+    uninstalling = 'uninstalling'
+
+
+class EnabledScope(StrEnum):
+    global_ = 'global'
+    character = 'character'
+    task = 'task'
+    disabled = 'disabled'
+
+
+class ProcessState(StrEnum):
+    not_running = 'not-running'
+    starting = 'starting'
+    running = 'running'
+    degraded = 'degraded'
+    crashed = 'crashed'
+    stopped = 'stopped'
+
+
+class ConnectionState(StrEnum):
+    disconnected = 'disconnected'
+    connecting = 'connecting'
+    connected = 'connected'
+    auth_required = 'auth-required'
+    unreachable = 'unreachable'
+
+
+class Level1(StrEnum):
+    none = 'none'
+    simulation = 'simulation'
+    e2e_host = 'e2e-host'
+    real_device = 'real-device'
+    real_platform = 'real-platform'
+
+
+class Verification(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    level: Level1 | None = 'none'
+    at: str | None = None
+    note: str | None = None
+
+
+class PermissionState(StrEnum):
+    none_declared = 'none-declared'
+    granted = 'granted'
+    partially_granted = 'partially-granted'
+    denied = 'denied'
+    revoked = 'revoked'
+
+
+class AssetLicenseState(StrEnum):
+    not_applicable = 'not-applicable'
+    commercial_ok = 'commercial-ok'
+    attribution = 'attribution'
+    dev_only = 'dev-only'
+    user_private = 'user-private'
+    needs_authorization = 'needs-authorization'
+    unknown = 'unknown'
+    prohibited = 'prohibited'
+
+
+class Status16(StrEnum):
+    ok = 'ok'
+    warn = 'warn'
+    error = 'error'
+    unknown = 'unknown'
+
+
+class Health2(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    status: Status16 | None = 'unknown'
+    summary: str | None = None
+    lastProbeAt: str | None = None
+    restarts: Annotated[int | None, Field(ge=0)] = 0
+
+
+class EcosystemComponent(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    componentId: Annotated[str, Field(min_length=1)]
+    componentType: ComponentType
+    name: Annotated[str, Field(min_length=1)]
+    displayName: str | None = ''
+    namespace: Annotated[str, Field(min_length=1)]
+    version: str | None = ''
+    description: str | None = ''
+    sourceType: SourceType6 | None = 'built-in'
+    sourceRepository: str | None = None
+    sourceCommit: str | None = None
+    sourceRelease: str | None = None
+    sourceFiles: list[str] | None = []
+    publisher: str | None = ''
+    contentHash: str | None = None
+    license: str | None = 'UNKNOWN'
+    licenseScope: LicenseScope11 | None = 'unknown'
+    licenseScopeSource: LicenseScopeSource | None = 'unknown'
+    attribution: str | None = None
+    derivatives: Derivatives | None = None
+    hostCompatibility: Annotated[
+        HostCompatibility | None, Field(validate_default=True)
+    ] = cast('HostCompatibility | None', {})
+    platformCompatibility: Annotated[
+        PlatformCompatibility | None, Field(validate_default=True)
+    ] = cast(
+        'PlatformCompatibility | None',
+        {
+            'darwin-arm64': 'unverified',
+            'darwin-x64': 'unverified',
+            'win32-x64': 'unverified',
+        },
+    )
+    runtimeRequirements: Annotated[
+        list[RuntimeRequirement] | None, Field(validate_default=True)
+    ] = []
+    gameVersionRange: str | None = None
+    dependencies: Annotated[list[Dependency1] | None, Field(validate_default=True)] = []
+    conflicts: list[str] | None = []
+    providedCapabilities: Annotated[
+        list[ProvidedCapability] | None, Field(validate_default=True)
+    ] = []
+    requiredPermissions: Annotated[
+        list[RequiredPermission] | None, Field(validate_default=True)
+    ] = []
+    supportedCharacters: list[str] | None = []
+    catalogState: CatalogState | None = 'discovered'
+    installState: InstallState | None = 'not-installed'
+    enabledScope: EnabledScope | None = 'disabled'
+    characterIds: list[str] | None = []
+    processState: ProcessState | None = 'not-running'
+    connectionState: ConnectionState | None = 'disconnected'
+    verification: Annotated[Verification | None, Field(validate_default=True)] = cast(
+        'Verification | None', {'level': 'none'}
+    )
+    permissionState: PermissionState | None = 'none-declared'
+    assetLicenseState: AssetLicenseState | None = 'not-applicable'
+    health: Annotated[Health2 | None, Field(validate_default=True)] = cast(
+        'Health2 | None', {'status': 'unknown', 'restarts': 0}
+    )
+
+
 class AIWorkbenchContracts(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -4758,4 +5170,14 @@ class AIWorkbenchContracts(BaseModel):
     ]
     StardewLaunchPrefs_1: Annotated[
         StardewLaunchPrefs, Field(alias='StardewLaunchPrefs')
+    ]
+    AgentSkillManifest_1: Annotated[
+        AgentSkillManifest, Field(alias='AgentSkillManifest')
+    ]
+    McpServerConfig_1: Annotated[McpServerConfig, Field(alias='McpServerConfig')]
+    PluginSandboxHealth_1: Annotated[
+        PluginSandboxHealth, Field(alias='PluginSandboxHealth')
+    ]
+    EcosystemComponent_1: Annotated[
+        EcosystemComponent, Field(alias='EcosystemComponent')
     ]
