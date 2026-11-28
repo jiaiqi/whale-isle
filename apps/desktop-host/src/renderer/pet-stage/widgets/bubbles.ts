@@ -592,12 +592,24 @@ export function mountBubbleWidgets(stage: HTMLElement, stageBox: StageBox): Bubb
       node.body.style.minHeight = `${Math.max(12, actualH - style.paddingY * 2)}px`;
       const existingTyping = typingStates.get(kind);
       // 固定整行文本区域，移除省略号；分页判据读取真实 DOM 的溢出情况。
+      //
+      // ⚠️ 真机 2026-11-28 冬13 采到的「空气泡」现场（[bubble] empty-shell，reason=blocked-no-room）：
+      //   fullText="矿洞探险顺利！" availableH=0 linePx=18.46 body.height=18 textBox.height=0
+      // body 实测 18px，行高 18.46px —— **只差 0.46px**，floor((18+0.01)/18.46)=0 就判成
+      // 「连一个字都放不下」：正文区高度被设成 0，外壳照常按估算尺寸画出，
+      // 屏幕上就是「外壳很高、正文全白」的空气泡。文本本身完全正常、有墨。
+      //
+      // 修法：向上取整允许**半行容差**——只要可见高度达到行高的 80%，
+      // 就至少给一整行（Chromium 会让这一行略微溢出 1px，由 body 的 overflow:hidden 兜住，
+      // 视觉上只是文字略微贴边，远好于整块空白）。
       const visibleBodyH = Math.max(0, Math.min(
         actualH - style.paddingY * 2,
         node.body.clientHeight,
         Number.parseFloat(node.body.style.maxHeight),
       ));
-      const availableH = linePx > 0 ? Math.floor((visibleBodyH + 0.01) / linePx) * linePx : 0;
+      const wholeLines = linePx > 0 ? Math.floor((visibleBodyH + 0.01) / linePx) : 0;
+      const allowSingleLine = linePx > 0 && wholeLines === 0 && visibleBodyH >= linePx * 0.8;
+      const availableH = linePx > 0 ? (wholeLines > 0 ? wholeLines * linePx : (allowSingleLine ? linePx : 0)) : 0;
       node.text.style.display = 'block';
       node.text.style.setProperty('-webkit-line-clamp', 'unset');
       node.text.style.overflowWrap = 'anywhere';

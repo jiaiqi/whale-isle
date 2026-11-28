@@ -64,6 +64,11 @@ function makeStyle(): FakeStyle {
 }
 
 const FONT_SCALE = { value: 1 };
+/**
+ * body 高度压缩系数（1 = 与文本等高）。
+ * 真机 2026-11-28 冬13 采到 body=18px / linePx=18.46px（0.975），导致 availableH=0 的空气泡。
+ */
+const BODY_SQUEEZE = { value: 1 };
 
 function graphemeWidth(ch: string): number {
   const cp = ch.codePointAt(0) ?? 0;
@@ -225,10 +230,26 @@ class FakeElement {
       void padY;
     } else if (root !== null && this.className.includes('pet-bubble__body')) {
       const text = this.children.find((c) => c.className.includes('pet-bubble__text'));
-      const inner = text?.metrics ?? { clientH: 0 };
       const maxH = this.style.maxHeight === '' ? Number.POSITIVE_INFINITY : px(this.style.maxHeight);
-      const h = Math.min(inner.clientH, maxH);
-      out = { clientW: 0, clientH: h, scrollW: 0, scrollH: inner.clientH };
+      // 真机 2026-11-28 冬13 现场：body 实测 18px、行高 18.46px（差 0.46px）；
+      // 而此时 text 的 style.height 还没被写好，所以 body 高度必须由**自然行高**推出，
+      // 不能读 text 的显式 height（那会自证）。
+      const natural = text === undefined
+        ? { clientH: 0 }
+        : ((() => {
+            const rootW = px(root.style.width);
+            const [padY, padX] = String(root.style.padding).split(/\s+/).map(px);
+            void padY;
+            const icon = text.sibling('pet-bubble__icon');
+            const iconW = icon !== null && icon.style.display !== 'none' ? 14 : 0;
+            const availW = Math.max(0, rootW - (padX ?? 0) * 2 - iconW - (iconW > 0 ? 6 : 0));
+            const fontPx = px(root.style.fontSize) || 13;
+            const lineHeight = px(root.style.lineHeight) || 1.4;
+            const wrap = wrapText(text.textContent, availW, fontPx * FONT_SCALE.value);
+            return { clientH: wrap.lines * fontPx * FONT_SCALE.value * lineHeight };
+          })());
+      const h = Math.min(natural.clientH * BODY_SQUEEZE.value, maxH);
+      out = { clientW: 0, clientH: h, scrollW: 0, scrollH: natural.clientH };
     } else if (root !== null && root === this) {
       const rootW = px(this.style.width);
       const [padY, padX] = String(this.style.padding).split(/\s+/).map(px);
@@ -414,7 +435,7 @@ const TEXTS = [
 ];
 
 type Op =
-  | { t: 'show'; kind: BubbleKind; text: string; mood?: string; instant?: boolean }
+  | { t: 'show'; kind: BubbleKind; text: string; mood?: string; instant?: boolean; voiceManaged?: boolean }
   | { t: 'tick'; ms: number }
   | { t: 'stage'; box: StageBox }
   | { t: 'ctx'; fontScale: number; xRatio?: number }
@@ -444,10 +465,11 @@ function describeOp(op: Op): string {
   }
 }
 
-async function runSequence(ops: Op[]): Promise<Violation[]> {
+async function runSequence(ops: Op[], squeeze = 1): Promise<Violation[]> {
   const { stage } = installDom();
   vi.useFakeTimers();
   FONT_SCALE.value = 1;
+  BODY_SQUEEZE.value = squeeze;
   const widgets = mountBubbleWidgets(stage as unknown as HTMLElement, { width: 400, height: 260 });
   const seq: string[] = [];
   const found: Violation[] = [];
@@ -464,6 +486,7 @@ async function runSequence(ops: Op[]): Promise<Violation[]> {
         widgets.show(op.kind, op.text, {
           ...(op.mood !== undefined ? { mood: op.mood as never } : {}),
           ...(op.instant === true ? { instant: true } : {}),
+          ...(op.voiceManaged === true ? { voiceManaged: true } : {}),
         });
         break;
       case 'tick': {
@@ -613,6 +636,32 @@ describe('空气泡 fuzz（外壳可见 / 正文零墨）[SIMULATION]', () => {
     ];
     for (const combo of combos) violations.push(...(await runSequence(combo)));
     expect(violations.map(describeViolation).slice(0, 12), `${violations.length} 处空气泡`).toEqual([]);
+  });
+
+  it('E. body 高度被压到略小于行高（真机 18px / 18.46px）不得产生空气泡', async () => {
+    // 真机 2026-11-28 冬13 14:30 现场（这条日志由 3348b50 新增，首次抓到真机现场）：
+    //   [bubble] empty-shell {"kind":"reaction","reason":"blocked-no-room",
+    //     "fullText":"矿洞探险顺利！","availableH":0,"linePx":18.46,
+    //     "textBox":{"width":101,"height":0},"body":{"width":120,"height":18}}
+    // body 实测 18px、行高 18.46px —— 只差 0.46px，floor((18+0.01)/18.46)=0 就判成
+    // 「连一个字都放不下」：正文区高度被设成 0、textContent 清空，外壳却按估算尺寸
+    // 照常画出 → 屏幕上就是「外壳很高、正文全白」的空气泡。文本本身完全正常。
+    //
+    // 反向验证过：把修复回退成 floor 版，本用例会红
+    // （textStyleH='0px'、textContent=''、readingBlocked='true'）。
+    const v = await runSequence([
+      { t: 'stage', box: { width: 400, height: 260 } },
+      { t: 'show', kind: 'reaction', text: '矿洞探险顺利！', mood: 'happy' as never, voiceManaged: true },
+      { t: 'tick', ms: 400 },
+    ], 0.975);
+    const rb = allRoots.find((r) => r.dataset.bubbleKind === 'reaction');
+    expect(rb, 'reaction 气泡应被创建').toBeDefined();
+    const body = rb!.children.find((c) => c.className.includes('pet-bubble__body'));
+    const text = body?.children.find((c) => c.className.includes('pet-bubble__text'));
+    expect(rb!.dataset.readingBlocked, '不得被判成 blocked-no-room').not.toBe('true');
+    expect(text?.style.height, '正文区必须拿到一整行高度').not.toBe('0px');
+    expect(text?.textContent, '正文不得被清空').not.toBe('');
+    expect(v.map(describeViolation).slice(0, 6), `${v.length} 处空气泡`).toEqual([]);
   });
 
   it('D. 随机序列 fuzz（固定种子，可复现）', async () => {
