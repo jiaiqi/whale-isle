@@ -70,6 +70,31 @@ describe('跨日失败动作账本（V2-P4-01 秋5 真机）', () => {
     expect(section).toContain('今天已 2 次');
   });
 
+  it('今天这一段按「今天次数」排，不按累计总数排（真机秋14：(13,7) 今天 2 次 vs (69,16) 今天 1 次）', () => {
+    const records: FailedActionRecord[] = [
+      // 累计更多、今天只 1 次
+      { signature: 'take_items|(69,16)', tool: 'take_items', subject: '(69,16)', count: 15, lastClock: '第1年秋14日 15:20', lastDayKey: '1-秋14', todayCount: 1, lastSummary: '失败：(69,16) 四周没有可以站的地方', lastTs: '', firstDayKey: '1-秋11' },
+      // 累计更少、今天 2 次
+      { signature: 'interact|(13,7)', tool: 'interact', subject: '(13,7)', count: 11, lastClock: '第1年秋14日 15:20', lastDayKey: '1-秋14', todayCount: 2, lastSummary: '失败：走不到(13,7) 旁边', lastTs: '', firstDayKey: '1-秋8' },
+    ];
+    const section = buildFailedActionLedgerSection({ records }, '1-秋14');
+    const posDoor = section.indexOf('(13,7)');
+    const posChest = section.indexOf('(69,16)');
+    expect(posDoor).toBeGreaterThan(-1);
+    expect(posChest).toBeGreaterThan(-1);
+    // 今天撞了 2 次的 (13,7) 必须排在今天只有 1 次的 (69,16) 之前
+    expect(posDoor).toBeLessThan(posChest);
+  });
+
+  it('旧账本没有 todayCount 时排序退回累计总数（不炸、不丢条目）', () => {
+    const records: FailedActionRecord[] = [
+      { signature: 'take_items|(69,16)', tool: 'take_items', subject: '(69,16)', count: 5, lastClock: '第1年秋14日 09:00', lastDayKey: '1-秋14', lastSummary: '失败：(69,16) 四周没有可以站的地方', lastTs: '', firstDayKey: '1-秋11' },
+      { signature: 'interact|(13,7)', tool: 'interact', subject: '(13,7)', count: 9, lastClock: '第1年秋14日 09:00', lastDayKey: '1-秋14', lastSummary: '失败：走不到(13,7) 旁边', lastTs: '', firstDayKey: '1-秋8' },
+    ];
+    const section = buildFailedActionLedgerSection({ records }, '1-秋14');
+    expect(section.indexOf('(13,7)')).toBeLessThan(section.indexOf('(69,16)'));
+  });
+
   it('不同签名互不干扰', () => {
     let ledger = createFailedActionLedger();
     ledger = recordFailedAction(ledger, rec('FAILED take_items: 失败：(69,16) 四周没有可以站的地方')!);
@@ -100,6 +125,9 @@ describe('跨日失败动作账本（V2-P4-01 秋5 真机）', () => {
   it('按回执真实措辞给出一条对得上号的方向（不新增玩法规则）', () => {
     expect(concreteHintForFailure('失败：(69,16) 四周没有可以站的地方')).toContain('move_to');
     expect(concreteHintForFailure('失败：走不到(13,7) 旁边')).toContain('可站坐标');
+    // 真机 2026-11-28 秋9→秋14：清过障仍走不到 = 确认不可达，不能再鼓励「换一侧接近」
+    expect(concreteHintForFailure('失败：走不到(13,7) 旁边（路上的杂草石头清掉了也过不去）')).toContain('放弃');
+    expect(concreteHintForFailure('失败：走不到(13,7) 旁边（路上的杂草石头清掉了也过不去）')).not.toContain('换另一侧');
     expect(concreteHintForFailure('失败：要穿过玛妮的房门，得先和玛妮有 2 心好感才能进')).toContain('改日');
     expect(concreteHintForFailure('失败：玛妮的牧场（AnimalShop）还没开门（营业 09:00-18:00）')).toContain('营业时间');
     expect(concreteHintForFailure('失败：哪个箱子里都没有“花椰菜”')).toContain('list_chests');

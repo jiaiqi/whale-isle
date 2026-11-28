@@ -127,13 +127,20 @@ export function recordFailedAction(ledger: FailedActionLedger, record: FailedAct
  */
 export function concreteHintForFailure(summary: string): string {
   if (/四周没有可以站的地方|四周没有可站/.test(summary)) return '取放箱前先 move_to 到箱子相邻的空地再调该工具';
-  if (/走不到|找不到通往|路被封|被挡住了/.test(summary)) return '先走到回执提到的可站坐标或换另一侧接近';
+  if (/走不到|找不到通往|路被封|被挡住了/.test(summary)) {
+    // 真机 2026-11-28 秋9→秋14：interact(13,7) 跨日反复失败，回执原文是
+    // 「走不到(13,7) 旁边（路上的杂草石头清掉了也过不去）」——这是**确认不可达**，
+    // 而原提示「换另一侧接近」等于鼓励继续试。清过障仍走不到就不再是站位问题。
+    if (/清掉了也过不去|清掉.{0,6}也过不去/.test(summary)) {
+      return '这个点在已清障后从可达区域仍走不到（不是站位或杂物问题）：换别的目标，或放弃这条计划项并写明原因';
+    }
+    return '先走到回执提到的可站坐标或换另一侧接近';
+  }
   if (/得先和.*有\s*\d+\s*心好感|需要.*好感/.test(summary)) return '当天再试不会变，先做别的、改日再来';
   if (/还没开门|营业\s*\d{2}:\d{2}-\d{2}:\d{2}/.test(summary)) return '先做别的，等营业时间再出发';
   if (/哪个箱子里都没有|箱子里没有符合的东西/.test(summary)) return '先 list_chests({}) 看全览再决定去哪找';
   if (/是宝箱|是出货箱|不用\s*interact/.test(summary)) return '箱子走 take_items / store_items / ship_items，不用 interact';
-  if (/没有打开商店/.test(summary)) return '先 open_shop({}) 再 buy';
-  // 真机 2026-11-28 秋11 09:20-10:40：连着 8 次 open_shop 失败「对着柜台按了动作键，没弹出商店」，
+  if (/没有打开商店/.test(summary)) return '先 open_shop({}) 再 buy';  // 真机 2026-11-28 秋11 09:20-10:40：连着 8 次 open_shop 失败「对着柜台按了动作键，没弹出商店」，
   // 而同一坐标 12:30 之后 interact 又能打开——原因是刚跟皮埃尔聊完天，他离开了柜台走动。
   // 这是真实游戏行为，不是参数错：把事实说清楚，别再原地连试。
   if (/没弹出商店|店主不在柜台/.test(summary)) {
@@ -159,7 +166,13 @@ export function buildFailedActionLedgerSection(ledger: FailedActionLedger, curre
 
   const isToday = (r: FailedActionRecord): boolean =>
     currentDayKey !== undefined && r.lastDayKey === currentDayKey;
-  const today = repeated.filter(isToday).sort((a, b) => b.count - a.count);
+  /**
+   * 今天这一段必须按**今天次数**排，不能按累计总数排（2026-11-28 18:43 真机秋14）：
+   * interact(13,7) 累计 11 次、今天 2 次，而 take_items(69,16) 累计 15 次、今天只有 1 次，
+   * 按总数排就会把「今天刚撞了 2 次的门」挤到后面。缺 todayCount 的旧账本退回总数。
+   */
+  const todayRank = (r: FailedActionRecord): number => r.todayCount ?? r.count;
+  const today = repeated.filter(isToday).sort((a, b) => todayRank(b) - todayRank(a));
   const older = repeated.filter((r) => !isToday(r)).sort((a, b) => b.count - a.count);
   // 今天 0 条时（典型：新进程刚起来、还没失败过）仍要显示历史，但也不能让
   // 「同一坐标历史上失败过很多次」被埋掉——所以历史段里按「是否今天还在犯」优先。
