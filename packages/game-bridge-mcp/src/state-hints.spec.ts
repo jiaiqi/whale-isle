@@ -25,8 +25,18 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('背包只剩 2 个空位');
   });
 
-  it('早上的开门提示要覆盖木匠店与铁匠，并放 urgent 段不被截断（真机 2026-11-28 冬10/冬11）', () => {
-    const hints = extractEnvironmentHints(STATE, 6 * 60 + 50, []);
+  it('送礼回执给出偏好时把它摊开（真机 2026-11-28 冬12 07:00 乔迪）', () => {
+    const stateRaw = '时间：第1年冬12日 07:00（Thu）\n## 位置\n地点：FarmHouse';
+    const receipts = [
+      'FAILED give_gift: 失败：乔迪不喜欢花椰菜种子，送了好感会掉 20 点，没有送。背包里可以换：喜欢：紫水晶。真要这么做就再调用一次并传 force=true',
+    ];
+    const hints = extractEnvironmentHints(stateRaw, 7 * 60, receipts);
+    expect(hints).toContain('紫水晶');
+    expect(hints).toContain('gift_info');
+    expect(hints).toContain('掉好感');
+  });
+
+  it('早上的开门提示要覆盖木匠店与铁匠，并放 urgent 段不被截断（真机 2026-11-28 冬10/冬11）', () => {    const hints = extractEnvironmentHints(STATE, 6 * 60 + 50, []);
     // 冬10 06:50 撞木匠商店、冬11 06:50 撞铁匠：两家都是 09:00 开门，提示里必须点名。
     expect(hints).toContain('木匠店');
     expect(hints).toContain('铁匠');

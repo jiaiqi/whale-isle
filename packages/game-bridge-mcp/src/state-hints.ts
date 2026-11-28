@@ -410,6 +410,18 @@ export function extractEnvironmentHints(
     urgent.unshift(`送礼前先核对背包：刚试的「${tried}」不在背包里。背包现在能送的只有：${available}。要么从这几样里挑他喜欢的（gift_info 查），要么先去拿到想要的礼物`);
   }
 
+  // 真机 2026-11-28 冬12 07:00：give_gift 回执「乔迪不喜欢花椰菜种子，送了好感会掉 20 点，没有送。
+  // 背包里可以换：喜欢：紫水晶。真要这么做就再调用一次并传 force=true」。
+  // 回执已经把「他喜欢什么」直接给出来了，模型却在下一轮继续凭印象挑礼物。
+  // 这里把回执给出的偏好摊开（只陈述事实，不指定送哪一件）。
+  const giftPref = /背包里可以换[：:]\s*喜欢[：:]\s*([^\n。]{1,40})/.exec(last3Receipts);
+  if (giftPref !== null) {
+    const liked = (giftPref[1] ?? '').trim().slice(0, 40);
+    if (liked !== '') {
+      urgent.unshift(`回执刚给出这个人的偏好：喜欢「${liked}」。送对了才有好感，送错的会掉好感（回执说「没有送」）；不确定就先 gift_info({"npc":"..."}) 查他喜欢什么，别凭印象挑`);
+    }
+  }
+
   // 真机 2026-11-28 冬7 11:40：explore_mine 长动作执行中，模型连发 3 次 fight，
   // 回执分别是「上一个动作（explore_mine…）还在执行」+ 被 repeat-guard 拦住的后两次。
   // 拦住是对的，但白白浪费两轮决策。状态里其实已经写着「正在执行」——直接把可选项摊开。
