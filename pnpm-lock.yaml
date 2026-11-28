@@ -38,6 +38,9 @@ importers:
       '@workbench/character-core':
         specifier: workspace:*
         version: link:../../packages/character-core
+      '@workbench/ecosystem-catalog':
+        specifier: workspace:*
+        version: link:../../packages/ecosystem-catalog
       '@workbench/game-bridge-mcp':
         specifier: workspace:*
         version: link:../../packages/game-bridge-mcp

@@ -113,6 +113,7 @@ import {
 } from './asset-registry-v2';
 import { resolvePetPacksDir } from './pet-packs';
 import { registerBundledAssets } from './bundled-assets';
+import { EcosystemHost } from './ecosystem-host';
 import { SkillHost } from './skill-host';
 import { CoopRuntimeV1, evaluateCoopModsCompatibility } from '@workbench/game-bridge-mcp';
 import { guessModsDirs, scanModsDir } from '@workbench/stardew-mods';
@@ -2165,6 +2166,15 @@ export async function createV2KernelHost(options: {
   ipcMain.handle('v2:skill-uninstall', (_e, id: string) => skillHost.uninstall(String(id ?? '')));
   ipcMain.handle('v2:skill-read', (_e, id: string) => skillHost.readBody(String(id ?? '')));
   ipcMain.handle('v2:skill-index', () => skillHost.buildPlannerIndex());
+  // ECO-08：生态中心只读快照（六域投影 + pack 解析）。无任何写接口——启用/安装
+  // 仍走各域自己的 IPC（v2:skill-*、v2:asset-* 等），目录层只负责「看见」。
+  const ecosystemHost = new EcosystemHost({
+    userDataDir: options.userDataDir,
+    skillHost,
+    assetRegistry,
+    repoRoot: options.repoRoot ?? options.userDataDir,
+  });
+  ipcMain.handle('v2:ecosystem-snapshot', () => ecosystemHost.snapshot());
   ipcMain.handle('v2:asset-list', (_e, filter?: { characterId?: string; category?: Parameters<AssetRegistryV2['listAssets']>[0] extends infer T ? T extends { category?: infer C } ? C : never : never }) =>
     assetRegistry.listAssets(filter),
   );

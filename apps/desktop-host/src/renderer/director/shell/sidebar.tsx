@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import {
-  AudioLines, Bot, ChevronsUpDown, Compass, Database, Gamepad2, MessageCircle, Music4, Plus, Puzzle,
+  AudioLines, Bot, ChevronsUpDown, Compass, Database, Gamepad2, MessageCircle, Music4, Network, Plus, Puzzle,
   Radio, Search, Shapes, SquareTerminal, Users, Wheat,
   type LucideIcon,
 } from 'lucide-react';
@@ -14,7 +14,7 @@ import { APP_NAME, APP_TAGLINE, whaleMarkPaths } from '../../../shared/brand';
 import type { CharacterSummary } from '../bridge';
 
 export type Tab =
-  | 'chat' | 'life' | 'memory' | 'voice' | 'pet' | 'stardew' | 'terraria' | 'dst' | 'mods' | 'coop' | 'obs' | 'song' | 'harness' | 'providers' | 'plugins';
+  | 'chat' | 'life' | 'memory' | 'voice' | 'pet' | 'stardew' | 'terraria' | 'dst' | 'mods' | 'coop' | 'obs' | 'song' | 'harness' | 'providers' | 'plugins' | 'ecosystem';
 
 export interface NavItem {
   id: Tab;
@@ -59,6 +59,7 @@ export const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
     items: [
       { id: 'providers', label: '模型与饭碗', icon: Bot, group: '能力' },
       { id: 'plugins', label: '插件 · MCP · 技能', icon: Puzzle, group: '能力' },
+      { id: 'ecosystem', label: '生态与能力中心', icon: Network, group: '能力' },
       { id: 'harness', label: 'Harness 智能体', icon: SquareTerminal, group: '能力' },
     ],
   },

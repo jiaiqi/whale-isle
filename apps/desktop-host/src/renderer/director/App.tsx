@@ -37,6 +37,7 @@ import { ObsPanel } from './obs-panel';
 import { SongConsolePanel } from './song-console-panel';
 import { SingingMaterialsPanel } from './singing-materials-panel';
 import { PluginsPanel } from './plugins-panel';
+import { EcosystemPanel } from './ecosystem-panel';
 import { PetStudioPanel } from './pet-studio';
 import { CoopPanel } from './coop-panel';
 import { toolLabel, useGameHealth, type ReceiptFilter } from './game-panel';
@@ -1132,6 +1133,7 @@ export function App({ profiles, slotLabels, providers, store, storeKey }: AppPro
           </div>
         )}
         {tab === 'harness' && <div className="h-full overflow-y-auto"><HarnessPanel /></div>}
+        {tab === 'ecosystem' && <div className="h-full overflow-y-auto"><EcosystemPanel /></div>}
         {tab === 'providers' && (
           <div className="h-full overflow-y-auto">
             <ProvidersPanel profiles={profiles} slotLabels={slotLabels} providers={providers} store={store} />

@@ -230,7 +230,13 @@ export interface GameModInput extends ProjectionBase {
   /** 文件名层面的启用态（改名启停机制） */
   enabled: boolean;
   /** `/settings` 探测到的真实加载态——与 enabled 是两件事 */
-  loaded: boolean;
+  /**
+   * 游戏内真实加载态。
+   * `'unknown'` 表示**未探测**（如目录层 v1 只登记不探活）——与 `false`（探测过、
+   * 确实没加载）是两回事：把「没探测」渲染成「已启用但未加载」的 degraded 警告
+   * 会误导用户去查 SMAPI 日志，属于 UI 伪造。
+   */
+  loaded: boolean | 'unknown';
   gameVersionRange?: string;
   sourceRepository?: string;
   sourceCommit?: string;
@@ -238,6 +244,8 @@ export interface GameModInput extends ProjectionBase {
   license?: string;
   /** 运行时前置：SMAPI / 游戏本体等 */
   runtimeRequirements?: EcosystemComponent['runtimeRequirements'];
+  /** 未探测（loaded='unknown'）时由调用方给出健康占位；探测过则由投影器按 loaded 判定 */
+  health?: EcosystemComponent['health'];
 }
 
 export function projectGameMod(input: GameModInput): EcosystemComponent {
@@ -268,11 +276,14 @@ export function projectGameMod(input: GameModInput): EcosystemComponent {
     runtimeRequirements: input.runtimeRequirements ?? [],
     installState: input.installState ?? 'installed',
     enabledScope: input.enabled ? 'global' : 'disabled',
-    // 启用了但没加载 → degraded，这是真机最常见的「改了名没生效」
-    processState: input.enabled ? (input.loaded ? 'running' : 'degraded') : 'stopped',
-    health: input.enabled && !input.loaded
+    // 启用了但没加载 → degraded，这是真机最常见的「改了名没生效」；
+    // loaded === 'unknown'（未探测）→ not-running，绝不能伪装成 degraded
+    processState: input.enabled
+      ? (input.loaded === 'unknown' ? 'not-running' : input.loaded ? 'running' : 'degraded')
+      : 'stopped',
+    health: input.enabled && input.loaded === false
       ? { status: 'warn', summary: '已启用但游戏内未加载（检查 SMAPI 日志）', restarts: 0 }
-      : { status: 'ok', restarts: 0 },
+      : (input.health ?? { status: input.loaded === 'unknown' ? 'unknown' : 'ok', restarts: 0 }),
     verification: input.verification ?? { level: 'none' },
   });
 }

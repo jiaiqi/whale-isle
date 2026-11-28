@@ -119,3 +119,31 @@
 }
 .wb-cmdk-item[data-selected='true'] { background: var(--blue-dim); color: var(--blue); }
 .wb-cmdk-item .hint { margin-left: auto; font-size: 10.5px; color: var(--text-3); font-family: var(--font-mono); }
+
+/* ── ECO-08 生态与能力中心（只读目录） ── */
+.eco-root { padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; max-width: 1080px; }
+.eco-head h2 { margin: 0 0 4px; font-size: 18px; }
+.eco-head p { margin: 0; color: var(--ink-2, #5a6b68); font-size: 12.5px; }
+.eco-loading, .eco-error { display: flex; align-items: center; gap: 8px; color: var(--ink-2, #5a6b68); }
+.eco-error { color: var(--danger, #b3563e); }
+.eco-failures { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--danger, #b3563e); border-radius: 8px; color: var(--danger, #b3563e); font-size: 12.5px; }
+.eco-stats { display: flex; flex-wrap: wrap; gap: 10px; }
+.eco-stat { min-width: 92px; padding: 10px 14px; border: 1px solid var(--line, #dfe4e0); border-radius: 10px; display: flex; flex-direction: column; gap: 2px; }
+.eco-stat-n { font-size: 20px; font-weight: 600; color: var(--ink-1, #22302d); }
+.eco-stat-label { font-size: 11.5px; color: var(--ink-2, #5a6b68); }
+.eco-section-title { margin: 6px 0 0; font-size: 14px; }
+.eco-pack { border: 1px solid var(--line, #dfe4e0); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.eco-pack-head { display: flex; align-items: center; gap: 8px; }
+.eco-pack-head h3 { margin: 0; font-size: 14.5px; flex: 1; }
+.eco-pill { padding: 2px 10px; border-radius: 999px; font-size: 11.5px; }
+.eco-pill.ok { background: rgba(46,110,102,0.12); color: var(--accent, #2e6e66); }
+.eco-pill.warn { background: rgba(179,86,62,0.12); color: var(--danger, #b3563e); }
+.eco-badge { padding: 1px 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--line, #dfe4e0); color: var(--ink-2, #5a6b68); }
+.eco-pack-meta { margin: 0; font-size: 12px; color: var(--ink-2, #5a6b68); }
+.eco-gaps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.eco-gaps li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.eco-gaps code { font-size: 11.5px; color: var(--ink-1, #22302d); }
+.eco-ready-note { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2, #5a6b68); }
+.eco-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.eco-table th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line, #dfe4e0); color: var(--ink-2, #5a6b68); font-weight: 500; }
+.eco-table td { padding: 6px 8px; border-bottom: 1px solid var(--line-soft, #edf0ee); }

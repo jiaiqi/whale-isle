@@ -447,6 +447,8 @@ contextBridge.exposeInMainWorld('directorBridge', {
   v2SkillUninstall: (id: string): Promise<unknown> => ipcRenderer.invoke('v2:skill-uninstall', id),
   v2SkillRead: (id: string): Promise<unknown> => ipcRenderer.invoke('v2:skill-read', id),
   v2SkillIndex: (): Promise<string> => ipcRenderer.invoke('v2:skill-index'),
+  // ECO-08：生态中心只读快照（组件/能力包/失败域）
+  v2EcosystemSnapshot: (): Promise<unknown> => ipcRenderer.invoke('v2:ecosystem-snapshot'),
   v2StageSceneCreate: (input?: unknown): Promise<unknown> => ipcRenderer.invoke('v2:stage-scene-create', input),
   v2SoundSfxCreate: (input?: unknown): Promise<unknown> => ipcRenderer.invoke('v2:sound-sfx-create', input),
   v2CoopSnapshot: (): Promise<unknown> => ipcRenderer.invoke('v2:coop-snapshot'),
