@@ -71,6 +71,16 @@ describe('extractEnvironmentHints', () => {
     expect(extractEnvironmentHints(STATE, 10 * 60, [roomy])).not.toContain('已满');
   });
 
+  it('商店开着时明说别先关再买（冬6 20:00 连做三轮 open→close）', () => {
+    const opened = 'COMPLETED open_shop: 成功：已打开商店：\n商店界面（SeedShop）。你的钱：3007g。';
+    expect(extractEnvironmentHints(STATE, 20 * 60, [opened])).toContain('商店现在是开着的');
+    // 开了又关掉之后，就不该再说「开着」
+    expect(extractEnvironmentHints(STATE, 20 * 60, [opened, 'COMPLETED close_menu: 成功：已关闭。']))
+      .not.toContain('商店现在是开着的');
+    // 从没开过也不说
+    expect(extractEnvironmentHints(STATE, 20 * 60, [])).not.toContain('商店现在是开着的');
+  });
+
   it('低血刚「一进去就撤」过：明说换 fight/explore_mine 都一样（冬5 12:20-12:30）', () => {
     const lowHp = `时间：第1年冬5日 12:30（Tue），天气：雪
 金钱：2982g  体力：63/270  生命：49/125

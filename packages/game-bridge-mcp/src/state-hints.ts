@@ -382,6 +382,23 @@ export function extractEnvironmentHints(
     urgent.push('要挖的蚯蚓/远古斑点得先 move_to 到它**相邻格**，再 use_tool({"tool":"hoe","x":..,"y":..})；隔着好几格直接 use_tool 会空挥（回执是「空地变空地」）且照样耗体力');
   }
 
+  // 真机 2026-11-28 冬6 20:00：模型连做三轮 open_shop → close_menu，第 4 轮才 buy，
+  // 结果 buy 报「没有打开商店，先用 open_shop」——它把商店关掉再去买。
+  // 每轮开合都真实消耗游戏时间（当晚 20:20 才睡、还被扣了 875g）。
+  // 只陈述「现在商店是开着的」这个客观状态，不指定买什么。
+  const lastOpenShop = [...recentReceipts].reverse().find((r) =>
+    /COMPLETED\s+open_shop|已打开商店|商店界面（/.test(r));
+  const lastCloseAfterOpen = lastOpenShop === undefined
+    ? false
+    : recentReceipts.slice(recentReceipts.indexOf(lastOpenShop) + 1)
+      .some((r) => /COMPLETED\s+close_menu|已关闭/.test(r));
+  const stillOpen = lastOpenShop !== undefined
+    && !lastCloseAfterOpen
+    && /商店界面/.test(lastOpenShop);
+  if (stillOpen) {
+    urgent.push('商店现在是开着的：要买东西直接 buy({"item":"...","count":N})，买完再 close_menu；先关掉再 buy 会报「没有打开商店，先用 open_shop」');
+  }
+
   if (/地点：Farm\b/.test(stateRaw)) {
     const farm = parseFarmSummary(stateRaw);
     const isWinter = /时间：第\d+年冬\d+日/.test(stateRaw);
