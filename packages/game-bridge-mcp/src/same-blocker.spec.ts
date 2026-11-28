@@ -72,6 +72,22 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     expect(section).toContain('用过 move_to）');
   });
 
+  it('熔炉三条不同回执归成同一缺口「加工投料不足」', () => {
+    const three = [
+      'FAILED interact: 失败：(69,15) 的熔炉是空的：要放材料就用 interact 带上 item（比如熔炉放 5 个矿石，背包里还要有煤炭）',
+      'FAILED interact: 失败：背包里没有“铁矿石”。背包里能用的有：甜豌豆、石头',
+      'FAILED interact: 失败：铁矿石 没有放进 (69,15) 的熔炉：游戏提示：需要 1 块煤炭。熔炉要 5 个矿石（石英 1 个）+ 背包里 1 个煤炭',
+    ];
+    const section = buildSameBlockerSection(three);
+    expect(section).toContain('加工投料不足');
+    expect(section).toContain('(69,15)');
+  });
+
+  it('只在熔炉同样措辞时才归为投料缺口，普通「背包里没有」仍算物品不在背包', () => {
+    expect(detectBlocker('give_gift', '失败：背包里没有“花椰菜”。背包里能用的有：石头')?.kind).toBe('物品不在背包');
+    expect(detectBlocker('interact', '失败：铁矿石 没有放进 (69,15) 的熔炉：游戏提示：需要 1 块煤炭')?.kind).toBe('加工投料不足');
+  });
+
   it('房间不可达但回执里没有坐标时，key 为空且提示不出现空「」', () => {
     const noCoord = [
       'FAILED interact: 失败：走不到门口的远古斑点（清掉了也过不去）',

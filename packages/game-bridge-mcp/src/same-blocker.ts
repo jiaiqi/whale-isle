@@ -55,6 +55,16 @@ export function detectBlocker(tool: string, summary: string): BlockerHit | null 
     return { kind: '物品不在背包', key: item, tool, line };
   }
 
+  // 加工设备缺少投料所需材料（真机 2026-11-28 秋15 19:00）：
+  // interact(69,15) 熔炉三连失败分别是「熔炉是空的」「背包里没有铁矿石」「需要 1 块煤炭」，
+  // 三条回执讲的是同一个缺口：投料凑不齐。归成一条，别让模型一条一条去撞。
+  const machineNeed = /熔炉是空的|没有放进[^。\n]{0,20}熔炉|需要\s*\d+\s*块煤炭|熔炉要\s*\d+\s*个矿石/.exec(first);
+  if (machineNeed !== null) {
+    const coord = /\((\d{1,3})\s*,\s*(\d{1,3})\)/.exec(first);
+    const at = coord === null ? '' : `(${coord[1]},${coord[2]})`;
+    return { kind: '加工投料不足', key: at, tool, line };
+  }
+
   return null;
 }
 
