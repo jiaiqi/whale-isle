@@ -333,6 +333,21 @@ describe('T-M6-69 规则日程解析器', () => {
     // 什么都没有 → 直接劝撤离，不给吃
     const nothing = extractEnvironmentHints(lowHp('1: 木材 x21'), 15 * 60 + 30, []);
     expect(nothing).toContain('先 travel_to 撤离或去商店买吃的');
+    // 真机 2026-11-28 秋17 13:40：低血时仍在矿洞 53 层继续挖（explore_mine 一次多层，
+    // 中途不会再提示血量）→ 必须给出「下一批少挖几层」这条定量事实
+    expect(nothing).toContain('下一批把 levels 收到 1~2 层');
+    // 不在矿洞时不该出现这条
+    const atFarm = extractEnvironmentHints(
+      '时间：第1年秋17日 15:30（Tue）\n生命：46/120  体力：110/270\n## 位置\n地点：Farm', 15 * 60 + 30, [],
+    );
+    expect(atFarm).not.toContain('下一批把 levels 收到 1~2 层');
+  });
+
+  it('矿洞低血但背包有回血食物时，两条提示同时给出（补血 + 少挖几层）', () => {
+    const inMine = '时间：第1年秋17日 13:40（Wed）\n生命：50/120  体力：249/270\n## 位置\n地点：Mine\n## 背包\n1: 香辣鳗鱼 [可食用 +130体力 +70生命] x1\n背包空位：9 个';
+    const h = extractEnvironmentHints(inMine, 13 * 60 + 40, []);
+    expect(h).toContain('eat({"item":"香辣鳗鱼"})');
+    expect(h).toContain('下一批把 levels 收到 1~2 层');
   });
 
   it('跨季/深夜/节日/升级职业/起名与低血线提示准确不误报', () => {

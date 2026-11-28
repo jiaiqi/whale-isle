@@ -366,6 +366,12 @@ export function extractEnvironmentHints(
           : '';
         urgent.push(`生命仅 ${hp}/${hpMax} 且没有明确回血的食物${note}：别把 fight 当回血手段，先 travel_to 撤离或去商店买吃的`);
       }
+      // 真机 2026-11-28 秋17 13:40：生命 50/120（41.7%）时仍在矿洞 53 层，
+      // 因为 explore_mine 是一次挖好几层的长动作——提示只在批次结束后才看得到，
+      // 中途血量掉了也没人管。这里把「下一批少挖几层」这条定量事实说清楚。
+      if (/地点：Mine\b|矿洞第\s*\d+\s*层/.test(stateRaw)) {
+        urgent.push(`你正在矿洞里且血量偏低：explore_mine 一次挖多层时中途不会再提示血量，下一批把 levels 收到 1~2 层，掉了就上来`);
+      }
     }
   }
 
