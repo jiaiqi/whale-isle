@@ -465,12 +465,29 @@ export function extractEnvironmentHints(
   if (/【花钱建议】[\s\S]*背包扩到 24 格/.test(stateRaw)) {
     normal.push('满 2000g 可去 SeedShop interact 柜台背包扩到 24 格');
   }
+  // 真机 2026-11-28 秋20：钱花光（0g）后仍排「收工前出货腾格」，
+  // 而 ship_items 被回执拒了——背包里的东西都是【留着】要交任务的（史莱姆泥、蝙蝠翅膀）。
+  // 一下午没有一点收入来源。这里只陈述「刚被拒 + 现在没钱」这个客观事实，
+  // 以及两条真实存在的收入出口，不替模型选动作。
+  // 放在 urgent 段靠前位置：提示按加入顺序拼接、240 字预算从后截断（真机秋10 满箱同理）。
+  const moneyM = /金钱：(\d+)g/.exec(stateRaw);
+  const money = moneyM?.[1] === undefined ? null : Number(moneyM[1]);
+  const shipRejected = recentReceipts.slice(-12).some((r) => /ship_items[\s\S]{0,120}(?:是社区中心|要交的|留着|卖了就交不了)/.test(r));
+  if (money !== null && money < 100) {
+    if (shipRejected) {
+      urgent.unshift(`钱只有 ${money}g，而刚才 ship_items 被拒（东西要交任务不能卖）：今天要有收入只能靠挖矿出货、捐博物馆或交任务换奖励，别再对同一批东西调 ship_items`);
+    } else if (money < 50) {
+      urgent.unshift(`钱只有 ${money}g：买种子/买东西前先确认够花，别把最后一笔钱花光后没有收入来源`);
+    }
+  }
+
   if (/可以捐给博物馆/.test(stateRaw)) {
     normal.push('有可捐矿物/古物（08:00-18:00 可 donate_museum）');
   }
   if (/用 donate_bundles/.test(stateRaw)) {
     normal.push('背包有收集包材料（可 donate_bundles）');
   }
+
 
   if (/是(?:出货箱|宝箱)[^\n]*(?:交互没有反应|不用\s*interact)|interact[\s\S]*(?:出货箱|是宝箱)/.test(last3Receipts)) {
     normal.push('出货用 ship_items、存取箱用 take_items/store_items，勿对箱子调 interact');

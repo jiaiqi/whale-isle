@@ -444,5 +444,30 @@ describe('T-M6-69 规则日程解析器', () => {
       'FAILED interact: 当前界面： 对话框：你的十字镐不够坚硬，无法敲开它。',
     ]);
     expect(boulderLoop).toContain('大圆石');
+
+    // 真机 2026-11-28 秋20：钱花光（0g）后仍排「出货腾格」，但 ship_items 被拒
+    // （东西都是【留着】要交任务的）。要提示「别再对同一批东西调 ship_items」。
+    const brokeNoSell = extractEnvironmentHints(
+      '时间：第1年秋20日 12:00\n金钱：0g  体力：180/270  生命：44/120\n## 位置\n地点：Farm\n## 背包\n1: 史莱姆泥 x111【留着：社区中心“冒险家的”要交】\n2: 蝙蝠翅膀 x50【留着：社区中心“冒险家的”要交】\n背包空位：7 个（共 24 格）',
+      12 * 60,
+      ['FAILED ship_items: 失败：史莱姆泥 是社区中心“冒险家的”要交的，卖了就交不了，先留着（交完再卖多的）'],
+    );
+    expect(brokeNoSell).toContain('ship_items 被拒');
+    expect(brokeNoSell).toContain('别再对同一批东西调 ship_items');
+    // 钱少但没被拒出货 → 只提醒别把最后一笔钱花光
+    const brokeOnly = extractEnvironmentHints(
+      '时间：第1年秋20日 12:00\n金钱：30g  体力：180/270  生命：44/120\n## 位置\n地点：Farm\n背包空位：7 个（共 24 格）',
+      12 * 60,
+      [],
+    );
+    expect(brokeOnly).toContain('别把最后一笔钱花光');
+    expect(brokeOnly).not.toContain('ship_items 被拒');
+    // 钱够时不该出现这条
+    const rich = extractEnvironmentHints(
+      '时间：第1年秋20日 12:00\n金钱：1642g  体力：180/270  生命：44/120\n## 位置\n地点：Farm',
+      12 * 60,
+      [],
+    );
+    expect(rich).not.toContain('最后一笔钱');
   });
 });
