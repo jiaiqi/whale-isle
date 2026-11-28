@@ -312,11 +312,27 @@ describe('T-M6-69 规则日程解析器', () => {
       'FAILED move_to: 失败：找不到通往(13,7)的路（要穿过玛妮的房门，得先和玛妮有 2 心好感才能进。玛妮按今天的日程 10:00 出门去皮埃尔的杂货店（SeedShop），到时候再找（wait 可以写 until=10:00））',
     ];
     const hints = extractEnvironmentHints(stateRaw, 9 * 60, timed);
-    expect(hints).toContain('这扇门是限时的');
     expect(hints).toContain('10:00');
     expect(hints).toContain('wait');
     // 限时门槛不该退化成「改日再来」
     expect(hints).not.toContain('改日再来');
+    // ⚠️ 「出门」不是「门会开」：不能写成「回执说 X 之后就能进」（真机 2026-11-28 冬10：
+    // 我们这么说，模型 15:00 准时去撞塞巴斯蒂安的门，两次都失败）。
+    expect(hints).not.toContain('之后就能进');
+    expect(hints).toContain('出门');
+    expect(hints).toContain('不是「门会打开」');
+  });
+
+  it('「出门时刻」措辞不会把模型引到准时撞门（真机 2026-11-28 冬10 塞巴斯蒂安）', () => {
+    const stateRaw = '时间：第1年冬10日 09:00（Wed）\n## 位置\n地点：Town';
+    const receipts = [
+      'FAILED give_gift: 失败：没送出去（最爱）。失败：找不到通往塞巴斯蒂安 旁边的路（要穿过塞巴斯蒂安的房门，得先和塞巴斯蒂安有 2 心好感才能进。塞巴斯蒂安按今天的日程 15:00 出门去木匠的商店（ScienceHouse），到时候再找（wait 可以写 until=15:00））',
+    ];
+    const hints = extractEnvironmentHints(stateRaw, 9 * 60, receipts);
+    expect(hints).toContain('15:00');
+    expect(hints).toContain('不在家');
+    expect(hints).toContain('好感/剧情门槛仍在');
+    expect(hints).not.toContain('之后就能进');
   });
 
   it('反复撞同一扇好感门时点名门槛（真机 2026-11-28 秋9 玛妮卧室）', () => {
