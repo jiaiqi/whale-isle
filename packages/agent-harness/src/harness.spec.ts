@@ -195,9 +195,12 @@ describe('分支收口：stdin 不可写 / 未知通知 / 未知 id / 超时 / s
       "setTimeout(() => send({ id: msg.id, result: { sessionId: 'late' } }), 10_000);",
     );
     const impl = ((_c: string, _a: string[]) => spawn(process.execPath, ['-e', code])) as unknown as typeof spawn;
-    // 150ms 曾把 initialize 握手也一起超时（负载下 spawn+握手偶发 >150ms → 抖动）；
-    // 800ms 给握手留余量，newSession 仍延迟 10s，超时 reject 语义不变。
-    const agent = new AcpAgent({ label: 'sim-slow', command: 'sim', spawnImpl: impl, requestTimeoutMs: 800 }, () => undefined);
+    // 同一个超时值同时管握手与请求。150ms 曾把 initialize 握手也一起超时；改 800ms 后
+    // 2026-11-28 在同机并行跑真机验收时仍以「initialize 超时 800ms」失败
+    // （.verify-gate/failure-2026-11-28T09-32-36-997Z.log）——负载下 node 冷启动 + 握手
+    // 可能超过 800ms。放宽到 2500ms 给握手足够余量，newSession 仍延迟 10s，
+    // 「请求超时 reject」的语义不变（只是断言耗时从 0.8s 变 2.5s）。
+    const agent = new AcpAgent({ label: 'sim-slow', command: 'sim', spawnImpl: impl, requestTimeoutMs: 2500 }, () => undefined);
     agents.push(agent);
     await agent.start();
     await expect(agent.newSession('/tmp')).rejects.toThrow(/超时/);

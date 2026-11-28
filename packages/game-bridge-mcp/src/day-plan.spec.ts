@@ -76,6 +76,21 @@ describe('每日计划引用与时间线回归', () => {
     expect(advanced?.items[2]?.status).toBe('pending');
   });
 
+  it('状态没变且文案相同的重复说明并入上一条，不刷屏占据日志（真机 2026-11-28 秋10）', () => {
+    const store = morning();
+    store.applyUpdate('夏24', { why: '先去镇上等开门' }, later);
+    store.applyUpdate('夏24', { why: '箱位四周无站位，先全览物品' }, later);
+    const history = store.snapshot()?.history ?? [];
+    // 两条「目标状态未变」的说明应合并成 1 条（晨间 1 条 + 合并后 1 条）
+    expect(history.filter((h) => h.summary.includes('记录计划说明'))).toHaveLength(1);
+    expect(history.at(-1)?.why).toBe('箱位四周无站位，先全览物品');
+
+    // 真正改了目标的调整仍然是独立一行
+    store.applyUpdate('夏24', { remove: ['钓鱼'], why: '天黑了改天钓' }, noon);
+    const after = store.snapshot()?.history ?? [];
+    expect(after.filter((h) => h.summary.includes('移除「钓鱼」'))).toHaveLength(1);
+  });
+
   it('计划条目达到 6 条时提示先确认是否与已有目标重复', () => {
     const store = new DayPlanStore();
     const items = Array.from({ length: 5 }, (_, i) => ({ goal: `目标${i + 1}`, why: '', status: 'pending' as const }));

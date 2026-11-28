@@ -346,16 +346,31 @@ export class DayPlanStore {
     if (removedGoals.length > 0) changeParts.push(`移除「${removedGoals.map(shortGoalLabel).join('、')}」`);
     if (changeParts.length > 0 || update.why !== undefined) {
       if (this.current?.dayKey !== dayKey) this.history = [];
-      this.history = [
-        ...this.history.slice(-39),
-        {
+      const summary = changeParts.join(' · ') || `记录计划说明（共 ${nextItems.length} 项，目标状态未变）`;
+      const last = this.history[this.history.length - 1];
+      // 真机 2026-11-28 秋10：中控台「计划更改与完成日志」被 6 条一模一样的
+      // 「记录计划说明（共 4 项，目标状态未变）」刷屏，真正有价值的「移除/新增/推进」
+      // 被挤到看不见。目标状态没变、文案也相同时并入上一条（保留最新理由），不再堆新行。
+      if (last !== undefined && changeParts.length === 0 && last.kind === 'update' && last.summary === summary) {
+        const merged: DayPlanHistoryEntry = {
+          ...last,
           atClock: stamp,
           atTs: Date.now(),
-          kind: 'update',
-          summary: changeParts.join(' · ') || `记录计划说明（共 ${nextItems.length} 项，目标状态未变）`,
           ...(update.why === undefined ? {} : { why: update.why }),
-        },
-      ];
+        };
+        this.history = [...this.history.slice(0, -1), merged];
+      } else {
+        this.history = [
+          ...this.history.slice(-39),
+          {
+            atClock: stamp,
+            atTs: Date.now(),
+            kind: 'update',
+            summary,
+            ...(update.why === undefined ? {} : { why: update.why }),
+          },
+        ];
+      }
     }
     this.current = {
       dayKey,
