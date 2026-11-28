@@ -37,7 +37,7 @@
 | 真实回执流（自驾事件） | `travel_to → Mine` COMPLETED（用时 50 分钟）、`take_items → 竹鱼竿x1` COMPLETED、`list_chests` COMPLETED、`explore_mine` 在飞（矿洞 41 层）；真实失败：`list_chests`「哪个箱子里都没有花椰菜」 |
 | 心得本 / 失败账本（真实落盘） | `stardew-notes/鲸屿两季农场.json`：`lastReflectedDay=冬4`、insights 带 `verdict/why/evidence`、`failedActionLedger` 有累计记录；共玩页心得本显示 **44 条** |
 | 共玩页 UI | 截图 `artifacts/eco-c-live-game.png`（本地留档，`artifacts/` 已 gitignore）：连接条「《星露谷物语》已连接 BWF MCP 在线 · get_state 正常应答」、当前动作、执行记录与回执、实时指标（回执 24 / 决策 23 / 看门狗 0 / 攻略专题 12） |
-| 运行实例构建时间 | **旧 dist**：`apps/desktop-host/dist` 渲染包搜不到「生态与能力中心」文案，所以真实实例的侧栏没有该页签（A 节的页面观感仍以 E2E 隔离实例截图为准；装配数据已用 IPC 真取）。同理，**C8/D 的 effect 观察要等重打 dist 并重启一轮** |
+| 运行实例构建时间 | **运行中的进程是旧构建**：23:00 截图侧栏没有「生态与能力中心」页签（进程 22:41 启动，加载的是当时的 dist）；23:11 重构建后的 dist 已含该页签与「无实际进展」徽标——**注意 esbuild 把中文存成大写 `\uXXXX`，在 dist 里 grep 中文会假阴性**（已用码点核对：`\u751F\u6001`×2、`\u65E0\u5B9E\u9645\u8FDB\u5C55`×1）。所以 C8/D 的真机 effect 观察只需**重启一轮加载新 dist**，不必等重新构建 |
 
 ## A. 生态与能力中心页（ECO-08，约 5 分钟）
 
@@ -70,7 +70,7 @@
 
 | # | 环节 | 核验点 | 2026-11-28 真机结果 |
 | --- | --- | --- | --- |
-| C1 | 生态中心发现能力包 | A2 三卡可见 | ✅ 真实快照三包全 `ready`（stardew/knowledge/companion），counts 22/13/5/4/3/1、`failures=[]`（运行实例渲染包早于 ECO-08，页面观感以 E2E 截图为准） |
+| C1 | 生态中心发现能力包 | A2 三卡可见 | ✅ 真实快照三包全 `ready`（stardew/knowledge/companion），counts 22/13/5/4/3/1、`failures=[]`（运行进程 22:41 启动的旧构建侧栏无该页签；页面观感以 E2E 截图为准） |
 | C2 | 检查依赖 | 安装预览的步骤与 blocker 与真实状态一致 | ✅ `ready` / 18 步 / 0 blocker，可执行项恰为 10 个 `activate-skill` —— 与真实 profile 里「Skill 在册未启用」一致 |
 | C3 | 识别游戏 Mod | 组件表 `game-mod:stardew:BlindWhaleFarmer` 与 `WhaleIsleAvatar`，sourceType 正确 | ✅ BWF=`git-release`、Avatar=`bundled`，两者 verification 均 `real-device` |
 | C4 | 显示真实连接 | 游戏共玩页连接态与生态页口径一致（目录层恒 disconnected，实况在共玩页） | ✅ 共玩页连接条「已连接 BWF MCP 在线 · get_state 正常应答」；自驾 `running=true`、真实 `get_state` 有应答（截图 `artifacts/eco-c-live-game.png`） |
