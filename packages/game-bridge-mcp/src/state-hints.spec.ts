@@ -305,6 +305,28 @@ describe('T-M6-69 规则日程解析器', () => {
     expect(extractEnvironmentHints(unwateredFarm, 8 * 60 + 10, [])).not.toContain('0 株待浇水');
   });
 
+  it('低生命时只推荐明确回血的食物，只回体力的采集物不算（真机秋10 黑莓）', () => {
+    const lowHp = (bag: string) => `时间：第1年秋10日 15:30（Tue）\n生命：46/120  体力：110/270\n## 位置\n地点：Mine\n## 背包\n${bag}\n背包空位：6 个（共 12 格）`;
+
+    // 黑莓只标了体力：不能被当成回血手段，且要点明"吃了血量不涨"
+    const berries = extractEnvironmentHints(
+      lowHp('1: 黑莓 [可食用 +25体力] x4\n2: 木材 x21'), 15 * 60 + 30, [],
+    );
+    expect(berries).toContain('生命仅 46/120');
+    expect(berries).not.toContain('eat({"item":"黑莓"})');
+    expect(berries).toContain('只标了回体力');
+
+    // 明确标了生命恢复的才推荐
+    const healing = extractEnvironmentHints(
+      lowHp('1: 香辣鳗鱼 [可食用 +130体力 +70生命] x1'), 15 * 60 + 30, [],
+    );
+    expect(healing).toContain('eat({"item":"香辣鳗鱼"})');
+
+    // 什么都没有 → 直接劝撤离，不给吃
+    const nothing = extractEnvironmentHints(lowHp('1: 木材 x21'), 15 * 60 + 30, []);
+    expect(nothing).toContain('先 travel_to 撤离或去商店买吃的');
+  });
+
   it('跨季/深夜/节日/升级职业/起名与低血线提示准确不误报', () => {
     const midnight = '时间：第1年夏1日 00:40（Mon）\n生命：20/100\n## 位置\n地点：Farm\n枯死作物 9 株（可用镰刀清除）：(62,18)';
     const hMidnight = extractEnvironmentHints(midnight, 40, []);
@@ -369,7 +391,9 @@ describe('T-M6-69 规则日程解析器', () => {
       15 * 60 + 40,
       ['FAILED fight: 生命只剩 43/115'],
     );
-    expect(lowHpReservedOnly).toContain('别 eat/fight');
+    // 只有【留着】的食物（不能吃）→ 不给吃，直接劝撤离；措辞不再依赖 "别 eat/fight" 这四字
+    expect(lowHpReservedOnly).toContain('没有明确回血的食物');
+    expect(lowHpReservedOnly).not.toContain('eat({"item":"葡萄"})');
     expect(lowHpReservedOnly.length).toBeLessThanOrEqual(240);
 
     const bagFullMine = extractEnvironmentHints(

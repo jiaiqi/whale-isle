@@ -188,6 +188,28 @@ function listEdibleNames(bag: string): string[] {
   return out.reverse();
 }
 
+/**
+ * 背包里**明确标注会回血**的食物。
+ *
+ * 真机 2026-11-28 秋10：生命 46/120 时提示「先 eat 黑莓回血」，模型照做了，
+ * 回执却是「吃了 黑莓，体力 110 → 135（+25）」——黑莓只回体力，血量一点没动，
+ * 之后 4 小时都在 46/120 硬撑。状态里的标注只写了体力（`[可食用 +25体力]`），
+ * 那就不能把它当回血手段推荐。只有标注里出现「生命/回血」才算。
+ */
+function listHealingNames(bag: string): string[] {
+  const out: string[] = [];
+  for (const line of bag.split('\n')) {
+    const match = /^\s*\d+:\s*(.+)$/.exec(line);
+    if (match?.[1] === undefined) continue;
+    const text = match[1];
+    if (!/\[可食用/.test(text) || /【(?:留着|保留)/.test(text)) continue;
+    if (!/生命|回血|恢复生命/.test(text)) continue;
+    const name = cleanStackText(text);
+    if (name !== '') out.push(name);
+  }
+  return out.reverse();
+}
+
 function parseWoodCount(bag: string | null): number | null {
   if (bag === null) return null;
   let total = 0;
@@ -330,11 +352,17 @@ export function extractEnvironmentHints(
     const hp = Number(healthM[1]);
     const hpMax = Number(healthM[2]);
     if (hpMax > 0 && hp / hpMax <= 0.43) {
-      const edibles = bag !== null ? listEdibleNames(bag) : [];
-      if (edibles.length > 0) {
-        urgent.push(`生命仅 ${hp}/${hpMax}：先 eat({"item":"${edibles[0]}"}) 回血`);
+      // 只有状态里明确标注会回血的食物才推荐用来回血；
+      // 「[可食用 +25体力]」这类只回体力的采集物不能当回血手段（真机秋10 黑莓实测）。
+      const healers = bag !== null ? listHealingNames(bag) : [];
+      if (healers.length > 0) {
+        urgent.push(`生命仅 ${hp}/${hpMax}：背包有明确回血的食物，可 eat({"item":"${healers[0]}"}) 补血`);
       } else {
-        urgent.push(`生命仅 ${hp}/${hpMax} 且无非【留着】回血食物：别 eat/fight，立刻 travel_to 撤离`);
+        const staminaOnly = bag !== null ? listEdibleNames(bag) : [];
+        const note = staminaOnly.length > 0
+          ? `；背包里的 ${staminaOnly.slice(0, 2).join('、')} 只标了回体力，吃了血量不涨`
+          : '';
+        urgent.push(`生命仅 ${hp}/${hpMax} 且没有明确回血的食物${note}：别把 fight 当回血手段，先 travel_to 撤离或去商店买吃的`);
       }
     }
   }
