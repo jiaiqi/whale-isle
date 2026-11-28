@@ -619,6 +619,21 @@ describe('extractEnvironmentHints', () => {
     expect(none).not.toContain('「锄头」不在背包里');
   });
 
+  it('「所有地点的箱子里都没有 X」→ 别再翻箱，换获取方式（春9 06:00 花椰菜）', () => {
+    const state = '时间：第2年春9日 06:00\n金钱：82g  体力：270/270  生命：130/130\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 木材 x36\n2: 石头 x50\n背包空位：14 个（共 24 格）';
+    const hints = extractEnvironmentHints(state, 6 * 60, [
+      'FAILED take_items: 失败：所有地点的箱子里都没有“花椰菜”',
+    ]);
+    expect(hints).toContain('翻遍所有箱子都没有');
+    expect(hints).toContain('再去别的箱子也是同一句');
+    // 与「哪个箱子里都没有 X（背包里有 N 个）」不是同一件事，不能混说
+    const inBag = extractEnvironmentHints(state, 6 * 60, [
+      'FAILED list_chests: 失败：哪个箱子里都没有“木材”（背包里有 36 个）',
+    ]);
+    expect(inBag).toContain('就在背包里');
+    expect(inBag).not.toContain('翻遍所有箱子都没有');
+  });
+
   it('合成材料缺口必须排在 mustFacts 最前（春8 又撞「还差 17」：提示被预算挤掉）', () => {
     const state = '时间：第2年春8日 06:10\n金钱：82g  体力：270/270  生命：130/130\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 木材 x33\n2: 石头 x50\n3: 铜十字镐\n4: 土豆种子 x8\n5: 花椰菜种子 x2\n背包空位：8 个（共 24 格）';
     const hints = extractEnvironmentHints(state, 6 * 60 + 10, [
