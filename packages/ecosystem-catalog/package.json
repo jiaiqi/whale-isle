@@ -16,6 +16,7 @@
     "build": "tsc -b"
   },
   "dependencies": {
+    "@workbench/plugin-kit": "workspace:*",
     "@workbench/shared-protocol": "workspace:*"
   }
 }

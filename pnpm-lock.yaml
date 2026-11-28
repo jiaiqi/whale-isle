@@ -153,6 +153,9 @@ importers:
 
   packages/ecosystem-catalog:
     dependencies:
+      '@workbench/plugin-kit':
+        specifier: workspace:*
+        version: link:../plugin-kit
       '@workbench/shared-protocol':
         specifier: workspace:*
         version: link:../shared-protocol

@@ -1,8 +1,9 @@
 {
   "id": "hello-whale",
-  "name": "Hello Whale（示例插件）",
+  "name": "你好鲸屿（示例插件）",
   "version": "1.0.0",
-  "description": "最小 dsh 形态示例：注册一个 hello_ping 工具并订阅自驾事件",
-  "extensions": ["tool"],
-  "permissions": []
+  "description": "Capability SDK 模板：最小可安装插件——一个扩展点声明 + 一条 ask 权限。复制本目录改名即可起步。",
+  "permissions": [
+    { "resource": "pet:control", "policy": "ask", "riskTier": "P2_REVERSIBLE_WRITE" }
+  ]
 }
