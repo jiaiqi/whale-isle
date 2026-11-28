@@ -92,6 +92,38 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('本周做不到');
   });
 
+  it('「哪个箱子里都没有 X（背包里有 N 个）」要点明就在背包里（累计 11 次）', () => {
+    const hints = extractEnvironmentHints('时间：第1年冬23日 15:00（Sat）', 15 * 60, [
+      'FAILED list_chests: 失败：哪个箱子里都没有“花椰菜”（背包里有 3 个）',
+    ]);
+    expect(hints).toContain('花椰菜');
+    expect(hints).toContain('就在你背包里');
+    expect(hints).toContain('3 个');
+    // 不含「背包里有 N 个」的普通 miss 不得套用这条
+    expect(extractEnvironmentHints('时间：第1年冬23日 15:00', 15 * 60, [
+      'FAILED list_chests: 失败：哪个箱子里都没有“花椰菜”',
+    ])).not.toContain('就在你背包里');
+  });
+
+  it('「今天已经给他送过礼了」要整天常驻（春1–冬22 共 12 次，间隔常超 6 小时）', () => {
+    const stateRaw = '时间：第1年冬9日 16:30（Sat）\n## 位置\n地点：Town';
+    const hints = extractEnvironmentHints(stateRaw, 16 * 60 + 30, [
+      'FAILED give_gift: 失败：今天已经给 乔迪 送过礼了，每人每天只能送一次',
+    ]);
+    expect(hints).toContain('乔迪');
+    expect(hints).toContain('今天已经收过你的礼');
+    expect(hints).toContain('每人每天只能送一次');
+    // 同日两小时后仍在提示（same-blocker 的最近 12 条窗口抓不到）
+    const later = extractEnvironmentHints('时间：第1年冬9日 18:30（Sat）', 18 * 60 + 30, [
+      'FAILED give_gift: 失败：今天已经给 乔迪 送过礼了，每人每天只能送一次',
+    ]);
+    expect(later).toContain('今天已经收过你的礼');
+    // 换一个人送不触发这条（回执点名的就是乔迪）
+    expect(extractEnvironmentHints('时间：第1年冬9日 16:30', 16 * 60 + 30, [
+      'FAILED give_gift: 失败：今天已经给 艾利欧特 送过礼了，每人每天只能送一次',
+    ])).toContain('艾利欧特');
+  });
+
   it('镐子在升级时即时提示别去箱子找（冬18 11:00 下矿失败 → 11:40 白跑箱子）', () => {
     const stateRaw = '时间：第1年冬18日 11:40（Wed）\n## 位置\n地点：Farm';
     const hints = extractEnvironmentHints(stateRaw, 11 * 60 + 40, [
