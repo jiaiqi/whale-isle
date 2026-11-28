@@ -1284,6 +1284,12 @@ describe('V2-P4-01：长期记忆与知识库检索注入 LlmPlanner', () => {
     expect(normalizeToolArgs({ levels: 2, start_level: 4 }, 'explore_mine')).toEqual({ levels: 2, start_level: 5 });
     expect(normalizeToolArgs({ levels: 999 }, 'explore_mine')).toEqual({ levels: 30 });
     expect(normalizeToolArgs({ levels: 5, start_level: 45 }, 'explore_mine')).toEqual({ levels: 5, start_level: 45 });    expect(normalizeToolArgs({ item: '昆虫头部', container: 'Farm (68,18)' }, 'store_items')).toEqual({ items: '昆虫头部', x: 68, y: 18 });
+    // 真机 2026-11-28 秋25 15:00：special_order_dropbox 只认 order（订单名的一部分），
+    // 模型传了 item 被回执判「不认识参数」白丢一轮。物品名参数要丢掉，不能转成 order。
+    expect(normalizeToolArgs({ item: '虫肉' }, 'special_order_dropbox')).toEqual({});
+    expect(normalizeToolArgs({ item: '虫肉', count: 20 }, 'special_order_dropbox')).toEqual({});
+    expect(normalizeToolArgs({ order: '虫肉订单' }, 'special_order_dropbox')).toEqual({ order: '虫肉订单' });
+    expect(normalizeToolArgs({ orderName: '虫肉订单', item: '虫肉' }, 'special_order_dropbox')).toEqual({ order: '虫肉订单' });
 
     const spMessages = buildAutonomousDecisionMessages({
       state: state(),
