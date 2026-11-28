@@ -202,5 +202,186 @@
       "decision": "选定 rev3 为正式定妆锚点",
       "note": "锚点文件内容升级为 rev3（sha256 f9b03735...b2e4）；契约新增 GEMINI_ASTRAL_ANCHOR.revision=rev3 并改写服装描述与设计细节（按 rev3 实际渲染）；禁改项追加两条露肤口径（胸衣必须完整包覆、裸露带止于肚脐正下方一点点）以防后续生产漂移回 rev1/rev2；Character Bible 升 v2（参考图 front+portrait 指向 rev3 产物、禁改项 12 条）；契约单测 17/17。"
     }
+  ],
+  "animationBaselines": [
+    {
+      "baselineId": "gemini-astral-baseline-neutral-front",
+      "role": "NEUTRAL_F",
+      "filePath": "packages/pet-renderer/assets/gemini-astral/baseline-neutral-front.png",
+      "sha256": "146ef8fb115a8f4cf9cc7bb570dbcbf938eebe6732671233cc850487fcad8fec",
+      "width": 1024,
+      "height": 1536,
+      "mimeType": "image/png",
+      "promptPath": "packages/pet-renderer/assets/gemini-astral/prompt-baseline-neutral-front-edit.txt",
+      "inputRef": "packages/pet-renderer/assets/gemini-astral/gemini-astral-anchor.png",
+      "generationCommand": "codex-imagegen edit --image gemini-astral-anchor.png --prompt-file prompt-baseline-neutral-front-edit.txt --out baseline-neutral-front.png --size 1024x1536 --size-policy warn --quality high --output-format png --input-max-edge 0 --timeout 240",
+      "status": "approved_baseline",
+      "layout": {
+        "bbox": { "x": 164, "y": 106, "x2": 858, "y2": 1410 },
+        "marginLeft": "16.0%",
+        "marginRight": "16.1%",
+        "marginTop": "6.9%",
+        "marginBottom": "8.1%",
+        "horizontalCenterOfBbox": "49.9%",
+        "footAnchorY": "91.9%"
+      },
+      "checks": {
+        "heterochromiaViewerLeftVioletRightGold": true,
+        "hairAccessoryOnCharacterLeft": true,
+        "capeOnCharacterLeftShoulder": true,
+        "chestEmblemIntact": true,
+        "chestFullyCovered": true,
+        "waistClaspFourParts": true,
+        "feetContactHorizontallyCentered": true,
+        "fullBodyInsideFrame": true
+      },
+      "notes": "阶段 A 正面中性基准图（dsh-pet 方法中的「统一定妆图/正面站姿」角色）。以 rev3 正式锚点为内容参考做局部修订，非纯文本生成，避免与锚点漂移。腰部双星环腰扣由「两枚青绿宝石」修正为「紫星核＋金星核＋倾斜金轨道环＋极光青宝石」四要素齐备。顶部/底部留白 6.9%/8.1% 未达 10%，按 dsh-pet 归一化法（鲸屿版为 planNormalize 的 90% 身高 + footlineRatio 0.97）应在阶段 B 帧归一化时修正。"
+    },
+    {
+      "baselineId": "gemini-astral-baseline-back-view",
+      "role": "BACK",
+      "filePath": "packages/pet-renderer/assets/gemini-astral/baseline-back-view.png",
+      "sha256": "f49ae183b1f5bb11b2e1055dd50af1630c3f967ff61844709445848e1b4baf4d",
+      "width": 1024,
+      "height": 1536,
+      "mimeType": "image/png",
+      "promptPath": "packages/pet-renderer/assets/gemini-astral/prompt-baseline-back-view.txt",
+      "inputRef": "packages/pet-renderer/assets/gemini-astral/gemini-astral-anchor.png",
+      "generationCommand": "codex-imagegen edit --image gemini-astral-anchor.png --prompt-file prompt-baseline-back-view.txt --out baseline-back-view.png --size 1024x1536 --size-policy warn --quality high --output-format png --input-max-edge 0 --timeout 240",
+      "status": "approved_baseline",
+      "layout": {
+        "bbox": { "x": 140, "y": 50, "x2": 884, "y2": 1454 },
+        "marginLeft": "13.7%",
+        "marginRight": "13.6%",
+        "marginTop": "3.3%",
+        "marginBottom": "5.3%",
+        "horizontalCenterOfBbox": "50.0%",
+        "footAnchorY": "94.7%"
+      },
+      "checks": {
+        "noFaceVisible": true,
+        "capeOnCharacterLeftShoulder": true,
+        "twoHairBuns": true,
+        "singleTail": true,
+        "feetContactHorizontallyCentered": true,
+        "fullBodyInsideFrame": true
+      },
+      "notes": "背面视图（转身动画终点参考）。角色转身 180° 后角色左肩落在图像左侧，披肩据此定位。背面不画正面腰扣。顶部/底部留白 3.3%/5.3%，留待阶段 B 归一化修正。"
+    },
+    {
+      "baselineId": "gemini-astral-baseline-right-profile",
+      "role": "SIDE_RIGHT",
+      "filePath": "packages/pet-renderer/assets/gemini-astral/baseline-right-profile.png",
+      "sha256": "6b77770892f07d679af8749074091218b094e174da3ac65365584d8f220e7cf3",
+      "width": 1024,
+      "height": 1536,
+      "mimeType": "image/png",
+      "promptPath": "packages/pet-renderer/assets/gemini-astral/prompt-baseline-right-profile.txt",
+      "inputRef": "packages/pet-renderer/assets/gemini-astral/gemini-astral-anchor.png",
+      "generationCommand": "codex-imagegen edit --image gemini-astral-anchor.png --prompt-file prompt-baseline-right-profile.txt --out baseline-right-profile.png --size 1024x1536 --size-policy warn --quality high --output-format png --input-max-edge 0 --timeout 240",
+      "status": "approved_baseline",
+      "layout": {
+        "bbox": { "x": 176, "y": 66, "x2": 724, "y2": 1448 },
+        "marginLeft": "17.2%",
+        "marginRight": "29.2%",
+        "marginTop": "4.3%",
+        "marginBottom": "5.7%",
+        "horizontalCenterOfBbox": "43.9%",
+        "footAnchorY": "94.3%"
+      },
+      "checks": {
+        "strictProfile": true,
+        "singleVisibleEye": true,
+        "visibleEyeIsViolet": true,
+        "capeOnFarShoulder": true,
+        "waistClaspFourParts": true,
+        "fullBodyInsideFrame": true
+      },
+      "notes": "右侧面（角色右脸朝图像右）。仅露角色右眼＝星辉紫，正面观察者视角的紫色眼在侧面仍为紫色，方向一致；因小星禁镜像，侧面视图必须实拍生成不得由正面镜像得出。bbox 中心 43.9%（尾巴向背侧伸出所致），落点以脚底接触点为准，归一化时按脚底水平居中而非 bbox 居中。"
+    },
+    {
+      "baselineId": "gemini-astral-baseline-expression-sheet",
+      "role": "EXPRESSION_SHEET",
+      "filePath": "packages/pet-renderer/assets/gemini-astral/baseline-expression-sheet.png",
+      "sha256": "966ef463a2e634d36e934d788db57ccc0890886bd59171e9b0f0a550d0b5bde0",
+      "width": 1024,
+      "height": 1536,
+      "mimeType": "image/png",
+      "promptPath": "packages/pet-renderer/assets/gemini-astral/prompt-baseline-expression-sheet.txt",
+      "inputRef": "packages/pet-renderer/assets/gemini-astral/gemini-astral-anchor.png",
+      "generationCommand": "codex-imagegen edit --image gemini-astral-anchor.png --prompt-file prompt-baseline-expression-sheet.txt --out baseline-expression-sheet.png --size 1024x1536 --size-policy warn --quality high --output-format png --input-max-edge 0 --timeout 240",
+      "status": "approved_baseline",
+      "layout": {
+        "bbox": { "x": 48, "y": 10, "x2": 988, "y2": 1526 },
+        "gridRows": 4,
+        "gridColumns": 2,
+        "cellCount": 8,
+        "marginLeft": "4.7%",
+        "marginRight": "3.4%",
+        "marginTop": "0.7%",
+        "marginBottom": "0.6%",
+        "horizontalCenterOfBbox": "50.6%"
+      },
+      "checks": {
+        "allEightCellsSameCharacter": true,
+        "allEightCellsEyesOpen": true,
+        "allEightCellsViewerLeftVioletRightGold": true,
+        "hairAccessoryOnCharacterLeft": true,
+        "capeOnCharacterLeftShoulder": true,
+        "chestEmblemIntact": true,
+        "noTextLabels": true
+      },
+      "notes": "表情设定表，4 行 × 2 列共 8 格：平静微笑／开怀大笑／惊讶瞪眼／困惑歪头／傲娇生气／害羞脸红／得意坏笑／委屈嘟嘴。8 格全部睁眼且异色瞳方向一致（观察者左紫右金），是本轮最强的一致性证据。该图为网格排版，不适用 10% 画幅安全线（铺满为预期）。"
+    },
+    {
+      "baselineId": "gemini-astral-baseline-sleep-pose",
+      "role": "SLEEP",
+      "filePath": "packages/pet-renderer/assets/gemini-astral/baseline-sleep-pose.png",
+      "sha256": "9ce249fc500dcc5352f9e9f30d04fe35c289d326ff322a974023de97d69ffd60",
+      "width": 1024,
+      "height": 1536,
+      "mimeType": "image/png",
+      "promptPath": "packages/pet-renderer/assets/gemini-astral/prompt-baseline-sleep-pose.txt",
+      "inputRef": "packages/pet-renderer/assets/gemini-astral/gemini-astral-anchor.png",
+      "generationCommand": "codex-imagegen edit --image gemini-astral-anchor.png --prompt-file prompt-baseline-sleep-pose.txt --out baseline-sleep-pose.png --size 1024x1536 --size-policy warn --quality high --output-format png --input-max-edge 0 --timeout 240",
+      "status": "approved_baseline",
+      "layout": {
+        "bbox": { "x": 18, "y": 258, "x2": 1000, "y2": 1282 },
+        "marginLeft": "1.8%",
+        "marginRight": "2.2%",
+        "marginTop": "16.8%",
+        "marginBottom": "16.5%",
+        "horizontalCenterOfBbox": "49.7%"
+      },
+      "checks": {
+        "eyesClosed": true,
+        "goldEyeNotVisible": true,
+        "tailWrapsBody": true,
+        "capeDrapedOverShoulders": true,
+        "chestEmblemIntact": true,
+        "waistClaspFourParts": true,
+        "fullBodyInsideFrame": true
+      },
+      "notes": "睡姿基准（dsh-pet 睡眠三段的静息关键帧）。上下留白 16.8%/16.5%，为五张基准图中留白最充裕的一张。"
+    },
+    {
+      "baselineId": "gemini-astral-baseline-neutral-front-v1-textonly",
+      "role": "NEUTRAL_F_REJECTED",
+      "filePath": "packages/pet-renderer/assets/gemini-astral/baseline-neutral-front-v1-textonly.png",
+      "sha256": "231d81182e80e83bd72ee1ab3f04dfe1a18a2c88e863791f11dccf5dc999139a",
+      "width": 1024,
+      "height": 1536,
+      "mimeType": "image/png",
+      "promptPath": "packages/pet-renderer/assets/gemini-astral/prompt-baseline-neutral-front.txt",
+      "inputRef": null,
+      "generationCommand": "codex-imagegen generate --prompt-file prompt-baseline-neutral-front.txt --out baseline-neutral-front.png --size 1024x1536 --size-policy warn --quality high --output-format png --timeout 240",
+      "status": "rejected_kept_for_audit",
+      "checks": {
+        "generatedFromAnchorReference": false,
+        "waistClaspFourParts": false,
+        "notes": "腰部双星环腰扣误渲染为两枚青绿宝石，缺紫星核与金星核；且为纯文本生成，未以 rev3 锚点作内容参考，存在与锚点漂移风险。"
+      },
+      "notes": "首版纯文本生成的正面试图，因腰部腰扣缺星核且未引用锚点被否；保留作审计留痕，不得用作动画参考图。"
+    }
   ]
 }

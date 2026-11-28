@@ -1,0 +1,32 @@
+Create the official ANIMATION BASELINE REFERENCE IMAGE (NEUTRAL_F) for an original AI-personified desktop pet character named Gemini 娘 / Astral Gemini. This image will be the single authoritative identity anchor for all future animation generation, so it must be a clean, perfectly frontal, perfectly still standing reference.
+
+CHARACTER IDENTITY LOCK (do not omit, do not alter):
+- A small, cute chibi anime girl, approximately 2.5 heads tall, head occupying about 40 percent of total height.
+- Long wavy blue-violet hair fading from deep space blue at the roots through star violet to light nebula violet at the tips.
+- TWO hair buns (one on each side of the head), each made of three-strand coiled braids, taller and plumper, each tied with a thin gold star-ring hair tie.
+- One single ahoge (a curved cowlick) on top of the head.
+- One pair of real cat ears, blue-violet outside with pale pink inner ears.
+- One single fluffy long cat tail, deep blue-violet fading to light silver-violet.
+- HETEROCHROMIA EYES, locked orientation: the VIEWER'S LEFT eye is STAR VIOLET, the VIEWER'S RIGHT eye is STARLIGHT GOLD. Both eyes large and open on a soft round-square face, confident and clever expression.
+- Outfit: a strapless moonlight-white structured corset bodice that FULLY COVERS the chest with no breast contour, no cleavage line and no shadow line drawn on it; a small area of plain flat featureless skin visible above the bodice at the upper chest; a deep V neckline leaving most of the neck and collarbones bare; star-violet trim and deep space-blue star-chart panel accents with thin gold piping.
+- Short detached puff sleeves floating on the upper arms, not attached to the bodice, with star-violet cuffs.
+- An asymmetric star-chart cape covering ONLY her left shoulder (which appears on the VIEWER'S RIGHT), deep space blue to lavender gradient with thin gold edging.
+- On the chest, a full TWIN-STAR ORBITAL EMBLEM: one violet four-pointed star core together with one gold four-pointed star core, held together by a tilted golden elliptical orbit ring.
+- A heavy twin-star ring waist clasp with aurora-cyan gems sitting on the waistband.
+- A two-layer scalloped short skirt, the outer layer deep space blue to star violet gradient with constellation linework and gold star-orbit motifs, the inner layer moonlight white and pale nebula violet.
+- Deep blue-violet socks with thin gold cuffs, and moonlight-white and blue-violet magic ankle boots with twin-star ring motifs on the sides.
+- Palette is locked: deep space blue #414C99, star violet #8371CE, nebula violet #D5B5ED, moonlight white #F6F1FF, starlight gold #EAC36A, aurora cyan #A4DCEB.
+
+POSE AND FRAMING (this is a reference baseline, so every value matters):
+- Absolutely centered: the character's foot contact points are fixed at the horizontal center of the frame, with no X-axis or Y-axis offset.
+- Feet together, both arms resting naturally at her sides, both eyes looking straight ahead, ahoge standing up, tail hanging naturally down.
+- The character occupies the frame with the head at about 20 percent from the top edge, the feet at about 85 percent down from the top, and horizontally centered within 25 to 75 percent of the frame width.
+- Keep a safety margin of at least 10 percent of any frame edge free of any body part or prop. Leave at least 15 percent clear above the head and at least 10 percent clear below the feet.
+- Full body visible from head to both feet, with the cat tail fully inside the frame.
+- Plain clean warm off-white background, vertical 2:3 composition, soft even lighting with no cast shadow on the ground.
+
+STYLE:
+- Refined Japanese moe anime original-art quality: delicate clean line art, soft cel shading, bright translucent irises, soft detailed hair, clearly readable costume structure.
+- This is a static reference sheet image. No motion blur, no action, no props in hand, no text, no watermark, no border.
+
+DO NOT include: photorealistic rendering, adult fashion model proportions, tall body, extra accessories, a school uniform, a maid uniform, a mechanical armor suit, a generic anime character, any existing anime character, any copied character design, the Google G logo, the official Gemini logo, rainbow hair, short hair, missing hair buns, missing cat ears, extra ears, multiple tails, a fox tail, a whale tail, pink eyes, identical eye colors, swapped heterochromia, cropped feet, cropped tail, extra arms, extra fingers, malformed hands, floating props, messy line art, low quality, excessive glow, text, watermark, or a complex background.

@@ -111,6 +111,28 @@
         },
         "category": {
           "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "ONE_SHOT",
+            "LOOP",
+            "ENTER",
+            "EXIT",
+            "DIRECTIONAL",
+            "EVENT"
+          ]
+        },
+        "segmentRole": {
+          "type": "string",
+          "enum": [
+            "start",
+            "loop",
+            "end"
+          ]
+        },
+        "mirrorAllowed": {
+          "type": "boolean"
         }
       },
       "required": [

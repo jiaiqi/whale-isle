@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>小星动画基准图 · 阶段 A 预览（V2-P2-11）</title>
+<style>
+  :root {
+    --deep: #414C99; --violet: #8371CE; --nebula: #D5B5ED;
+    --white: #F6F1FF; --gold: #EAC36A; --cyan: #A4DCEB;
+    --ink: #2A2450; --muted: #6B6690;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 28px 64px;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(180deg, #FAF8FF 0%, #F1EDFB 100%);
+    color: var(--ink);
+  }
+  header { max-width: 1280px; margin: 0 auto 28px; }
+  h1 { font-size: 24px; margin: 0 0 8px; letter-spacing: .3px; }
+  h1 span { color: var(--violet); }
+  .sub { color: var(--muted); font-size: 13px; line-height: 1.7; }
+  .wrap { max-width: 1280px; margin: 0 auto; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+  .card {
+    background: #fff; border: 1px solid #E4DDF5; border-radius: 14px;
+    overflow: hidden; box-shadow: 0 2px 10px rgba(65,76,153,.06);
+    display: flex; flex-direction: column;
+  }
+  .card > img { width: 100%; display: block; background: #FDFCFA; }
+  .body { padding: 12px 14px 14px; font-size: 12px; line-height: 1.65; }
+  .role {
+    display: inline-block; font-size: 11px; letter-spacing: .6px; font-weight: 700;
+    color: #fff; background: var(--deep); border-radius: 999px; padding: 2px 9px; margin-bottom: 7px;
+  }
+  .role.alt { background: var(--muted); }
+  .name { font-weight: 700; font-size: 13px; margin-bottom: 4px; word-break: break-all; }
+  .hash { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 11px; }
+  td { padding: 2px 0; vertical-align: top; }
+  td:first-child { color: var(--muted); width: 40%; }
+  td:last-child { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .ok { color: #2E8B57; font-weight: 700; }
+  .warn { color: #C4761A; font-weight: 700; }
+  .checks { margin-top: 8px; color: var(--muted); font-size: 11px; line-height: 1.7; }
+  h2 { font-size: 16px; margin: 34px 0 12px; color: var(--deep); }
+  .panel {
+    background: #fff; border: 1px solid #E4DDF5; border-left: 4px solid var(--violet);
+    border-radius: 10px; padding: 14px 18px; font-size: 13px; line-height: 1.85;
+  }
+  .panel.warn { border-left-color: #C4761A; }
+  .panel b { color: var(--deep); }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; font-size: 11px; }
+  .legend span { background: #F3EFFC; border: 1px solid #E4DDF5; border-radius: 999px; padding: 3px 10px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>小星（双子星灵 Astral Gemini）· <span>动画基准图 阶段 A 预览</span></h1>
+    <div class="sub">
+      工单 V2-P2-11 · 2026-11-28 20:05 · 全部以 rev3 正式定妆锚点 <code>gemini-astral-anchor.png</code> 为内容参考用 <code>codex-imagegen edit</code> 生成（1024×1536）· 提示词逐字留存于 <code>prompt-baseline-*.txt</code><br />
+      身份锁：异色瞳<b>观察者左紫右金</b> · 发饰在角色左侧（正面观察者右侧）· 披肩在角色左肩 · 胸前双星交轨徽记（紫星核＋金星核＋倾斜轨道环）贯穿发饰/胸前/腰侧/靴侧 · 胸衣完整包覆不画任何轮廓线
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <img src="baseline-neutral-front.png" alt="正面中性基准图" />
+      <div class="body">
+        <div class="role">NEUTRAL_F · 正面</div>
+        <div class="name">baseline-neutral-front.png</div>
+        <div class="hash">sha256 146ef8fb115a…8fec</div>
+        <table>
+          <tr><td>水平居中</td><td><span class="ok">49.9%</span></td></tr>
+          <tr><td>上/下留白</td><td><span class="warn">6.9% / 8.1%</span></td></tr>
+          <tr><td>左/右留白</td><td>16.0% / 16.1%</td></tr>
+          <tr><td>脚底 y</td><td>91.9%</td></tr>
+        </table>
+        <div class="checks">✓ 异色瞳左紫右金　✓ 腰扣四要素齐备　✓ 胸衣无轮廓线　✓ 双脚并拢居中</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <img src="baseline-back-view.png" alt="背面基准图" />
+      <div class="body">
+        <div class="role">BACK · 背面</div>
+        <div class="name">baseline-back-view.png</div>
+        <div class="hash">sha256 f49ae183b1f5…af4d</div>
+        <table>
+          <tr><td>水平居中</td><td><span class="ok">50.0%</span></td></tr>
+          <tr><td>上/下留白</td><td><span class="warn">3.3% / 5.3%</span></td></tr>
+          <tr><td>左/右留白</td><td>13.7% / 13.6%</td></tr>
+          <tr><td>脚底 y</td><td>94.7%</td></tr>
+        </table>
+        <div class="checks">✓ 纯背面无脸无眼　✓ 角色左肩落图像左侧（披肩随之）　✓ 双丸子头 + 单尾</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <img src="baseline-right-profile.png" alt="右侧面基准图" />
+      <div class="body">
+        <div class="role">SIDE_RIGHT · 右侧面</div>
+        <div class="name">baseline-right-profile.png</div>
+        <div class="hash">sha256 6b77770892f0…cf3</div>
+        <table>
+          <tr><td>bbox 水平中心</td><td><span class="warn">43.9%</span></td></tr>
+          <tr><td>上/下留白</td><td><span class="warn">4.3% / 5.7%</span></td></tr>
+          <tr><td>左/右留白</td><td>17.2% / 29.2%</td></tr>
+          <tr><td>脚底 y</td><td>94.3%</td></tr>
+        </table>
+        <div class="checks">✓ 严格 90° 侧脸朝右　✓ 仅露角色右眼＝星辉紫　✓ 禁镜像故须实拍</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <img src="baseline-expression-sheet.png" alt="表情设定表" />
+      <div class="body">
+        <div class="role">EXPRESSION_SHEET · 4×2</div>
+        <div class="name">baseline-expression-sheet.png</div>
+        <div class="hash">sha256 966ef463a2e6…de0</div>
+        <table>
+          <tr><td>格数</td><td>8</td></tr>
+          <tr><td>全部睁眼</td><td><span class="ok">是</span></td></tr>
+          <tr><td>异色瞳方向一致</td><td><span class="ok">8/8 左紫右金</span></td></tr>
+          <tr><td>文字标签</td><td>无</td></tr>
+        </table>
+        <div class="checks">平静 · 大笑 · 惊讶 · 困惑歪头 · 傲娇生气 · 害羞脸红 · 得意坏笑 · 委屈嘟嘴</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <img src="baseline-sleep-pose.png" alt="睡姿基准图" />
+      <div class="body">
+        <div class="role">SLEEP · 睡姿</div>
+        <div class="name">baseline-sleep-pose.png</div>
+        <div class="hash">sha256 9ce249fc500d…fd60</div>
+        <table>
+          <tr><td>水平居中</td><td><span class="ok">49.7%</span></td></tr>
+          <tr><td>上/下留白</td><td><span class="ok">16.8% / 16.5%</span></td></tr>
+          <tr><td>左/右留白</td><td>1.8% / 2.2%</td></tr>
+          <tr><td>脚底 y</td><td>83.5%</td></tr>
+        </table>
+        <div class="checks">✓ 闭眼无金瞳外露　✓ 猫尾环身如毯　✓ 披肩覆肩　✓ 无床无枕无道具</div>
+      </div>
+    </div>
+  </div>
+
+  <h2>已否决并留档</h2>
+  <div class="grid">
+    <div class="card">
+      <img src="baseline-neutral-front-v1-textonly.png" alt="首版纯文本正面图（已否决）" style="opacity:.62" />
+      <div class="body">
+        <div class="role alt">REJECTED · 纯文本生成</div>
+        <div class="name">baseline-neutral-front-v1-textonly.png</div>
+        <div class="hash">sha256 231d81182e80…139a</div>
+        <div class="checks">
+          ✗ 未引用 rev3 锚点（纯文本生成，存在漂移风险）<br />
+          ✗ 腰部双星环腰扣误渲染为两枚青绿宝石，缺紫星核与金星核
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2>量化口径与后续</h2>
+  <div class="panel">
+    <b>落点测量</b>：背景色差分法求不透明像素包围盒。水平居中 = bbox 中心 / 画宽；留白 = 四边到 bbox 边缘的像素占比。<br />
+    <b>侧视图 43.9% 不是缺陷</b>：尾巴向背侧伸出把 bbox 拉偏，落点须按<b>脚底接触点</b>对齐而非 bbox 居中（鲸屿既有 <code>planNormalize</code> 即按内容底边对齐）。<br />
+    <b>顶/底留白未达 10%</b>：按 dsh-pet 归一化法，在阶段 B 帧归一化阶段统一修正（鲸屿规范：90% 身高 + footlineRatio 0.97），本轮不另写归一化管线。<br />
+    <b>背景可抠性</b>：五张背景中位色通道差 10~11，鲸屿 <code>keyWhiteBackground</code> 判据为 ≤12 且最小通道 ≥233 → 实测全部可抠，但余量仅 1~2；阶段 B 的视频帧背景须收紧为「中性冷白，通道差 ≤6」。
+  </div>
+  <div class="panel warn" style="margin-top:12px">
+    <b>仍阻塞（需 Owner 决策）</b>：①「小星 114 项动作清单 V2.0」原文缺失 → 无法逐项编写 <code>PetActionScript</code>；② 视频生成 Provider 未指定（<code>MediaGenerationGateway</code> 目前零视频能力）→ 未指定前不得批量提交付费任务。
+  </div>
+
+  <div class="legend">
+    <span>阶段 A · 5 张基准图已产出</span>
+    <span>目视逐项核验全绿</span>
+    <span>落点量化已测量</span>
+    <span>溯源已登记 asset-provenance.json</span>
+    <span>阶段 B 待 Provider 指定</span>
+  </div>
+</div>
+</body>
+</html>

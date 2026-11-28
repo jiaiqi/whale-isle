@@ -1,0 +1,61 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MediaVideoJobSnapshot",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/MediaVideoJobSnapshot",
+  "$defs": {
+    "MediaVideoJobSnapshot": {
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "submitting",
+            "generating",
+            "polling",
+            "downloading",
+            "review_required",
+            "approved",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "operationId": {
+          "type": "string"
+        },
+        "progress": {
+          "default": 0,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "outputPath": {
+          "type": "string"
+        },
+        "costUsd": {
+          "default": 0,
+          "type": "number",
+          "minimum": 0
+        },
+        "error": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "jobId",
+        "status",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

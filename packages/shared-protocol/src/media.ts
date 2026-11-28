@@ -35,6 +35,13 @@ export const MediaProviderCapabilitySchema = z.object({
   supportsImageEdit: z.boolean().default(false),
   supportsMultiRef: z.boolean().default(false),
   supports3dGen: z.boolean().default(false),
+  /**
+   * 是否支持视频生成（V2-P2-11）。
+   *
+   * ★ 诚实口径：缺省 false。仅当 Provider **实际**接通了视频生成并经真机验证时
+   * 才可置 true——不得因「Provider 理论上支持」而宣称本仓已具备视频能力。
+   */
+  supportsVideoGen: z.boolean().default(false),
   available: z.boolean(),
   requiresOnlineBilling: z.boolean(),
   capabilityNote: z.string().default(''),
@@ -110,6 +117,9 @@ export type MediaCandidateItem = z.infer<typeof MediaCandidateItemSchema>;
 export const MediaJobStatusSchema = z.enum([
   'queued',
   'generating',
+  // V2-P2-11：视频生成是「提交 → 轮询 → 下载」三段式，需要中间态可观测
+  'polling',
+  'downloading',
   'review_required',
   'approved',
   'failed',
@@ -461,6 +471,8 @@ export type StardewAvatarExportVerification = z.infer<typeof StardewAvatarExport
 /** V2-P2-07：统一十态 AssetRegistry、舞台/场景与声音资产创作及版本回滚契约 */
 export const AssetRegistryCategorySchema = z.enum([
   'avatar_2d',
+  // V2-P2-11：动画片段（VP9-Alpha WebM）纳入统一资产治理，享受版本化与回滚
+  'avatar_webm',
   'live2d',
   'vrm_3d',
   'pixel_sprite',

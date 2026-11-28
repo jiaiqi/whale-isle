@@ -1726,6 +1726,21 @@ class MovingItem(RootModel[list[MovingItemItem | MovingItemItem2]]):
     ]
 
 
+class Kind1(StrEnum):
+    ONE_SHOT = 'ONE_SHOT'
+    LOOP = 'LOOP'
+    ENTER = 'ENTER'
+    EXIT = 'EXIT'
+    DIRECTIONAL = 'DIRECTIONAL'
+    EVENT = 'EVENT'
+
+
+class SegmentRole(StrEnum):
+    start = 'start'
+    loop = 'loop'
+    end = 'end'
+
+
 class PetAvatarClip(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -1743,6 +1758,9 @@ class PetAvatarClip(BaseModel):
     facing: Facing | None = None
     moving: list[MovingItem] | None = None
     category: str | None = None
+    kind: Kind1 | None = None
+    segmentRole: SegmentRole | None = None
+    mirrorAllowed: bool | None = None
 
 
 class Renderer(StrEnum):
@@ -1816,6 +1834,9 @@ class Clip(BaseModel):
     facing: Facing | None = None
     moving: list[MovingItem1] | None = None
     category: str | None = None
+    kind: Kind1 | None = None
+    segmentRole: SegmentRole | None = None
+    mirrorAllowed: bool | None = None
 
 
 class Action(BaseModel):
@@ -1856,6 +1877,158 @@ class AmbientPoolItem(BaseModel):
     moving: list[MovingItem2] | None = None
 
 
+class Op(StrEnum):
+    eq = 'eq'
+    ne = 'ne'
+    gt = 'gt'
+    lt = 'lt'
+    gte = 'gte'
+    lte = 'lte'
+    in_ = 'in'
+
+
+class Condition(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    field: Annotated[str, Field(min_length=1)]
+    op: Op
+    value: Any
+
+
+class Trigger(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    event: Annotated[str, Field(min_length=1)]
+    regex: str | None = None
+    conditions: Annotated[list[Condition] | None, Field(validate_default=True)] = []
+
+
+class Keyframe(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    atMs: Annotated[int, Field(ge=0)]
+    pose: str | None = None
+    secondaryMotion: list[str] | None = []
+    note: str | None = None
+
+
+class Timeline(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    durationMs: Annotated[int, Field(gt=0)]
+    fps: Annotated[int | None, Field(ge=1, le=120)] = 24
+    keyframes: Annotated[list[Keyframe] | None, Field(validate_default=True)] = []
+
+
+class Facing3(StrEnum):
+    left = 'left'
+    right = 'right'
+    none = 'none'
+
+
+class RootOffset(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    x: float | None = 0
+    y: float | None = 0
+
+
+class MotionBounds(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    minX: float | None = 0
+    maxX: float | None = 0
+    minY: float | None = 0
+    maxY: float | None = 0
+
+
+class SafeMargin(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    top: Annotated[float | None, Field(ge=0.0, le=0.5)] = 0.15
+    bottom: Annotated[float | None, Field(ge=0.0, le=0.5)] = 0.1
+    left: Annotated[float | None, Field(ge=0.0, le=0.5)] = 0.1
+    right: Annotated[float | None, Field(ge=0.0, le=0.5)] = 0.1
+
+
+class AudioPolicy(StrEnum):
+    none = 'none'
+    duck = 'duck'
+    exclusive = 'exclusive'
+
+
+class Fallback(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    actionState: Annotated[str, Field(min_length=1)]
+    clipId: str | None = None
+
+
+class Budget(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    maxSizeBytes: Annotated[int | None, Field(gt=0)] = None
+    maxDurationMs: Annotated[int | None, Field(gt=0)] = None
+
+
+class IdentityAnchor(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    path: Annotated[str, Field(min_length=1)]
+    sha256: Annotated[str, Field(min_length=1)]
+    revision: str | None = None
+
+
+class ReviewStatus(StrEnum):
+    draft = 'draft'
+    generated = 'generated'
+    reviewing = 'reviewing'
+    approved = 'approved'
+    rejected = 'rejected'
+
+
+class Script(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    scriptId: Annotated[str, Field(min_length=1)]
+    characterId: Annotated[str, Field(min_length=1)]
+    actionState: Annotated[str, Field(min_length=1)]
+    kind: Kind1
+    semantic: Annotated[str, Field(min_length=1)]
+    trigger: Trigger
+    timeline: Timeline
+    startPose: str | None = None
+    endPose: str | None = None
+    facing: Facing3 | None = 'none'
+    mirrorAllowed: bool | None = True
+    transitionOutfit: str | None = None
+    rootOffset: RootOffset | None = None
+    motionBounds: MotionBounds | None = None
+    props: list[str] | None = []
+    emotion: str | None = None
+    safeMargin: SafeMargin | None = None
+    interruptible: bool | None = True
+    weight: Annotated[float | None, Field(ge=0.0, le=100.0)] = 10
+    cooldownMs: Annotated[int | None, Field(ge=0)] = 0
+    audioPolicy: AudioPolicy | None = 'none'
+    fallback: Fallback | None = None
+    budget: Budget | None = None
+    identityAnchor: IdentityAnchor | None = None
+    generationRecord: list[str] | None = []
+    reviewStatus: ReviewStatus | None = 'draft'
+
+
 class PetAvatarManifest(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -1872,6 +2045,7 @@ class PetAvatarManifest(BaseModel):
     ambientPool: Annotated[
         list[AmbientPoolItem] | None, Field(validate_default=True)
     ] = []
+    scripts: Annotated[list[Script] | None, Field(validate_default=True)] = []
 
 
 class SourceModule(StrEnum):
@@ -2498,6 +2672,11 @@ class Position(BaseModel):
     y: float
 
 
+class Facing4(StrEnum):
+    left = 'left'
+    right = 'right'
+
+
 class Buff(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -2524,7 +2703,7 @@ class Player(BaseModel):
     mana: Annotated[int, Field(ge=0)]
     manaMax: Annotated[int, Field(ge=1)]
     position: Position
-    facing: Facing
+    facing: Facing4
     buffs: Annotated[list[Buff] | None, Field(validate_default=True)] = []
     inventory: Annotated[list[InventoryItem] | None, Field(validate_default=True)] = []
     selectedSlot: Annotated[int | None, Field(ge=0)] = 0
@@ -2644,7 +2823,7 @@ class Player1(BaseModel):
     mana: Annotated[int, Field(ge=0)]
     manaMax: Annotated[int, Field(ge=1)]
     position: Position
-    facing: Facing
+    facing: Facing4
     buffs: Annotated[list[Buff] | None, Field(validate_default=True)] = []
     inventory: Annotated[list[InventoryItem] | None, Field(validate_default=True)] = []
     selectedSlot: Annotated[int | None, Field(ge=0)] = 0
@@ -3195,7 +3374,7 @@ class LeaderboardMetric(StrEnum):
     value = 'value'
 
 
-class Trigger(StrEnum):
+class Trigger1(StrEnum):
     follow = 'follow'
     gift = 'gift'
     like_goal = 'like_goal'
@@ -3223,7 +3402,7 @@ class Rule(BaseModel):
     )
     id: Annotated[str, Field(max_length=48, min_length=1)]
     enabled: bool | None = True
-    trigger: Trigger
+    trigger: Trigger1
     minGiftValue: Annotated[float | None, Field(ge=0.0, le=1000000.0)] = 0
     cooldownMs: Annotated[int | None, Field(ge=1000, le=86400000)] = 120000
     action: Action1 | Action2
@@ -3374,7 +3553,7 @@ class PetDesktopPrefs(BaseModel):
     voiceCloudFallbackPolicy: VoiceCloudFallbackPolicy | None = 'subtitle_only'
 
 
-class Kind1(StrEnum):
+class Kind4(StrEnum):
     base = 'base'
     skin = 'skin'
     egg = 'egg'
@@ -3388,7 +3567,7 @@ class Skin(BaseModel):
     name: Annotated[str, Field(min_length=1)]
     outfit: str | None = ''
     accent: str | None = ''
-    kind: Kind1
+    kind: Kind4
     previewUrl: str | None = ''
     frameCount: Annotated[int | None, Field(ge=0)] = 0
 
@@ -3647,7 +3826,7 @@ class FromRole(StrEnum):
     system = 'system'
 
 
-class Kind2(StrEnum):
+class Kind5(StrEnum):
     chat = 'chat'
     proposal = 'proposal'
     plan_commit = 'plan_commit'
@@ -3686,7 +3865,7 @@ class TeamCommsMessage(BaseModel):
     fromName: Annotated[str, Field(min_length=1)]
     fromRole: FromRole
     mentions: list[str] | None = []
-    kind: Kind2
+    kind: Kind5
     text: str
     planCard: PlanCard | None = None
 
@@ -3712,7 +3891,7 @@ class MemoryNodeView(BaseModel):
     instanceCount: Annotated[int | None, Field(ge=1)] = 1
 
 
-class Kind3(StrEnum):
+class Kind6(StrEnum):
     temporal = 'temporal'
     causal = 'causal'
     semantic = 'semantic'
@@ -3726,7 +3905,7 @@ class MemoryEdgeView(BaseModel):
     )
     from_: Annotated[str, Field(alias='from')]
     to: str
-    kind: Kind3
+    kind: Kind6
     weight: Annotated[float, Field(ge=0.0, le=1.0)]
 
 
@@ -3750,7 +3929,7 @@ class Edge(BaseModel):
     )
     from_: Annotated[str, Field(alias='from')]
     to: str
-    kind: Kind3
+    kind: Kind6
     weight: Annotated[float, Field(ge=0.0, le=1.0)]
 
 
@@ -3908,7 +4087,7 @@ class Slot(BaseModel):
     clipIds: list[str] | None = []
 
 
-class Kind5(StrEnum):
+class Kind8(StrEnum):
     base = 'base'
     skin = 'skin'
     egg = 'egg'
@@ -3922,7 +4101,7 @@ class Skin1(BaseModel):
     name: Annotated[str, Field(min_length=1)]
     outfit: str | None = ''
     accent: str | None = ''
-    kind: Kind5
+    kind: Kind8
     previewUrl: str | None = ''
     frameCount: Annotated[int | None, Field(ge=0)] = 0
 
@@ -4107,7 +4286,7 @@ class Source7(StrEnum):
     grok = 'grok'
 
 
-class Kind6(StrEnum):
+class Kind9(StrEnum):
     start = 'start'
     tool = 'tool'
     stop = 'stop'
@@ -4129,7 +4308,7 @@ class WorkFollowEvent(BaseModel):
     )
     source: Source7
     sessionId: Annotated[str, Field(max_length=128, min_length=1)]
-    kind: Kind6
+    kind: Kind9
     toolName: Annotated[str | None, Field(max_length=120)] = ''
     modelName: Annotated[str | None, Field(max_length=120)] = ''
     taskTitle: Annotated[str | None, Field(max_length=120)] = ''
@@ -4770,6 +4949,236 @@ class GeminiAstralIdentityLock(BaseModel):
     updatedAt: Annotated[str, Field(min_length=1)]
 
 
+class PetActionKind(StrEnum):
+    ONE_SHOT = 'ONE_SHOT'
+    LOOP = 'LOOP'
+    ENTER = 'ENTER'
+    EXIT = 'EXIT'
+    DIRECTIONAL = 'DIRECTIONAL'
+    EVENT = 'EVENT'
+
+
+class AnimationSegmentRole(StrEnum):
+    start = 'start'
+    loop = 'loop'
+    end = 'end'
+
+
+class Condition1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    field: Annotated[str, Field(min_length=1)]
+    op: Op
+    value: Any
+
+
+class AnimationTrigger(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    event: Annotated[str, Field(min_length=1)]
+    regex: str | None = None
+    conditions: Annotated[list[Condition1] | None, Field(validate_default=True)] = []
+
+
+class AnimationCondition(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    field: Annotated[str, Field(min_length=1)]
+    op: Op
+    value: Any
+
+
+class AnimationKeyframe(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    atMs: Annotated[int, Field(ge=0)]
+    pose: str | None = None
+    secondaryMotion: list[str] | None = []
+    note: str | None = None
+
+
+class AnimationTimeline(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    durationMs: Annotated[int, Field(gt=0)]
+    fps: Annotated[int | None, Field(ge=1, le=120)] = 24
+    keyframes: Annotated[list[Keyframe] | None, Field(validate_default=True)] = []
+
+
+class Kind10(StrEnum):
+    ONE_SHOT = 'ONE_SHOT'
+    LOOP = 'LOOP'
+    ENTER = 'ENTER'
+    EXIT = 'EXIT'
+    DIRECTIONAL = 'DIRECTIONAL'
+    EVENT = 'EVENT'
+
+
+class Condition2(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    field: Annotated[str, Field(min_length=1)]
+    op: Op
+    value: Any
+
+
+class Trigger2(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    event: Annotated[str, Field(min_length=1)]
+    regex: str | None = None
+    conditions: Annotated[list[Condition2] | None, Field(validate_default=True)] = []
+
+
+class Timeline1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    durationMs: Annotated[int, Field(gt=0)]
+    fps: Annotated[int | None, Field(ge=1, le=120)] = 24
+    keyframes: Annotated[list[Keyframe] | None, Field(validate_default=True)] = []
+
+
+class Facing6(StrEnum):
+    left = 'left'
+    right = 'right'
+    none = 'none'
+
+
+class PetActionScript(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    scriptId: Annotated[str, Field(min_length=1)]
+    characterId: Annotated[str, Field(min_length=1)]
+    actionState: Annotated[str, Field(min_length=1)]
+    kind: Kind10
+    semantic: Annotated[str, Field(min_length=1)]
+    trigger: Trigger2
+    timeline: Timeline1
+    startPose: str | None = None
+    endPose: str | None = None
+    facing: Facing6 | None = 'none'
+    mirrorAllowed: bool | None = True
+    transitionOutfit: str | None = None
+    rootOffset: RootOffset | None = None
+    motionBounds: MotionBounds | None = None
+    props: list[str] | None = []
+    emotion: str | None = None
+    safeMargin: SafeMargin | None = None
+    interruptible: bool | None = True
+    weight: Annotated[float | None, Field(ge=0.0, le=100.0)] = 10
+    cooldownMs: Annotated[int | None, Field(ge=0)] = 0
+    audioPolicy: AudioPolicy | None = 'none'
+    fallback: Fallback | None = None
+    budget: Budget | None = None
+    identityAnchor: IdentityAnchor | None = None
+    generationRecord: list[str] | None = []
+    reviewStatus: ReviewStatus | None = 'draft'
+
+
+class MediaVideoProviderCapability(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    providerId: Annotated[str, Field(min_length=1)]
+    supportsImageToVideo: bool
+    supportsTextToVideo: bool
+    supportsDurationControl: bool
+    supportsFirstFrameLock: bool
+    supportsLastFrameLock: bool | None = False
+    maxDurationMs: int | None = None
+    maxReferenceImages: Annotated[int | None, Field(ge=0, le=8)] = None
+
+
+class ReferenceImagePath(RootModel[str]):
+    root: Annotated[str, Field(min_length=1)]
+
+
+class MediaVideoJobRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    characterId: Annotated[str, Field(min_length=1)]
+    providerId: Annotated[str, Field(min_length=1)]
+    modelId: Annotated[str, Field(min_length=1)]
+    scriptId: str | None = None
+    prompt: Annotated[str, Field(min_length=1)]
+    referenceImagePaths: Annotated[
+        list[ReferenceImagePath], Field(max_length=8, min_length=1)
+    ]
+    durationMs: Annotated[int, Field(ge=500, le=30000)]
+    aspect: str | None = '16:9'
+    fps: Annotated[int | None, Field(ge=12, le=60)] = 24
+    seed: int | None = None
+    identityAnchor: IdentityAnchor | None = None
+
+
+class Status16(StrEnum):
+    queued = 'queued'
+    submitting = 'submitting'
+    generating = 'generating'
+    polling = 'polling'
+    downloading = 'downloading'
+    review_required = 'review_required'
+    approved = 'approved'
+    failed = 'failed'
+    cancelled = 'cancelled'
+
+
+class MediaVideoJobSnapshot(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    jobId: Annotated[str, Field(min_length=1)]
+    status: Status16
+    operationId: str | None = None
+    progress: Annotated[float | None, Field(ge=0.0, le=1.0)] = 0
+    outputPath: str | None = None
+    costUsd: Annotated[float | None, Field(ge=0.0)] = 0
+    error: str | None = None
+    updatedAt: Annotated[str, Field(min_length=1)]
+
+
+class MediaBudget(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    maxCostUsd: Annotated[float, Field(gt=0.0)]
+    spentUsd: Annotated[float | None, Field(ge=0.0)] = 0
+    maxJobs: Annotated[int, Field(gt=0)]
+    maxConcurrent: Annotated[int | None, Field(ge=1, le=16)] = 2
+
+
+class WebmClipInspection(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    valid: bool
+    codec: str | None = None
+    width: Annotated[int | None, Field(ge=0)] = 0
+    height: Annotated[int | None, Field(ge=0)] = 0
+    hasAlpha: bool | None = False
+    durationMs: Annotated[int | None, Field(ge=0)] = 0
+    fps: Annotated[int | None, Field(ge=0)] = 0
+    firstFrameSha256: str | None = None
+    lastFrameSha256: str | None = None
+    loopSeamless: bool | None = False
+    blackFrameRatio: Annotated[float | None, Field(ge=0.0, le=1.0)] = 0
+    alphaOpaqueRatio: Annotated[float | None, Field(ge=0.0, le=1.0)] = 1
+    alphaTransparentRatio: Annotated[float | None, Field(ge=0.0, le=1.0)] = 0
+    footlineDeviationPx: float | None = None
+    warnings: list[str] | None = []
+    errors: list[str] | None = []
+
+
 class AIWorkbenchContracts(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -4998,4 +5407,28 @@ class AIWorkbenchContracts(BaseModel):
     ]
     GeminiAstralIdentityLock_1: Annotated[
         GeminiAstralIdentityLock, Field(alias='GeminiAstralIdentityLock')
+    ]
+    PetActionKind_1: Annotated[PetActionKind, Field(alias='PetActionKind')]
+    AnimationSegmentRole_1: Annotated[
+        AnimationSegmentRole, Field(alias='AnimationSegmentRole')
+    ]
+    AnimationTrigger_1: Annotated[AnimationTrigger, Field(alias='AnimationTrigger')]
+    AnimationCondition_1: Annotated[
+        AnimationCondition, Field(alias='AnimationCondition')
+    ]
+    AnimationKeyframe_1: Annotated[AnimationKeyframe, Field(alias='AnimationKeyframe')]
+    AnimationTimeline_1: Annotated[AnimationTimeline, Field(alias='AnimationTimeline')]
+    PetActionScript_1: Annotated[PetActionScript, Field(alias='PetActionScript')]
+    MediaVideoProviderCapability_1: Annotated[
+        MediaVideoProviderCapability, Field(alias='MediaVideoProviderCapability')
+    ]
+    MediaVideoJobRequest_1: Annotated[
+        MediaVideoJobRequest, Field(alias='MediaVideoJobRequest')
+    ]
+    MediaVideoJobSnapshot_1: Annotated[
+        MediaVideoJobSnapshot, Field(alias='MediaVideoJobSnapshot')
+    ]
+    MediaBudget_1: Annotated[MediaBudget, Field(alias='MediaBudget')]
+    WebmClipInspection_1: Annotated[
+        WebmClipInspection, Field(alias='WebmClipInspection')
     ]

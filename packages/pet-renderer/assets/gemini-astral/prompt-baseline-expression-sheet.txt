@@ -1,0 +1,28 @@
+EDIT the provided character reference image. The image is the APPROVED OFFICIAL DESIGN ANCHOR of an original AI-personified desktop pet character named Gemini 娘 / Astral Gemini. Produce an EXPRESSION SHEET: a clean 2 columns by 4 rows grid of EIGHT head-and-shoulder close-up portraits of exactly the same character, one different expression per cell, arranged in reading order left to right, top to bottom.
+
+EXPRESSION ORDER (reading order, left to right, top to bottom):
+1. Calm gentle smile, relaxed neutral eyes.
+2. Big bright open-mouth laugh, eyes wide open and shining.
+3. Surprised and startled, eyes wide open round, small open mouth.
+4. Confused and skeptical, head tilted, one eyebrow raised, small wavy mouth.
+5. Annoyed tsundere, brows angled downward, puffed cheeks, tight pressed smile.
+6. Shy and blushing, pink blush on both cheeks, eyes turned slightly to the side, small smile.
+7. Smug and confident, one eyebrow raised, half-lidded knowing eyes, side smirk.
+8. Sulky and pouty, eyebrows angled up in the inner corners, small pouting mouth, a single tiny sweat drop on her temple.
+
+ABSOLUTE REQUIREMENTS FOR EVERY ONE OF THE EIGHT CELLS:
+- EVERY cell shows a head-and-shoulder portrait of the SAME character with the SAME hair: long wavy blue-violet hair, TWO braided hair buns, ONE ahoge, a pair of cat ears, a fluffy cat tail may be out of frame.
+- EVERY cell shows BOTH eyes OPEN, and in EVERY cell the eye on the VIEWER'S LEFT is STAR VIOLET (#8371CE) and the eye on the VIEWER'S RIGHT is STARLIGHT GOLD (#EAC36A). This orientation must be identical in all eight cells and must never be swapped.
+- The hair bun hair tie with the thin gold star-ring, the asymmetric star-chart cape on HER LEFT SHOULDER, which appears on the VIEWER'S RIGHT side in every cell, the twin-star orbital emblem on the chest, and the strapless bodice fully covering the chest with NO breast contour line, NO cleavage line and NO shadow line.
+- Chibi proportions, head about 40 percent of the cell height.
+- All eight cells use the same soft even lighting and the same plain clean warm off-white background, separated by thin even white gutters.
+
+LAYOUT:
+- Vertical 2:3 overall canvas, 4 rows by 2 columns of equal cells, thin white gutter lines between cells, small even margins around the grid.
+- No text, no labels, no numbers, no captions, no watermark, no border frame, no speech bubbles.
+
+PALETTE (locked): deep space blue #414C99, star violet #8371CE, nebula violet #D5B5ED, moonlight white #F6F1FF, starlight gold #EAC36A, aurora cyan #A4DCEB.
+
+STYLE: refined Japanese moe anime original-art quality, delicate clean line art, soft cel shading, bright translucent irises, soft detailed hair, clearly readable costume structure.
+
+NEVER: never mirror or flip, never swap the violet and gold eye colors, never draw a closed or closed-happy eye shape in any cell, never add extra hair buns, never duplicate the tail, never add photorealism or realistic adult proportions.

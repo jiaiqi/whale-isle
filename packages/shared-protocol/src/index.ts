@@ -2,6 +2,11 @@ import { z } from 'zod';
 import { CommercialTtsProviderSchema, VoiceCloudFallbackPolicySchema, VoiceEngineTierSchema } from './voice';
 import { DEFAULT_BWF_MCP_PORT } from './stardew-launch';
 import { LiveEngagementConfigSchema } from './live';
+import {
+  AnimationSegmentRoleSchema,
+  PetActionKindSchema,
+  PetActionScriptSchema,
+} from './animation';
 
 // ============================================================================
 // 1. 桌宠渲染与音频锁契约 (源自 dsh-pet 复评结论，预留 Live2D 扩展)
@@ -715,6 +720,26 @@ export const PetAvatarClipSchema = z.object({
   ])).optional(),
   /** 素材语义分类（拖拽/余额/吃什么/时节…，T-M6-63 场景化过滤用） */
   category: z.string().optional(),
+  /** 播放类型（V2-P2-11）：ONE_SHOT/LOOP/ENTER/EXIT/DIRECTIONAL/EVENT；
+   *  缺省视为 ONE_SHOT（既有 clip 语义不变） */
+  kind: PetActionKindSchema.optional(),
+  /** 持续状态的分段角色（V2-P2-11）：睡眠三段接力 start/loop/end；
+   *  缺省表示该片段不参与分段编排 */
+  segmentRole: AnimationSegmentRoleSchema.optional(),
+  /**
+   * 是否允许水平镜像（V2-P2-11）。
+   *
+   * ★ 异色瞳角色的关键闸门：小星 Gemini 娘有「观察者左紫右金」异色瞳与不对称服装，
+   * 镜像会直接违反角色身份锁禁改项。
+   *
+   * 语义：**缺省视为允许镜像**（运行时按 `clip.mirrorAllowed !== false` 判定），
+   * 既有 114 条 clip 行为完全不变；禁镜像角色必须显式置 `false`。
+   *
+   * 用 `.optional()` 而非 `.default(true)`：Zod 的 `.default()` 会让 `z.infer` 的
+   * **输出**类型变成必填，导致全部手工构造 clip 字面量的下游代码类型报错；
+   * 而「缺省即允许」用运行时 `!== false` 判定即可，零下游改动。
+   */
+  mirrorAllowed: z.boolean().optional(),
 });
 export type PetAvatarClip = z.infer<typeof PetAvatarClipSchema>;
 
@@ -762,6 +787,13 @@ export const PetAvatarManifestSchema = z.object({
       }),
     )
     .default([]),
+  /**
+   * 动作剧本（V2-P2-11）：逐个动作的完整元数据（触发条件/时间轴/朝向/边界/冷却/预算…）。
+   *
+   * 与 `actions` 的分工：`actions` 是「语义槽位 → 片段」的播放索引，
+   * `scripts` 是「动作剧本 → 规则」的元数据。缺省空数组以保持既有 manifest 合法。
+   */
+  scripts: z.array(PetActionScriptSchema).default([]),
 });
 export type PetAvatarManifest = z.infer<typeof PetAvatarManifestSchema>;
 
@@ -1644,3 +1676,4 @@ export * from './song-console';
 export * from './singing';
 export * from './stardew-launch';
 export * from './gemini-astral';
+export * from './animation';

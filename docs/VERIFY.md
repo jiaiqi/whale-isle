@@ -583,6 +583,8 @@
 | --- | --- | --- | --- |
 | V2-P2-10 锚点常量与单测 | `[SIMULATION]` | 契约新增 `GEMINI_ASTRAL_ANCHOR`（variant=b、sha256 a90ed5b1…eb9b、1024×1536、approvedAt 2026-11-28T10:08:00.000Z、design 四维细节）。单测 **14/14**：锚点 variant/哈希格式/尺寸、四维细节与 B 套一致（方圆脸/三股盘绕辫/扇贝/锐角/角色左侧）、批准时间戳不晚于当前。顺带修正一处把本地时刻当 UTC 写入的 8 小时偏移 | 2026-11-28 |
 | V2-P2-10 rev3 定稿：锚点升级 + 契约 + Bible v2 | `[SIMULATION]` | Owner 选定 rev3 后：锚点文件 sha256 由 a90ed5b1…eb9b 升为 **f9b03735…b2e4**（路径不变，下游引用无需改）；契约 `GEMINI_ASTRAL_ANCHOR` 增 `revision:'rev3'`、服装描述与设计细节按 rev3 实际渲染改写，**禁改项 9→11 条**（锁死「胸衣完整包覆」「裸露带止于肚脐正下方一点点」两条 Owner 口径）。契约单测 **17/17**（新增 rev3 哈希锁定 + 露肤口径断言 + 禁改项计数）；`pnpm gen:contracts` 重生成 111 契约 / 111 $defs。Character Bible **v2** 实跑生成（参考图 2 张均指向 rev3 产物、哈希与实际文件逐位一致、禁改项 12 条、落盘 userData/character-bibles/）。真实图像文件为本机生图产出；「是否符合 Owner 审美」属人工验收 | 2026-11-28 |
+| V2-P2-11 动画契约层（动作类型 + 动作剧本 + 视频能力 + webm 质检） | `[SIMULATION]` | 新增 `packages/shared-protocol/src/animation.ts` **12 个 Zod 契约**：`PetActionKind`（ONE_SHOT/LOOP/ENTER/EXIT/DIRECTIONAL/EVENT 六型）、`AnimationSegmentRole`（start/loop/end 三段接力）、`PetActionScript`（动作剧本 22 字段，含 `mirrorAllowed` 异色瞳禁镜像闸门与 `identityAnchor` 锚点哈希）、`MediaVideoProviderCapability`（含 `supportsLastFrameLock` 默认 false 的诚实口径）、`MediaVideoJobRequest/Snapshot`（异步三段式状态机）、`MediaBudget`、`WebmClipInspection`（**实测 alpha，不采信生成器声明**）。扩展 `PetAvatarClip`（kind/segmentRole/mirrorAllowed）、`PetAvatarManifest`（scripts）、`MediaProviderCapability`（supportsVideoGen）、`MediaJobStatus`（polling/downloading）、`AssetRegistryCategory`（avatar_webm）——**全部向后兼容，既有 114 条 clip 与 manifest 继续合法**。已登记 registry 并 `pnpm gen:contracts` 重生成（**111 → 123 契约 / 123 $defs** + protocol_models.py）；单测 **37/37**（animation.spec 11 + index.spec 26）、`tsc --noEmit` 零错误 | 2026-11-28 |
+| V2-P2-11 差距审计（dsh-pet @ 556547af 逐文件深读 + 鲸屿现状审计） | `[REAL-DEVICE]`（只读审计）+ `[SIMULATION]` | 参考仓库核验：commit `556547af` 存在（fetch 取得），需求书列出的 **22 个目标文件全部存在**；许可边界——代码 MIT（根 LICENSE 21 行、`Copyright (c) 2026 PC2005-cloud`、与 `dsh-pet/LICENSE` 逐字相同、**全仓仅 2 个 LICENSE 无 NOTICE**），素材 CC BY-NC-SA 4.0（114 webm + 109 GIF + 27 memes + 9 pic + 字体 + 定妆图），**提示词正文虽在 MIT 仓库但描述对象是 NC 角色，须换角色后重写**。**22/22 方法逐项定位到文件与行号**。需求书数字实证：源资产 **114 webm**（另 228 为 dist 副本）、11 槽位 / **37 核心片段** / **77 ambientPool** 全部成立；**睡眠三段素材齐但契约未闭环**（start/end 落 ambientPool 且 weight:0 → 永不播放）。**阻塞**：`MediaGenerationGateway` 零视频能力（veo/sora/kling/runway/i2v 全仓零命中）+ 无预算闸门；`applyPatrolFlip` 会 scaleX(-1) 翻转异色瞳与不对称服装，违反身份锁禁改项 | 2026-11-28 |
 | V2-P2-10 Character Bible 实例生成 | `[E2E-HOST]`（真实落盘 + 契约校验） | `tools/scripts/make-gemini-astral-bible.mjs` 经 `pnpm exec tsx` 实跑，写入 `~/Library/Application Support/WhaleIsle/character-bibles/char_gemini_astral.json`：v1、参考图 2 张（front + portrait，approved=true）、traits 六维、标志配件 7 项、表情规则 7 条、风格约束 4 条、禁改项 10 条；经 `CharacterBibleSchema.parse` 校验通过；参考图 sha256 与实际锚点文件 `shasum` 逐位一致 | 2026-11-28 |
 
 ### 待人类宿主真机验收项
@@ -594,3 +596,23 @@
 | V2-P2-10 Gemini 名称商标与授权审查 | — | ⏳ 公开发布或商业品牌使用前必须完成 |
 | V2-P2-10 生成服务条款留档 | — | ⏳ 需记录 `codex-imagegen` 当期条款与输出权利归属 |
 | V2-P2-10 权利人授权（crosspet / aboutme-pets 素材） | — | ⏳ 未取得；未取得前禁止商用（`allowCommercial=false`） |
+
+## 2026-11-28 批次（V2-P2-11 阶段 A：小星动画基准图产出）
+
+### Mock/沙盒验证已通过项
+
+| 项 | 等级 | 证据 | 日期 |
+| --- | --- | --- | --- |
+| V2-P2-11 阶段 A 五张基准图产出与一致性核验 | `[REAL-DEVICE]`（真实图像服务本机产出，非仿真/非占位） | 全部以 rev3 正式锚点 `gemini-astral-anchor.png` 为内容参考用 `codex-imagegen edit` 生成，1024×1536：正面中性 `146ef8fb…8fec`、背面 `f49ae183…`、右侧面 `6b777708…`、表情设定表（4×2=8 格）`966ef463…`、睡姿 `9ce249fc…`；提示词逐字留存 `prompt-baseline-*.txt` 五份可原样复现。**首版纯文本正面图被否**（未引用锚点有漂移风险＋腰部双星环腰扣误渲染为两枚青绿宝石缺紫/金星核），改名 `baseline-neutral-front-v1-textonly.png` 留档不删。**逐项目视核验全绿**：表情表 8 格全部睁眼且异色瞳方向一致（观察者左紫右金）、发饰恒在角色左侧（正面观察者右侧）、披肩恒在角色左肩、胸前双星交轨徽记完整、胸衣完整包覆无轮廓线、侧视图仅露角色右眼＝紫色（禁镜像故须实拍不得镜像）、背面纯背面无脸且披肩落图像左侧、睡姿闭眼无金瞳外露且猫尾环身 | 2026-11-28 |
+| V2-P2-11 阶段 A 落点量化与安全线测量 | `[SIMULATION]` | 背景色差分法测包围盒：正面水平居中 49.9%、背面 50.0%、睡姿 49.7%，侧视图 43.9%（尾巴向背侧伸出所致，落点须按脚底接触点而非 bbox 居中）；顶部/底部留白 3.3%~8.1% **未达 dsh-pet 的 10% 安全线**，按鲸屿既有 `planNormalize`（90% 身高 + footlineRatio 0.97）在阶段 B 帧归一化时修正，**不新造归一化引擎**。复核结论：鲸屿 `image-pipeline.ts`（`keyWhiteBackground` / `planNormalize` / `enforceBlinkOnlyEyes`）与 `creator-host.ts` 已同构实现 dsh-pet 的「固定大小落点＋自动/人工双抠像」 | 2026-11-28 |
+| V2-P2-11 基准图溯源登记 | `[E2E-HOST]` | `asset-provenance.json` 新增 `animationBaselines` 数组：6 条（5 条 `approved_baseline` + 1 条 `rejected_kept_for_audit`），每条含 filePath / sha256 / 尺寸 / promptPath / inputRef / 生成命令 / 量化 layout / 逐项 checks / 备注；JSON 解析校验通过 | 2026-11-28 |
+
+### 待人类宿主真机验收项
+
+| 项 | 等级 | 状态 |
+| --- | --- | --- |
+| V2-P2-11 阶段 A 基准图 Owner 审美验收 | `[REAL-DEVICE]`（人工审美验收） | ⏳ 五张基准图待 owner 过目（尤其表情表 8 格与右侧面可见眼色） |
+| V2-P2-11 114 项动作清单 V2.0 原文 | — | 🔴 **缺失**，需 owner 提供；否则无法逐项编写 `PetActionScript` |
+| V2-P2-11 视频生成 Provider 指定 | — | 🔴 **未指定**，需给出已授权 API / 凭据状态 / 首期预算上限；未指定前不得批量提交付费任务 |
+| V2-P2-11 阶段 B 五项动作闭环 | `[REAL-DEVICE]` | 🚫 待 Provider 指定后开工（帧归一化 + 透明编码 + 运行时接线） |
+| V2-P2-11 运行时 `mirrorAllowed` 接线（`applyPatrolFlip`） | `[E2E-HOST]` | ⏳ 未开始（下一切片）；未接线前小星若触发巡逻翻转会违反异色瞳禁改项 |

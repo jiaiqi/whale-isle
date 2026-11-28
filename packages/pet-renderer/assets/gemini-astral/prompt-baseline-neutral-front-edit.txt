@@ -1,0 +1,45 @@
+EDIT the provided character reference image. The image is the APPROVED OFFICIAL DESIGN ANCHOR of an original AI-personified desktop pet character named Gemini 娘 / Astral Gemini. Keep the character design itself UNCHANGED, and produce a clean NEUTRAL FRONTAL ANIMATION BASELINE SHEET.
+
+CHANGE ONLY THESE THREE THINGS:
+
+1) WAISTBAND FIX (the main required correction).
+   On the waistband, replace the current plain pair of teal/green gemstones with a HEAVY TWIN-STAR RING WAIST CLASP that clearly contains all four of these parts, all readable at this size:
+   - a STAR VIOLET four-pointed star core on one side,
+   - a STARLIGHT GOLD four-pointed star core on the other side,
+   - a thin TILTED GOLD ELLIPTICAL ORBIT RING encircling both star cores,
+   - small AURORA CYAN accent gems set into the ring.
+   The clasp must read as ONE unified violet-core + gold-core + tilted-gold-orbit ring emblem, never as two identical teal stones, never as a plain buckle. Its palette must be violet + gold + a little cyan, not teal-green.
+
+2) POSE -> strict neutral frontal animation baseline.
+   - Absolutely frontal, facing the camera dead-on.
+   - Feet together, both soles flat, arms resting naturally straight down at her sides, no gesture, no props in hands, no weapon, no fan, nothing held.
+   - Tail hanging naturally down and curved slightly outward, fully inside the frame.
+   - Shoulders level, head level, eyes looking straight ahead at the camera.
+   - Expression: calm, neutral, confident, small closed-mouth smile.
+
+3) FRAMING -> animation reference sheet framing.
+   - Full body from the top of the ahoge to the bottom of both boots, with the entire cat tail inside the frame.
+   - Horizontally centered: the contact point of her feet sits at the horizontal center of the image, no left/right offset.
+   - Head top at about 14 percent from the top edge, feet bottom at about 88 percent down, so there is roughly 12 percent clear margin below the feet and above the head, and at least 10 percent clear margin on the left and right edges.
+   - Plain clean warm off-white background, vertical 2:3 composition, soft even lighting, no cast shadow, no ground plane line.
+
+KEEP EXACTLY AS IS (these are hard identity locks, do not redraw, do not alter, do not "improve"):
+   - HETEROCHROMIA EYES: the VIEWER'S LEFT eye is STAR VIOLET, the VIEWER'S RIGHT eye is STARLIGHT GOLD. Do not swap them. Do not mirror the image.
+   - TWO braided hair buns on either side of the head, each tied with a thin gold star-ring hair tie; one curved ahoge; one pair of real cat ears with pale pink inner ears.
+   - The asymmetric star-chart cape stays on HER LEFT SHOULDER, which appears on the VIEWER'S RIGHT side. Do not move it to the other side.
+   - The chest TWIN-STAR ORBITAL EMBLEM: violet four-pointed star core + gold four-pointed star core + one tilted golden elliptical orbit ring, in the center of the chest. Keep it fully intact.
+   - The corset bodice FULLY COVERS the chest: no breast contour line, no cleavage line, no shadow line, no drawn nipple. Only a plain flat featureless area of skin is visible above the bodice and at the deep V neckline showing the neck and collarbones.
+   - The short detached puff sleeves floating on the upper arms, the two-layer scalloped short skirt with constellation linework, the deep blue-violet socks with thin gold cuffs, and the moonlight-white and blue-violet ankle boots with twin-star ring motifs on the outer sides.
+   - The exact palette: deep space blue #414C99, star violet #8371CE, nebula violet #D5B5ED, moonlight white #F6F1FF, starlight gold #EAC36A, aurora cyan #A4DCEB.
+   - Chibi proportions, approximately 2.5 heads tall, head about 40 percent of total height.
+
+STYLE:
+- Refined Japanese moe anime original-art quality: delicate clean line art, soft cel shading, bright translucent irises, soft detailed hair, clearly readable costume structure.
+- Static reference sheet image, no motion blur, no action, no text, no watermark, no border, no frame.
+
+NEVER:
+- Never mirror or flip the character.
+- Never swap the violet and gold eye colors.
+- Never draw breasts, a cleavage line, a shadow line or any body contour line on the chest area.
+- Never lower the skirt waistband below the navel area, never add extra bare skin below the navel.
+- Never add photorealism, no realistic human proportions, no extra limbs, no duplicated tail, no extra hair buns.

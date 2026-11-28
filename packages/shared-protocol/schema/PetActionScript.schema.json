@@ -1,0 +1,338 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PetActionScript",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/PetActionScript",
+  "$defs": {
+    "PetActionScript": {
+      "type": "object",
+      "properties": {
+        "scriptId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "characterId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "actionState": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "ONE_SHOT",
+            "LOOP",
+            "ENTER",
+            "EXIT",
+            "DIRECTIONAL",
+            "EVENT"
+          ]
+        },
+        "semantic": {
+          "type": "string",
+          "minLength": 1
+        },
+        "trigger": {
+          "type": "object",
+          "properties": {
+            "event": {
+              "type": "string",
+              "minLength": 1
+            },
+            "regex": {
+              "type": "string"
+            },
+            "conditions": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "op": {
+                    "type": "string",
+                    "enum": [
+                      "eq",
+                      "ne",
+                      "gt",
+                      "lt",
+                      "gte",
+                      "lte",
+                      "in"
+                    ]
+                  },
+                  "value": {}
+                },
+                "required": [
+                  "field",
+                  "op",
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "event"
+          ],
+          "additionalProperties": false
+        },
+        "timeline": {
+          "type": "object",
+          "properties": {
+            "durationMs": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "fps": {
+              "default": 24,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120
+            },
+            "keyframes": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "atMs": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "pose": {
+                    "type": "string"
+                  },
+                  "secondaryMotion": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "atMs"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "durationMs"
+          ],
+          "additionalProperties": false
+        },
+        "startPose": {
+          "type": "string"
+        },
+        "endPose": {
+          "type": "string"
+        },
+        "facing": {
+          "default": "none",
+          "type": "string",
+          "enum": [
+            "left",
+            "right",
+            "none"
+          ]
+        },
+        "mirrorAllowed": {
+          "default": true,
+          "type": "boolean"
+        },
+        "transitionOutfit": {
+          "type": "string"
+        },
+        "rootOffset": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "default": 0,
+              "type": "number"
+            },
+            "y": {
+              "default": 0,
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "motionBounds": {
+          "type": "object",
+          "properties": {
+            "minX": {
+              "default": 0,
+              "type": "number"
+            },
+            "maxX": {
+              "default": 0,
+              "type": "number"
+            },
+            "minY": {
+              "default": 0,
+              "type": "number"
+            },
+            "maxY": {
+              "default": 0,
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "props": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "emotion": {
+          "type": "string"
+        },
+        "safeMargin": {
+          "type": "object",
+          "properties": {
+            "top": {
+              "default": 0.15,
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.5
+            },
+            "bottom": {
+              "default": 0.1,
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.5
+            },
+            "left": {
+              "default": 0.1,
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.5
+            },
+            "right": {
+              "default": 0.1,
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.5
+            }
+          },
+          "additionalProperties": false
+        },
+        "interruptible": {
+          "default": true,
+          "type": "boolean"
+        },
+        "weight": {
+          "default": 10,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "cooldownMs": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0
+        },
+        "audioPolicy": {
+          "default": "none",
+          "type": "string",
+          "enum": [
+            "none",
+            "duck",
+            "exclusive"
+          ]
+        },
+        "fallback": {
+          "type": "object",
+          "properties": {
+            "actionState": {
+              "type": "string",
+              "minLength": 1
+            },
+            "clipId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "actionState"
+          ],
+          "additionalProperties": false
+        },
+        "budget": {
+          "type": "object",
+          "properties": {
+            "maxSizeBytes": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "maxDurationMs": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "identityAnchor": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "minLength": 1
+            },
+            "revision": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "additionalProperties": false
+        },
+        "generationRecord": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reviewStatus": {
+          "default": "draft",
+          "type": "string",
+          "enum": [
+            "draft",
+            "generated",
+            "reviewing",
+            "approved",
+            "rejected"
+          ]
+        }
+      },
+      "required": [
+        "scriptId",
+        "characterId",
+        "actionState",
+        "kind",
+        "semantic",
+        "trigger",
+        "timeline"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

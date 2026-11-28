@@ -105,6 +105,20 @@ import {
   StardewLanHostStatusSchema,
   StardewLaunchPrefsSchema,
 } from './stardew-launch';
+import {
+  AnimationConditionSchema,
+  AnimationKeyframeSchema,
+  AnimationSegmentRoleSchema,
+  AnimationTimelineSchema,
+  AnimationTriggerSchema,
+  MediaBudgetSchema,
+  MediaVideoJobRequestSchema,
+  MediaVideoJobSnapshotSchema,
+  MediaVideoProviderCapabilitySchema,
+  PetActionKindSchema,
+  PetActionScriptSchema,
+  WebmClipInspectionSchema,
+} from './animation';
 
 /**
  * 跨语言契约注册表（T-M0-02）。
@@ -227,4 +241,17 @@ export const CONTRACT_SCHEMAS: Record<string, ZodType> = {
   GeminiAstralCandidateDesign: GeminiAstralCandidateDesignSchema,
   GeminiAstralCostumeCandidate: GeminiAstralCostumeCandidateSchema,
   GeminiAstralIdentityLock: GeminiAstralIdentityLockSchema,
+  // V2-P2-11：动画资产与动作剧本契约
+  PetActionKind: PetActionKindSchema,
+  AnimationSegmentRole: AnimationSegmentRoleSchema,
+  AnimationTrigger: AnimationTriggerSchema,
+  AnimationCondition: AnimationConditionSchema,
+  AnimationKeyframe: AnimationKeyframeSchema,
+  AnimationTimeline: AnimationTimelineSchema,
+  PetActionScript: PetActionScriptSchema,
+  MediaVideoProviderCapability: MediaVideoProviderCapabilitySchema,
+  MediaVideoJobRequest: MediaVideoJobRequestSchema,
+  MediaVideoJobSnapshot: MediaVideoJobSnapshotSchema,
+  MediaBudget: MediaBudgetSchema,
+  WebmClipInspection: WebmClipInspectionSchema,
 };
