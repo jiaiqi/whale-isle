@@ -1449,3 +1449,74 @@ SAVES_MTIME_UNCHANGED: {"ok":true,"changed":[]}
 
 两笔均 `pnpm verify:gate` **8 过 / 0 跳过**；`state-hints.ts` 分支覆盖 90.33% → **90.51%**；
 用例 62 → **64**。
+
+---
+
+## §22.14 第二轮跨季验证收官：第2年春7 达成
+
+### 22.14.1 `TWO_SEASON_SOAK_SUMMARY` 原文（最终一轮）
+
+```json
+{"elapsedSec":193,"reachedTargetDay":true,"targetDayActions":5,
+ "lastProgressClock":"第2年春7日 08:00","totalDecisions":11,
+ "toolCounts":{"chat_reply":{"COMPLETED":2},"interact":{"COMPLETED":1},
+   "dialogue":{"COMPLETED":1},"fight":{"COMPLETED":1},"explore_mine":{"COMPLETED":1},
+   "travel_to":{"COMPLETED":2,"FAILED":1},"sleep":{"COMPLETED":1},
+   "ship_items":{"FAILED":1},"clear_area":{"COMPLETED":1},"wait":{"COMPLETED":1}},
+ "watchdogCount":0,"watchdogs":[],"overlapCount":0,"clippedCount":0,"emptyShellCount":0,
+ "speechObserved":{"sawSpeakingAttr":true,"maxAmplitude":0.2944,"completedCount":1,"failedCount":1},
+ "saveName":"鲸屿两季农场","insightsCount":54,
+ "memoryStats":{"nodes":5206,"edges":11507,"lastDay":"春7日"},
+ "riceConsumed":7889708,"consoleErrors":[]}
+SAVES_MTIME_UNCHANGED: {"ok":true,"changed":[]}
+```
+
+**四个 0 指标全绿**：`watchdogCount 0` / `overlapCount 0` / `clippedCount 0` / `emptyShellCount 0`；
+`consoleErrors []`；`SAVES_MTIME_UNCHANGED ok`（存档未被外部改动）。
+
+### 22.14.2 逐日失败数（同一存档、逐笔换构建）
+
+| 日 | 失败 | 关键门槛是否复发 |
+|---|---:|---|
+| 第2年春1（第 11 笔前） | **17** | `craft 材料不够` ×6、`use_tool axe` ×3 |
+| 第2年春2（第 11 笔后） | 2 | 上两条**零复发** |
+| 第2年春4（第 12/13 笔后） | 1 + 3 | 生日 8 倍一次即拦；花椰菜空跑（窗口清零） |
+| 第2年春5（第 14/15 笔后） | 5 | 全是首次出现、回执已给替代方案 |
+| 第2年春6（第 16 笔后） | **0** | `走不到(13,7)` 与花椰菜**零复发** |
+| 第2年春7（最终轮） | 2 | `ship_items 史莱姆泥要交的` + `AnimalShop 没开门`——均为首次出现、回执已给替代方案 |
+
+### 22.14.3 最有说服力的一条：提示被模型吸收进自己的计划
+
+第2年春6 傍晚（换新构建后）的计划是模型**自己写的**：
+
+```
+[PLAN 春6] 收手回家睡觉(in_progress) | 路上别碰(13,7)短裤(pending) | 明早先腾背包格再出货(pending) | 明天攒够木材做箱子(pending)
+```
+
+「**路上别碰 (13,7) 短裤**」——第 16 笔把坐标点名并写明物理约束后，模型把它转成了自己的计划条目。
+前面几笔的效果最多是「不再撞」，这一笔是「主动记下来并写进计划」。
+
+### 22.14.4 心得本里自己长出来的 12 条经验（节选）
+
+```
+冬14:哈维房间需与哈维达到一定好感才能进入，无好感时无法穿门
+冬28:送礼前须用gift_info确认NPC喜好且背包有非讨厌礼物，否则强行赠送会掉好感
+冬24:美人鱼表演每存档仅可观看并领取珍珠一次，之后无需再去
+冬19:craft宝箱需要足够木材，提示里的#是占位符，材料不足时先砍树补木材
+冬20:送礼/交任务前先查背包实际物品，空手前往会白跑一趟
+冬21:下矿背包满会中断探索，需先清背包再下矿
+春5:向特别订单投递箱交付前须确认对应物品已在背包，否则dropbox整体失败
+```
+
+`insightsCount` 54 · 记忆图 **5206 节点 / 11507 边** · `lastDay: 春7日`。
+其中「春5:向特别订单投递箱交付前须确认对应物品已在背包」正是第 17 笔那条提示的同义表述——
+**模型自己也把「先确认在背包里」总结成经验了**。
+
+### 22.14.5 诚实边界（不变）
+
+- **形象 Mod 的游戏内人类目视仍未做**（安装 DLL 与构建产物 sha256 一致、素材出墨 85.9%–89.8%、
+  `MeasureBody` 放大 11%–16% 已验），故工单维持 `IMPLEMENTED_UNVERIFIED`。
+- 上下走录像抽帧、Windows x64、F7 物理接管、TTS 人类听感、多层桌宠整屏对照均未验。
+- 最终一轮 `elapsedSec 193`（约 3 分钟）只覆盖春7 早上 06:00–08:00，
+  **不能外推**为「春7 全天零失败」；全天数据要看前几轮。
+- `speechObserved.completedCount 1 / failedCount 1`：语音在本轮有一次失败，**未追查**。
