@@ -13,7 +13,7 @@
 
 > V2-P4-01 桌宠可读性/稳定性续修：status不再豁免容量测量；renderer过期请求不得销毁新实例，旧播放回调不得消费新队列，动作音频释放绑定拥有者。Electron三泡回归覆盖默认/1.4字号与逐页全文，角色回归覆盖旧视频延迟、并发重载及旧动作延迟；真实重影与夏26后溢出继续观察。
 
-> 2026-11-29 02:05 ECO 系列（能力包 / 生态与能力中心）状态同步：**ECO-17（Whale Stardew Pack）已 `DONE`**（C/D 全项真机闭环，见 [CHECKLIST](./evidence/ECO-ACCEPTANCE-CHECKLIST.md)）；ECO-08/10/11/12 `DONE`；ECO-04/05/06/13/14/15/16/20 维持 `IMPLEMENTED_UNVERIFIED`；**ECO-18（知识包）与 ECO-19（陪伴包）已 `DONE`**（2026-11-29 组合跑 5/5、9/9）；**ECO-02 由 `BLOCKED` 解封为 `IMPLEMENTED_UNVERIFIED`**（在飞取消已真机实测）；ECO-21（视频分镜）/ECO-22（ASR）`BLOCKED`；ECO-03 `BLOCKED`。
+> 2026-11-29 02:05 ECO 系列（能力包 / 生态与能力中心）状态同步：**ECO-17（Whale Stardew Pack）已 `DONE`**（C/D 全项真机闭环，见 [CHECKLIST](./evidence/ECO-ACCEPTANCE-CHECKLIST.md)）；ECO-08/10/11/12 `DONE`；ECO-04/05/06/13/14/15/16/20 维持 `IMPLEMENTED_UNVERIFIED`；**ECO-18（知识包）与 ECO-19（陪伴包）已 `DONE`**（2026-11-29 组合跑 5/5、9/9）；**ECO-02 已 `DONE`**（在飞取消 + playerInControl 双向 applied 真机留证）；**ECO-03 转 `IMPLEMENTED_UNVERIFIED`**（过夜结算已真机观测，事件卡死注入待窗口）；ECO-21（视频分镜）/ECO-22（ASR）`BLOCKED`；ECO-03 `BLOCKED`。
 > 本表 `REQ-*` 行未变——能力包/生态中心属新增产品面，验收以 CHECKLIST + ROADMAP ECO 条目为准。
 
 > 矩阵沿用工程化编号（`REQ-CORE`…），与原文同名编号不同义，引用时以本文档映射为准。

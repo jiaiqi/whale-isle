@@ -145,3 +145,15 @@
 
 **ECO-17 → `DONE`**。诚实附注：受控自动化归档 `artifacts/eco-final-verify.json` 因设备长期被另一 agent 的 900 分钟 soak 占用未生成；
 本判定不以该 JSON 为前提，而以「真实设备观测 + 受控真机跑 + 因果单测」三层证据为依据，逐项可复核。
+
+## 11. ECO-02 补证成功与 ECO-03 过夜证据（2026-11-29 03:30）
+
+双季 soak 在 **冬28 06:30 达到目标正常收尾**（`TWO_SEASON_SOAK_SUMMARY`：`reachedTargetDay:true`、`sleep:{COMPLETED:1}`、insights **52**、memory **4979 节点**、`SAVES_MTIME_UNCHANGED ok`）。两次 soak 之间的静默窗口（03:30:25）里：
+
+| 项 | 实测 |
+| --- | --- |
+| **ECO-02 推送返值** | `setHumanControl(true)` → `gameSync={applied:true,reachable:true,supported:true,playerInControl:true}`；还原 `false` → `{applied:true,supported:true,playerInControl:false}`；`ok:true`、`status.running=false`（探针未启动自驾、未发游戏动作）。`artifacts/eco02-probe.json` verdict PASS |
+| **ECO-03 睡眠回执** | 同实例观测：`sleep COMPLETED「成功：睡醒了，第1年冬28日 06:00」`，跨日 `冬27 21:00 → 冬28 06:00`，同轮 2 条心得反射写入 |
+
+**失败留档**：随后尝试跑完整自动化归档 `FAST=1 verify-eco.mjs`，在 C7b 崩于 `Target page ... closed`——根因是对方新 soak 的启动脚本执行 `pkill -9 -f "desktop-host/dist/main"`，把我们正在跑的 app 一并杀掉；且对方随即启动新一轮 900 分钟 soak（目标春28）。
+故 `artifacts/eco-final-verify.json` 仍不可能在对方占用期生成；ECO-02 所需证据已由专用探针取得，不依赖该归档。

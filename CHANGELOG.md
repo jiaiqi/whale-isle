@@ -1,3 +1,5 @@
+> 2026-11-29 03:35 **ECO-02 转 `DONE`（playerInControl 双向 applied 真机留证）+ ECO-03 取得过夜结算真机证据**。① 双季 soak 在 **冬28 06:30 达到目标正常收尾**（`reachedTargetDay:true`、`sleep:{COMPLETED:1}`、insights 52、memory 4979 节点、`SAVES_MTIME_UNCHANGED ok`）。② 收尾后的静默窗口里，ECO-02 探针取得 `setHumanControl(true)` 的真实返回：**`gameSync={applied:true,reachable:true,supported:true,playerInControl:true}`**；还原 false 同样 `applied:true`（`artifacts/eco02-probe.json`，verdict PASS；探针未启动自驾、未发游戏动作）。加上此前受控跑的「在飞 `forage` 被 `cancel_action` 中止」，ECO-02 三项验收（取消/急停推送/接管标记）齐备 → **`DONE`**。③ 过夜观测在同一实例抓到 ECO-03 的睡眠半边：`sleep` 回执 `COMPLETED「成功：睡醒了，第1年冬28日 06:00」`、跨日 `冬27 21:00 → 冬28 06:00`、2 条心得反射 → **ECO-03 转 `IMPLEMENTED_UNVERIFIED`**（事件卡死注入待窗口）。④ 三大包与生态中心保持 `DONE`；代码门禁 01:55 8/8。证据：artifacts/eco02-probe.json、docs/v2/evidence/ECO-17-real-device-window-blocked.md
+
 ## 2026-11-29（冬季跑满）
 
 - **★ 冬季冬1→冬28 完整跑满**：`reachedTargetDay:true`、`watchdog/overlap/clipped/emptyShell` 全 0、真实存档 mtime 零变化；四季全覆盖（春 26.7% / 夏 22.1% / 秋 28.1% / **冬 19.1%**）；冬25–28 共 62 动作**零门槛复发**。
