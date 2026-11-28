@@ -125,4 +125,24 @@ describe('same-blocker（同一门槛被换着方法反复撞）', () => {
     const section = buildSameBlockerSection(three);
     expect(section).toContain('move_to / interact / travel_to');
   });
+
+  it('对话文本含换行时只看首行（多行回执不误判）', () => {
+    const hit = detectBlocker('move_to', '失败：要穿过房门，得先和玛妮有 2 心好感才能进\n第二行：背包里没有“铁矿石”');
+    expect(hit?.kind).toBe('好感门槛');
+  });
+
+  it('空摘要与无门槛回执都不算门槛', () => {
+    expect(detectBlocker('move_to', '')).toBeNull();
+    expect(buildSameBlockerSection(['FAILED move_to:', 'FAILED move_to:'])).toBe('');
+  });
+
+  it('熔炉投料回执没有坐标时提示里不出现空「」', () => {
+    const noCoord = [
+      'FAILED interact: 失败：熔炉是空的：要放材料就用 interact 带上 item',
+      'FAILED interact: 失败：熔炉是空的：要放材料就用 interact 带上 item',
+    ];
+    const section = buildSameBlockerSection(noCoord);
+    expect(section).toContain('加工投料不足');
+    expect(section).not.toContain('「」');
+  });
 });

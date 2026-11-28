@@ -135,6 +135,30 @@ describe('跨日失败动作账本（V2-P4-01 秋5 真机）', () => {
     expect(buildUnreachableBrief({ records })).toBe('');
   });
 
+  it('好感门被拆成多个坐标时按 npc 合并计数（秋17 玛妮卧室 6 条各 1-2 次）', () => {
+    const coords = ['(13,7)', '(14,8)', '(12,7)', '(13,9)', '(13,8)', '(11,8)'];
+    const records: FailedActionRecord[] = coords.map((c, i) => ({
+      signature: `move_to|${c}`, tool: 'move_to', subject: c, count: i < 2 ? 2 : 1,
+      lastClock: '第1年秋15日 09:40', lastDayKey: '1-秋15', todayCount: 1,
+      lastSummary: `失败：找不到通往${c}的路（要穿过玛妮的房门，得先和玛妮有 2 心好感才能进）`,
+      lastTs: '', firstDayKey: '1-秋15',
+    }));
+    const brief = buildUnreachableBrief({ records });
+    // 合并后 8 次 ≥ 4，必须出现在速查里，且只出现一行
+    expect(brief).toContain('玛妮');
+    expect(brief.split('\n').filter((l) => l.includes('玛妮')).length).toBe(1);
+  });
+
+  it('确认不可行条目之间不会因合并而误并（不同 npc 各自独立）', () => {
+    const records: FailedActionRecord[] = [
+      { signature: 'move_to|(1,1)', tool: 'move_to', subject: '(1,1)', count: 4, lastClock: 'x', lastDayKey: '1-秋15', todayCount: 1, lastSummary: '失败：要穿过房门，得先和玛妮有 2 心好感才能进', lastTs: '', firstDayKey: '1-秋15' },
+      { signature: 'move_to|(2,2)', tool: 'move_to', subject: '(2,2)', count: 4, lastClock: 'x', lastDayKey: '1-秋15', todayCount: 1, lastSummary: '失败：要穿过房门，得先和艾利欧特有 2 心好感才能进', lastTs: '', firstDayKey: '1-秋15' },
+    ];
+    const brief = buildUnreachableBrief({ records });
+    expect(brief).toContain('玛妮');
+    expect(brief).toContain('艾利欧特');
+  });
+
   it('不同签名互不干扰', () => {
     let ledger = createFailedActionLedger();
     ledger = recordFailedAction(ledger, rec('FAILED take_items: 失败：(69,16) 四周没有可以站的地方')!);

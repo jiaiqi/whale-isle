@@ -224,7 +224,7 @@ export function buildFailedActionLedgerSection(ledger: FailedActionLedger, curre
  * 由调用方放在晨间 prompt 最前面。仍然只陈述事实与限制，不指定今天该做什么。
  */
 export function buildUnreachableBrief(ledger: FailedActionLedger): string {
-  const hopeless = ledger.records
+  const hopeless = mergeByBlockerSubject(ledger.records)
     .filter((r) => r.count >= UNREACHABLE_CONFIRM_COUNT && isPhysicallyBlocked(r.lastSummary))
     .sort((a, b) => b.count - a.count)
     .slice(0, 4);
@@ -232,6 +232,36 @@ export function buildUnreachableBrief(ledger: FailedActionLedger): string {
   return hopeless
     .map((r) => `- ${r.tool} 在「${r.subject}」已失败 ${r.count} 次：${r.lastSummary.replace(/^失败[:：]\s*/, '').split(/\r?\n/)[0]?.slice(0, 90) ?? ''}`)
     .join('\n');
+}
+
+/**
+ * 按「门槛类型 + 主体」把散条目合并计数（真机 2026-11-28 秋17）。
+ *
+ * 现象：玛妮卧室那扇 2 心好感的门被拆成 6 条账本条目——move_to(13,7) 2 次、
+ * move_to(14,8)/(12,7)/(13,9)/(13,8) 各 1 次——因为账本按「工具 + 坐标」签名。
+ * 单条永远到不了确认阈值，可实际是同一扇门撞了 6 次。
+ * 这里只合并计数用于「确认不可行」速查，不改账本本身、不改签名规则。
+ */
+function mergeByBlockerSubject(records: readonly FailedActionRecord[]): FailedActionRecord[] {
+  const groups = new Map<string, FailedActionRecord>();
+  for (const r of records) {
+    const summary = r.lastSummary;
+    // 好感/剧情门：按 npc 名归并（坐标不同也算同一扇门）
+    const favor = /得先和\s*([^\s，。]{1,12})\s*有\s*\d+\s*心好感|只有\s*([^\s，。]{1,12})\s*的(?:好朋友|朋友)/.exec(summary);
+    if (favor !== null) {
+      const who = favor[1] ?? favor[2] ?? '';
+      const key = `favor\u0000${who}`;
+      const prev = groups.get(key);
+      groups.set(key, prev === undefined
+        ? { ...r, subject: `${who}的好感门`, signature: key }
+        : { ...prev, count: prev.count + r.count });
+      continue;
+    }
+    // 其余保持原签名累计
+    const prev = groups.get(r.signature);
+    groups.set(r.signature, prev === undefined ? r : { ...prev, count: prev.count + r.count });
+  }
+  return [...groups.values()];
 }
 
 /** 物理不可逆的失败原因（不会因为再试一次而消失）。 */
