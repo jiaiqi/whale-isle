@@ -24,7 +24,25 @@ function fakes() {
   const volumes: number[] = [];
   const audio: SpriteAudioController = { play: vi.fn(async () => undefined), stop: vi.fn(), setVolume: (v) => volumes.push(v) };
   const surfaces = new Map<string, VideoHandle>();
-  return { events, host, audio, volumes, surfaces };
+  // V2-P2-11D：可手动触发「末帧到达」的精灵表面（sprite-sheet 无 DOM ended，用真实末帧信号）
+  const endedHandlers = new Map<string, Array<() => void>>();
+  const surfaceFactory = (src: string): VideoHandle => {
+    const handlers: Array<() => void> = [];
+    endedHandlers.set(src, handlers);
+    const handle: VideoHandle = {
+      src,
+      play: vi.fn(async () => { events.push(`ready:${src}`); }),
+      pause: vi.fn(),
+      detach: vi.fn(),
+      onEnded: (handler) => { handlers.push(handler); },
+    };
+    surfaces.set(src, handle);
+    return handle;
+  };
+  const emitEnded = (src: string): void => {
+    for (const handler of endedHandlers.get(src) ?? []) handler();
+  };
+  return { events, host, audio, volumes, surfaces, surfaceFactory, emitEnded };
 }
 
 describe('SpritesheetRenderer', () => {
@@ -141,6 +159,81 @@ describe('SpritesheetRenderer 边界', () => {
     renderer.dispose();
     expect(f.audio.stop).toHaveBeenCalled();
     expect(renderer.currentAction()).toBeNull();
+  });
+});
+
+/**
+ * [SIMULATION] V2-P2-11D 真实 ended 事件（dsh-pet 第 10 项）：
+ * sprite-sheet 无 DOM `ended` 事件，改用「末帧到达」这一真实结束信号。
+ */
+describe('SpritesheetRenderer 真实 ended 事件（V2-P2-11D）', () => {
+  const endedManifest = PetAvatarManifestSchema.parse({
+    ...manifest,
+    actions: [
+      {
+        actionState: 'idle',
+        clips: [{ clipId: 'idle', webmPath: 'file:///idle.webp', spriteSheetPath: 'file:///idle.webp', sprite: { frameWidth: 640, frameHeight: 360, columns: 8, frameCount: 15, sampleFps: 12 }, loop: false }],
+      },
+      {
+        actionState: 'walk',
+        clips: [{ clipId: 'walk', webmPath: 'file:///walk.webp', spriteSheetPath: 'file:///walk.webp', sprite: { frameWidth: 640, frameHeight: 360, columns: 8, frameCount: 15, sampleFps: 12 }, loop: false }],
+      },
+    ],
+  });
+
+  it('一次性片段末帧到达 → 上报 onEnded', async () => {
+    const f = fakes();
+    const renderer = new SpritesheetRenderer({ host: f.host, surfaceFactory: f.surfaceFactory, audio: f.audio });
+    await renderer.load(endedManifest);
+    const seen: string[] = [];
+    renderer.onEnded?.(() => seen.push('ended'));
+    await renderer.play('idle');
+    f.emitEnded('file:///idle.webp');
+    expect(seen).toEqual(['ended']);
+  });
+
+  it('纪律① 只认前台：退场表面的残留结束信号被丢弃', async () => {
+    const f = fakes();
+    const renderer = new SpritesheetRenderer({ host: f.host, surfaceFactory: f.surfaceFactory, audio: f.audio });
+    await renderer.load(endedManifest);
+    const seen: string[] = [];
+    renderer.onEnded?.(() => seen.push('ended'));
+    await renderer.play('idle');
+    await renderer.play('walk'); // idle 退场
+    f.emitEnded('file:///idle.webp');
+    expect(seen).toEqual([]);
+    f.emitEnded('file:///walk.webp');
+    expect(seen).toEqual(['ended']);
+  });
+
+  it('纪律③ 世代号：dispose 后的迟到事件被丢弃', async () => {
+    const f = fakes();
+    const renderer = new SpritesheetRenderer({ host: f.host, surfaceFactory: f.surfaceFactory, audio: f.audio });
+    await renderer.load(endedManifest);
+    const seen: string[] = [];
+    renderer.onEnded?.(() => seen.push('ended'));
+    await renderer.play('idle');
+    renderer.dispose();
+    f.emitEnded('file:///idle.webp');
+    expect(seen).toEqual([]);
+  });
+
+  it('循环片段不绑定结束信号', async () => {
+    const f = fakes();
+    const loopManifest = PetAvatarManifestSchema.parse({
+      ...endedManifest,
+      actions: endedManifest.actions.map((entry) => ({
+        ...entry,
+        clips: entry.clips.map((c) => ({ ...c, loop: true })),
+      })),
+    });
+    const renderer = new SpritesheetRenderer({ host: f.host, surfaceFactory: f.surfaceFactory, audio: f.audio });
+    await renderer.load(loopManifest);
+    const seen: string[] = [];
+    renderer.onEnded?.(() => seen.push('ended'));
+    await renderer.play('idle');
+    f.emitEnded('file:///idle.webp');
+    expect(seen).toEqual([]);
   });
 });
 

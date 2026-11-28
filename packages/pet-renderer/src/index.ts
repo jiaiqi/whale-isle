@@ -12,6 +12,7 @@ export {
   createActionCooldownTable,
   createScriptPlayer,
   decideScriptCue,
+  handleScriptEnded,
   pickDistinct,
   pickWeightedDistinct,
   selectScript,
@@ -19,12 +20,15 @@ export {
   type DistinctPick,
   type PickOptions,
   type PickSource,
+  type ScriptContinuationOutcome,
   type ScriptCue,
   type ScriptCueInput,
+  type ScriptEndedHandlerDeps,
   type ScriptPlayer,
   type ScriptPlayerDeps,
   type SelectScriptInput,
   type SelectScriptResult,
   type SelectScriptSource,
 } from './action-runtime';
+export { createEndedDispatcher, type EndedBindOptions, type EndedDispatcher } from './ended';
 export * from './stage-runtime';

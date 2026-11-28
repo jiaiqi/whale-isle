@@ -10,6 +10,7 @@ import {
   createActionCooldownTable,
   createScriptPlayer,
   decideScriptCue,
+  handleScriptEnded,
   pickDistinct,
   pickWeightedDistinct,
   selectScript,
@@ -343,6 +344,82 @@ describe('createScriptPlayer：playScript 通道', () => {
     expect(table.isCoolingDown('x1', 1_100)).toBe(false);
   });
 
+  it('playById：按 id 直播，不经事件匹配 / 冷却 / 去重', async () => {
+    const table = createActionCooldownTable();
+    const played: string[] = [];
+    // 触发事件是 danmaku，但这里按 id 直接播另一个事件类型的剧本
+    const other = script({ scriptId: 'other', trigger: { event: 'click', conditions: [] }, cooldownMs: 60_000 });
+    const player = createScriptPlayer({
+      manifest: () => manifestOf([other]),
+      playClip: async (_c, s) => {
+        played.push(s.scriptId);
+      },
+      cooldown: table,
+      now: () => 1_000,
+    });
+    expect((await player.playById('other'))?.scriptId).toBe('other');
+    expect(played).toEqual(['other']);
+  });
+
+  it('playById：id 不存在 / 无清单 → null 并如实记 lastError', async () => {
+    const player = createScriptPlayer({
+      manifest: () => manifestOf([script({ scriptId: 'a' })]),
+      playClip: async () => undefined,
+      cooldown: createActionCooldownTable(),
+      now: () => 0,
+    });
+    expect(await player.playById('missing')).toBeNull();
+    expect(player.lastError).toBe('no-script');
+
+    const noManifest = createScriptPlayer({
+      manifest: () => null,
+      playClip: async () => undefined,
+      cooldown: createActionCooldownTable(),
+      now: () => 0,
+    });
+    expect(await noManifest.playById('a')).toBeNull();
+    expect(noManifest.lastError).toBe('no-manifest');
+  });
+
+  it('replayCurrent：无当前剧本 → null + lastError=no-current', async () => {
+    const player = createScriptPlayer({
+      manifest: () => manifestOf([script({ scriptId: 'a' })]),
+      playClip: async () => undefined,
+      cooldown: createActionCooldownTable(),
+      now: () => 0,
+    });
+    expect(await player.replayCurrent()).toBeNull();
+    expect(player.lastError).toBe('no-current');
+  });
+
+  it('replayCurrent：重播当前剧本（LOOP 段续播用）', async () => {
+    const played: string[] = [];
+    const loop = script({ scriptId: 'loop-1', kind: 'LOOP' });
+    const player = createScriptPlayer({
+      manifest: () => manifestOf([loop]),
+      playClip: async (_c, s) => {
+        played.push(s.scriptId);
+      },
+      cooldown: createActionCooldownTable(),
+      now: () => 0,
+    });
+    await player.trigger('danmaku');
+    await player.replayCurrent();
+    expect(played).toEqual(['loop-1', 'loop-1']);
+  });
+
+  it('currentScript：返回当前剧本；未触发过 → null', async () => {
+    const player = createScriptPlayer({
+      manifest: () => manifestOf([script({ scriptId: 'a' })]),
+      playClip: async () => undefined,
+      cooldown: createActionCooldownTable(),
+      now: () => 0,
+    });
+    expect(player.currentScript()).toBeNull();
+    await player.trigger('danmaku');
+    expect(player.currentScript()?.scriptId).toBe('a');
+  });
+
   it('cueAfterEnded 走纯决策', () => {
     const enter = script({ scriptId: 'sleep-start', kind: 'ENTER', actionState: 'sleep' });
     const loop = script({ scriptId: 'sleep-loop', kind: 'LOOP', actionState: 'sleep' });
@@ -354,5 +431,121 @@ describe('createScriptPlayer：playScript 通道', () => {
     });
     expect(player.cueAfterEnded(enter)).toEqual({ kind: 'advance', scriptId: 'sleep-loop' });
     expect(player.cueAfterEnded(null)).toEqual({ kind: 'random' });
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// 5. 「片段真的播完了」的续播执行（V2-P2-11D）
+// ─────────────────────────────────────────────────────────────────────────
+describe('handleScriptEnded：播完自动续播', () => {
+  const sleepActions = [
+    { actionState: 'idle', clips: [clip('idle-1')] },
+    { actionState: 'sleep_mute', clips: [clip('sleep-1')] },
+  ];
+
+  const build = (
+    scripts: PetActionScript[],
+    currentScriptId: string | null,
+    actions: Array<{ actionState: string; clips: PetAvatarClip[] }> = sleepActions,
+  ): {
+    played: string[];
+    idles: number;
+    player: ReturnType<typeof createScriptPlayer>;
+    run: () => Promise<string>;
+  } => {
+    const played: string[] = [];
+    const idles = { count: 0 };
+    const player = createScriptPlayer({
+      manifest: () => manifestOf(scripts, actions),
+      playClip: async (_c, s) => {
+        played.push(s.scriptId);
+      },
+      cooldown: createActionCooldownTable(),
+      now: () => 0,
+      // 注入固定 rng → 多剧本同事件时的选择确定，用例不随机
+      rng: () => 0,
+    });
+    return {
+      played,
+      get idles() {
+        return idles.count;
+      },
+      player,
+      run: () =>
+        handleScriptEnded({
+          currentScriptId: () => currentScriptId,
+          player,
+          playIdle: () => {
+            idles.count += 1;
+          },
+        }),
+    };
+  };
+
+  it('当前片段不是剧本片段（氛围链）→ 不触发任何续播', async () => {
+    const enter = script({ scriptId: 'sleep-start', kind: 'ENTER', actionState: 'sleep_mute' });
+    const loop = script({ scriptId: 'sleep-loop', kind: 'LOOP', actionState: 'sleep_mute' });
+    const h = build([enter, loop], null);
+    expect(await h.run()).toBe('none');
+    expect(h.played).toEqual([]);
+    expect(h.idles).toBe(0);
+  });
+
+  it('ENTER 段播完 → advance 到 LOOP 段（睡眠三段接力）', async () => {
+    // 触发事件各不相同 → 选择确定，不受随机权重影响
+    const enter = script({ scriptId: 'sleep-start', kind: 'ENTER', actionState: 'sleep_mute', trigger: { event: 'sleep_enter', conditions: [] } });
+    const loop = script({ scriptId: 'sleep-loop', kind: 'LOOP', actionState: 'sleep_mute', trigger: { event: 'sleep_loop', conditions: [] } });
+    const h = build([enter, loop], 'sleep-start');
+    await h.player.trigger('sleep_enter'); // 先播 ENTER 段
+    expect(h.played).toEqual(['sleep-start']);
+    expect(await h.run()).toBe('advanced');
+    expect(h.played).toEqual(['sleep-start', 'sleep-loop']);
+  });
+
+  it('LOOP 段播完 → 重播当前剧本', async () => {
+    const loop = script({ scriptId: 'sleep-loop', kind: 'LOOP', actionState: 'sleep_mute' });
+    const h = build([loop], 'sleep-loop');
+    await h.player.trigger('danmaku'); // 先播 LOOP 段
+    expect(await h.run()).toBe('replayed');
+    expect(h.played).toEqual(['sleep-loop', 'sleep-loop']);
+  });
+
+  it('ONE_SHOT 段播完 → 回到 idle', async () => {
+    const one = script({ scriptId: 'one', kind: 'ONE_SHOT' });
+    const h = build([one], 'one');
+    await h.player.trigger('danmaku');
+    expect(await h.run()).toBe('idle');
+    expect(h.idles).toBe(1);
+  });
+
+  it('EVENT 段无同类可轮换 → 回到 idle', async () => {
+    const evt = script({ scriptId: 'evt', kind: 'EVENT', actionState: 'idle' });
+    const h = build([evt], 'evt');
+    await h.player.trigger('danmaku');
+    expect(await h.run()).toBe('idle');
+    expect(h.idles).toBe(1);
+  });
+
+  it('续播目标缺片段 → 如实报告未接上（none），不谎报已推进', async () => {
+    // ENTER 段靠 fallback 落到 idle 片段能播；它要 advance 到的 LOOP 段
+    // 与之同 actionState（sleep_mute）却没有片段也没有 fallback → 接不上
+    const enter = script({
+      scriptId: 'enter-1',
+      kind: 'ENTER',
+      actionState: 'sleep_mute',
+      fallback: { actionState: 'idle' },
+      trigger: { event: 'danmaku', conditions: [] },
+    });
+    const loop = script({
+      scriptId: 'loop-1',
+      kind: 'LOOP',
+      actionState: 'sleep_mute',
+      trigger: { event: 'sleep_loop', conditions: [] },
+    });
+    const h = build([enter, loop], 'enter-1', [{ actionState: 'idle', clips: [clip('idle-1')] }]);
+    await h.player.trigger('danmaku');
+    expect(h.played).toEqual(['enter-1']);
+    expect(await h.run()).toBe('none');
+    expect(h.idles).toBe(0);
   });
 });

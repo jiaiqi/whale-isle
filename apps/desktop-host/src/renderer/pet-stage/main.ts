@@ -2,7 +2,7 @@
  * pet-stage 渲染层装配（T-M1-02）：WebmVideoRenderer + alpha 穿透探针 + 拖拽甩抛。
  * 注意：webm 资产不入库（DEV_ONLY_NON_COMMERCIAL），未放置资产时舞台为透明空窗——属预期。
  */
-import { createActionCooldownTable, createScriptPlayer, mergePoseEffects, normalizePoseEffect, pickWeightedDistinct, PoseSkinRenderer, resolveMirrorAllowed, SpritesheetRenderer, WebmVideoRenderer, pickAmbient, poseEffectOffsets, poseEffectSvg, spriteFrameIndex, spriteFrameRect, type RendererHost, type ScriptPlayer, type SpriteAudioController, type VideoFactory, type VideoHandle } from '@workbench/pet-renderer';
+import { createActionCooldownTable, createScriptPlayer, handleScriptEnded, mergePoseEffects, normalizePoseEffect, pickWeightedDistinct, PoseSkinRenderer, resolveMirrorAllowed, SpritesheetRenderer, WebmVideoRenderer, pickAmbient, poseEffectOffsets, poseEffectSvg, spriteFrameIndex, spriteFrameRect, type RendererHost, type ScriptPlayer, type SpriteAudioController, type VideoFactory, type VideoHandle } from '@workbench/pet-renderer';
 import { classifyAutodriveReceipt, GAME_EVENT_ACTION_MAP, RICE_LEVEL_ACTION_MAP } from '@workbench/pet-renderer/emotion-map';
 import type { PetActionState, PetAvatarClip, PetBubbleKind, PetBubbleMood } from '@workbench/shared-protocol';
 import { ALPHA_THRESHOLD, createAlphaProbe } from './alpha-probe';
@@ -328,6 +328,10 @@ const videoFactory: VideoFactory = (src): VideoHandle => {
         else el.addEventListener('loadeddata', onReady);
       });
     },
+    onEnded(handler: () => void) {
+      // V2-P2-11D：严格用 DOM 原生 ended 事件，不定时器猜时长（dsh-pet 第 10 项）
+      el.addEventListener('ended', handler, { once: true });
+    },
     pause() {
       finish(false, new Error('video paused before ready'));
       el.pause();
@@ -347,22 +351,56 @@ let renderer: WebmVideoRenderer | SpritesheetRenderer | PoseSkinRenderer = new W
  * 清单 `scripts` 为空时脚本通道返回 null，调用方走原路径 → **既有角色行为逐位不变**。
  * `manifest` 取值函数而非快照：角色切换会换清单。
  */
+/**
+ * V2-P2-11D：当前正在播的**剧本片段** id（非剧本片段为 null）。
+ *
+ * 只有剧本片段播完才触发剧本续播；氛围链 / 槽位片段播完不得误触发。
+ */
+let activeScriptId: string | null = null;
+
 const scriptPlayer: ScriptPlayer = createScriptPlayer({
   manifest: () => renderer.manifest,
-  playClip: async (clip) => {
-    if (renderer instanceof SpritesheetRenderer) {
-      await renderer.playClip(clip);
-      return;
+  playClip: async (clip, script) => {
+    try {
+      if (renderer instanceof SpritesheetRenderer) {
+        await renderer.playClip(clip);
+      } else if (renderer instanceof WebmVideoRenderer) {
+        await renderer.playClip(clip);
+      } else {
+        throw new Error('POSE_SKIN_NO_CLIP_CHANNEL');
+      }
+      activeScriptId = script.scriptId;
+    } catch (error) {
+      activeScriptId = null;
+      throw error;
     }
-    if (renderer instanceof WebmVideoRenderer) {
-      await renderer.playClip(clip);
-      return;
-    }
-    throw new Error('POSE_SKIN_NO_CLIP_CHANNEL');
   },
   cooldown: scriptCooldown,
   now: () => Date.now(),
 });
+
+/**
+ * V2-P2-11D：订阅「当前片段真的播完了」，驱动动作剧本自动续播。
+ *
+ * 这是 dsh-pet 第 10 项「真实 ended 事件」的执行侧：
+ * 渲染器按「只认前台 / 世代号丢弃迟到 / 回执先于 return」三条纪律过滤后上报，
+ * 这里按纯决策结果续播（决策与执行分离，便于单测）。
+ */
+function subscribeRendererEnded(): void {
+  renderer.onEnded?.(() => {
+    // 这一段已经播完了 → 先摘掉「当前剧本片段」标记。
+    // 续播成功时 playById → playClip 会重新写入新的 scriptId；
+    // 续播接不上时保持 null，避免 idle 片段播完时反复触发同一条续播决策。
+    const endedScriptId = activeScriptId;
+    activeScriptId = null;
+    void handleScriptEnded({
+      currentScriptId: () => endedScriptId,
+      player: scriptPlayer,
+      playIdle: () => safePlayAction('idle'),
+    });
+  });
+}
+subscribeRendererEnded();
 
 /** 触发一个动作剧本；返回 false 表示没有匹配的剧本（调用方应走原路径）。 */
 async function triggerScript(event: string, options?: { force?: boolean }): Promise<boolean> {
@@ -442,6 +480,8 @@ class CanvasSpriteSurface implements VideoHandle {
   private paused = false;
   private lastDrawAt = 0;
   private lastFrameIndex = 0;
+  /** V2-P2-11D：末帧到达即「这一段真的播完了」（sprite-sheet 无 DOM ended，用真实末帧信号）。 */
+  private endedHandler: (() => void) | null = null;
   constructor(src: string, private readonly meta: SpriteMeta, private readonly rate: number) {
     this.src = src;
     this.el = document.createElement('canvas');
@@ -473,7 +513,13 @@ class CanvasSpriteSurface implements VideoHandle {
         ctx.clearRect(0, 0, this.meta.frameWidth, this.meta.frameHeight);
         ctx.drawImage(this.image, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, this.meta.frameWidth, this.meta.frameHeight);
       }
-      if (!loop && spriteFrameIndex(this.meta, (now - start) * this.rate, false) >= this.meta.frameCount - 1) return;
+      if (!loop && spriteFrameIndex(this.meta, (now - start) * this.rate, false) >= this.meta.frameCount - 1) {
+        // 真实结束信号：末帧到达即上报，只触发一次
+        const handler = this.endedHandler;
+        this.endedHandler = null;
+        handler?.();
+        return;
+      }
       this.raf = requestAnimationFrame(draw);
     };
     const ctx = this.el.getContext('2d');
@@ -483,6 +529,9 @@ class CanvasSpriteSurface implements VideoHandle {
       ctx.drawImage(image, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, this.meta.frameWidth, this.meta.frameHeight);
     }
     this.raf = requestAnimationFrame(draw);
+  }
+  onEnded(handler: () => void): void {
+    this.endedHandler = handler;
   }
   pause(): void { this.paused = true; cancelAnimationFrame(this.raf); }
   detach(): void { this.pause(); this.el.remove(); }
@@ -627,6 +676,8 @@ async function loadCharacterManifest(id: string): Promise<void> {
     renderer.dispose();
     for (const media of stage.querySelectorAll('video, canvas, img')) media.remove();
     renderer = nextRenderer;
+    // V2-P2-11D：渲染器实例换了 → 重新订阅「片段播完」（旧实例的订阅随 dispose 失效）
+    subscribeRendererEnded();
     playInFlight = false;
     queuedPlayAction = null;
     if (queuedPlayTimer !== null) {
@@ -719,6 +770,8 @@ type AmbientManifestClip = import('@workbench/shared-protocol').PetAvatarManifes
 /** T-M6-63：关于素材库里的整段动画（ambientPool）→ 以真实 clip 元数据包装成可播放片段。 */
 function playAmbientClip(clip: AmbientManifestClip, loop = false): boolean {
   if (!(renderer instanceof SpritesheetRenderer)) return false;
+  // V2-P2-11D：氛围片段不是剧本片段 → 播完不得触发剧本续播
+  activeScriptId = null;
   const full = {
     ...clip,
     loop,

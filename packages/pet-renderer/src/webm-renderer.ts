@@ -15,6 +15,7 @@ import {
   type VideoHandle,
 } from './types';
 import { squashAt, type SquashOptions, type SquashPose } from './squash';
+import { createEndedDispatcher } from './ended';
 
 /** 脚底基准线布局：把清单里的 footlineRatio 对到舞台基线 */
 export function computeFootlineLayout(
@@ -65,8 +66,15 @@ export class WebmVideoRenderer implements PetAvatarRenderer {
   private switching = false;
   private loadEpoch = 0;
   private devWatermarkState = false;
+  /** V2-P2-11D：「这一段真的播完了」事件分发（dsh-pet 第 10 项三条次序纪律）。 */
+  private readonly ended = createEndedDispatcher();
 
   constructor(private readonly options: WebmRendererOptions) {}
+
+  /** 订阅片段播完事件（V2-P2-11D）：一次性片段播完时上报，循环片段不触发。 */
+  onEnded(handler: () => void): void {
+    this.ended.subscribe(handler);
+  }
 
   get manifest(): PetAvatarManifest | null {
     return this.manifestState;
@@ -135,6 +143,11 @@ export class WebmVideoRenderer implements PetAvatarRenderer {
         this.options.host.detachVideo(this.active);
       }
       this.active = standby;
+      this.ended.bind(standby, {
+        loop: clip.loop,
+        isCurrentEpoch: () => epoch === this.loadEpoch,
+        isFront: (h) => this.active === h,
+      });
       // 单条预览不更新 activeAction/entry 缓存——后续 play(action) 正常接管
     } catch (error) {
       this.options.host.detachVideo(standby);
@@ -181,6 +194,11 @@ export class WebmVideoRenderer implements PetAvatarRenderer {
       }
       this.active = standby;
       this.activeAction = action;
+      this.ended.bind(standby, {
+        loop: clip.loop,
+        isCurrentEpoch: () => epoch === this.loadEpoch,
+        isFront: (h) => this.active === h,
+      });
     } catch (error) {
       // 加载失败：撤下备用画面，旧画面原样保留（不黑屏）
       this.options.host.detachVideo(standby);
@@ -202,6 +220,7 @@ export class WebmVideoRenderer implements PetAvatarRenderer {
   dispose(): void {
     this.loadEpoch += 1;
     this.switching = false;
+    this.ended.clear();
     if (this.active) {
       this.active.pause();
       this.options.host.detachVideo(this.active);

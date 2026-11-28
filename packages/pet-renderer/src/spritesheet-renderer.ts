@@ -20,6 +20,7 @@ import {
   type VideoHandle,
 } from './types';
 import { squashAt, type SquashOptions, type SquashPose } from './squash';
+import { createEndedDispatcher } from './ended';
 
 /** 帧索引 → 精灵图裁切矩形（越界钳到末帧）。 */
 export function spriteFrameRect(meta: PetSpriteMeta, frameIndex: number): { sx: number; sy: number; sw: number; sh: number } {
@@ -72,6 +73,8 @@ export class SpritesheetRenderer implements PetAvatarRenderer {
   private switching = false;
   private loadEpoch = 0;
   private devWatermarkState = false;
+  /** V2-P2-11D：「这一段真的播完了」事件分发（dsh-pet 第 10 项三条次序纪律）。 */
+  private readonly ended = createEndedDispatcher();
   private sfxEnabled: boolean;
   private sfxVolume: number;
   private speakerActive = false;
@@ -90,6 +93,11 @@ export class SpritesheetRenderer implements PetAvatarRenderer {
   /** T-M6-64：当前帧号；surface 未提供时回退 0。 */
   currentFrameIndex(): number {
     return this.active?.frameIndex?.() ?? 0;
+  }
+
+  /** 订阅片段播完事件（V2-P2-11D）：一次性片段播完时上报，循环片段不触发。 */
+  onEnded(handler: () => void): void {
+    this.ended.subscribe(handler);
   }
 
   async load(manifest: PetAvatarManifest, opts?: { rng?: () => number }): Promise<void> {
@@ -157,6 +165,7 @@ export class SpritesheetRenderer implements PetAvatarRenderer {
   dispose(): void {
     this.loadEpoch += 1;
     this.switching = false;
+    this.ended.clear();
     if (this.active !== null) {
       this.active.pause();
       this.options.host.detachVideo(this.active);
@@ -193,6 +202,11 @@ export class SpritesheetRenderer implements PetAvatarRenderer {
       this.active = standby;
       this.activeAction = action;
       this.activeClipState = clip;
+      this.ended.bind(standby, {
+        loop: clip.loop,
+        isCurrentEpoch: () => epoch === this.loadEpoch,
+        isFront: (h) => this.active === h,
+      });
       if (clip.audioPath !== undefined && this.options.audio !== undefined && this.sfxEnabled) {
         this.options.audio.stop();
         void this.options.audio.play(clip.audioPath, { loop: false, volume: this.effectiveVolume() }).catch(() => undefined);

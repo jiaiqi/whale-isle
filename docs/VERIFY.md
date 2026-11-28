@@ -651,5 +651,26 @@
 | --- | --- | --- |
 | V2-P2-11C 氛围链去重与冷却真机观察 | `[REAL-DEVICE]` | ⏳ 未做——需真实桌宠窗口连续空闲观察，确认「不连续播同一条氛围动作」且 60s 冷却不致空窗 |
 | V2-P2-11C 剧本通道真机触发 | `[REAL-DEVICE]` | ⏳ 未做——需带 `scripts` 的清单就位后，真实碰撞事件能命中剧本；当前小鲸清单 `scripts` 为空，行为走原路径 |
-| V2-P2-11C 「播完自动续播」 | `[E2E-HOST]` | ⏳ 未做——需先给 renderer 补真实 ended 回调（dsh-pet 第 10 项）；纯决策 `decideScriptCue` 已就位，接上 ended 即可用 |
+| V2-P2-11C 「播完自动续播」 | `[E2E-HOST]` | ✅ **已于 V2-P2-11D 补齐 renderer 真实 ended 回调**（真实结束信号 + 三条次序纪律 + 宿主接线 + 续播执行）；真机观察仍待下方「V2-P2-11D」批次 |
 | V2-P2-11 114 项动作清单 V2.0 原文 | — | 🔴 **缺失**，需 owner 提供 |
+
+## 2026-11-28 批次（V2-P2-11D renderer 真实 ended 回调）
+
+### Mock/沙盒验证已通过项
+
+| 项 | 等级 | 证据 | 日期 |
+| --- | --- | --- | --- |
+| V2-P2-11D 真实结束信号下沉到句柄层 | `[SIMULATION]` | 契约（**向后兼容**）：`VideoHandle.onEnded?` + `PetAvatarRenderer.onEnded?` 均为**可选**——宿主未提供该能力即降级为「不触发任何续播」，既有宿主实现不必改。webm 走 **DOM 原生 `ended`**（`addEventListener('ended', handler, { once: true })`，**不用定时器猜时长**）；sprite-sheet 无 DOM 事件故走**末帧到达**（`CanvasSpriteSurface` 走到最后一帧触发一次并置空 handler）；pose-skin 给**诚实空实现**（静态姿势无播放过程，永不上报结束信号） | 2026-11-28 |
+| V2-P2-11D 三条次序纪律（`ended.ts` 新模块） | `[SIMULATION]` | `packages/pet-renderer/src/ended.ts` 的 `createEndedDispatcher()`：① **只认前台元素**（`isFront`：`this.active === handle`，退场元素的残留结束信号丢弃）② **回执先于任何 return**（过滤通过后立即上报）③ **世代号丢弃迟到事件**（`isCurrentEpoch`：绑定期 epoch ≠ 当前 loadEpoch 即丢弃）；另加鲸屿自研第四条「单个订阅者抛错不影响其他订阅者、不打断播放链路」。移植 dsh-pet `animation/animation.ts:232-260` 的**纪律结构**，**落点从「DOM 原生 ended」改为「句柄层真实结束信号」**（鲸屿差异，已如实标注） | 2026-11-28 |
+| V2-P2-11D 续播执行（决策与执行分离） | `[SIMULATION]` | 新增纯函数 `handleScriptEnded`（`action-runtime.ts`）：`advance`/`fallback` → `player.playById()`（**不经过事件匹配／冷却过滤／去重**）、`continue-loop` → `player.replayCurrent()`、`idle` → 宿主回调 `safePlayAction('idle')`、`ignore`/`random` → 不动作、**目标接不上时如实回报 `none` 不谎报已推进**。同时 `createScriptPlayer` 增 `playById()`／`replayCurrent()`／`currentScript()`。★ 口径：移植的是**决策**（`decideScriptCue`）与**三条次序纪律**；决策→执行的映射属**鲸屿自研**（dsh-pet 对应逻辑在 `animation.ts` 的 DOM 操作里） | 2026-11-28 |
+| V2-P2-11D 宿主接线（`pet-stage/main.ts`） | `[SIMULATION]` | `videoFactory` 注入 `onEnded`（DOM 原生 `ended`）；新增 `activeScriptId` 区分「剧本片段」与「氛围链片段」——`playAmbientClip`（氛围链）会把它置 `null`，**氛围动画播完不得误拉起剧本**；角色切换（`loadCharacterManifest`）后**重新订阅**（旧渲染器 `dispose()` 时 `ended.clear()`） | 2026-11-28 |
+| V2-P2-11D 单测与回归 | `[SIMULATION]` | 新增 **31 例**：`ended.spec.ts`（**新增文件**）10 例（一次性上报／循环不绑定／无 `onEnded` 能力安全降级／纪律①只认前台／纪律②回执先于 return／纪律③世代号丢弃迟到／订阅者抛错隔离／`clear` 后不报／`size` 观测／多句柄独立绑定）、`webm-renderer.spec.ts` 6 例、`spritesheet-renderer.spec.ts` 4 例、`action-runtime.spec.ts` 11 例（`playById`／`replayCurrent`／`currentScript` 与 `handleScriptEnded` 六分支）。pet-renderer 全量 **306/306**（24 文件）、desktop-host 渲染层 **138/138**（14 文件）、顶层 `pnpm typecheck` 零错误 | 2026-11-28 |
+
+### 待人类宿主真机验收项
+
+| 项 | 等级 | 状态 |
+| --- | --- | --- |
+| V2-P2-11D 真实 ended 事件真机观察 | `[REAL-DEVICE]` | ⏳ 未做——本轮止于「代码 + 单测 + 沙盒」；单测里的 `emitEnded()` 是**替身**。需 Electron 实机确认：真实 WebM 的 DOM `ended` 能触发、sprite-sheet 末帧到达能触发、退场片段的残留事件**不会**误切当前动画 |
+| V2-P2-11D 剧本三段接力真机观察 | `[REAL-DEVICE]` | ⏳ 未做——需带 `scripts` 的清单（睡眠 start/loop/end 三段）就位后，确认「ENTER 段播完自动接 LOOP 段、LOOP 段播完自动重播、ONE_SHOT 段播完回 idle」；当前小鲸清单 `scripts` 为空，行为走原路径 |
+| V2-P2-11 114 项动作清单 V2.0 原文 | — | 🔴 **缺失**，需 owner 提供；否则无法逐项编写 `PetActionScript` |
+| V2-P2-11D 视频生成 Provider 指定 | — | 🔴 **未指定**，需已授权 API / 凭据状态 / 首期预算上限 |

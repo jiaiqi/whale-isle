@@ -17,6 +17,16 @@ export interface VideoHandle {
   pause(): void;
   /** T-M6-64：当前播放帧号（精灵图表面实现；巡逻用它判断 moving 区间） */
   frameIndex?(): number;
+  /**
+   * 订阅「这一段真的播完了」回调（V2-P2-11D）。
+   *
+   * ★ dsh-pet 第 10 项「真实 ended 事件」：**严格用播放器的真实结束信号，
+   * 不用定时器猜时长**。webm 走 DOM 原生 `ended` 事件；
+   * sprite-sheet 走「末帧到达」这一真实信号。
+   *
+   * 可选：宿主未提供该能力时，渲染器据此降级（不触发任何续播）。
+   */
+  onEnded?(handler: () => void): void;
   /** 从舞台上移除（宿主实现：removeChild） */
   detach(): void;
 }
@@ -54,6 +64,17 @@ export interface PetAvatarRenderer {
   /** 切换动作；resolve = 新画面已上屏（零黑帧承诺） */
   play(action: PetActionState, opts?: PlayOptions): Promise<void>;
   currentAction(): PetActionState | null;
+  /**
+   * 订阅「当前片段播完」事件（V2-P2-11D）。
+   *
+   * 触发纪律（移植 dsh-pet `animation/animation.ts:232-260` 的三条次序纪律）：
+   *   ① **只认前台元素**的结束信号（退场元素的残留事件必须丢弃，否则会掐断当前动画）；
+   *   ② **回执先于任何 return**（先上报，再走后续分支）；
+   *   ③ **世代号**丢弃迟到事件（角色切换 / 清单重载后，旧元素的回调一律无效）。
+   *
+   * 可选：实现未提供该能力时，调用方不得依赖它推进任何状态机。
+   */
+  onEnded?(handler: () => void): void;
   /** licenseScope=DEV_ONLY_NON_COMMERCIAL 时为 true（水印已挂载） */
   readonly devWatermark: boolean;
   readonly manifest: PetAvatarManifest | null;

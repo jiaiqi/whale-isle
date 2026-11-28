@@ -188,6 +188,16 @@ export class PoseSkinRenderer implements PetAvatarRenderer {
     return this.current;
   }
 
+  /**
+   * V2-P2-11D：静态姿势图**没有播放过程，也就没有「播完」语义**。
+   *
+   * 这里给的是诚实的空实现——永不上报结束信号，
+   * 免得 pose-skin 角色被误判成「片段播完了」而触发剧本续播。
+   */
+  onEnded(_handler: () => void): void {
+    /* 静态姿势无播放过程，无结束信号 */
+  }
+
   /** 当前 manifest 可用的姿态名（验收台回退检查用）。 */
   availablePoses(): string[] {
     return [...this.clips.keys()];

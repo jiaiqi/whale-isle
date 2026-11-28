@@ -14,6 +14,8 @@ class FakeVideo implements VideoHandle {
   readonly playCalls: Array<{ loop: boolean; rate: number }> = [];
   paused = false;
   detached = false;
+  /** V2-P2-11D：模拟播放器真实结束信号（DOM 原生 ended 事件） */
+  private endedHandlers: Array<() => void> = [];
   constructor(
     readonly src: string,
     private readonly fail: boolean,
@@ -27,6 +29,19 @@ class FakeVideo implements VideoHandle {
   }
   detach(): void {
     this.detached = true;
+  }
+  onEnded(handler: () => void): void {
+    this.endedHandlers.push(handler);
+  }
+  /** 手动触发「这一段真的播完了」 */
+  emitEnded(): void {
+    const pending = this.endedHandlers;
+    this.endedHandlers = [];
+    for (const handler of pending) handler();
+  }
+  /** 已绑定的结束回调数量 */
+  get endedBoundCount(): number {
+    return this.endedHandlers.length;
   }
 }
 
@@ -391,6 +406,90 @@ describe('playClip 单条预览（T-M5-16）', () => {
     await first;
     expect(host.ops).toContain('detach(webm/daiji-huxi-xiuxian.webm)');
     expect(renderer.currentAction()).toBe('rage_spray');
+  });
+});
+
+/**
+ * [SIMULATION] V2-P2-11D 真实 ended 事件（dsh-pet 第 10 项）：
+ * 一次性片段播完时上报；循环片段不绑定；退场元素与迟到事件一律丢弃。
+ */
+describe('WebmVideoRenderer 真实 ended 事件（V2-P2-11D）', () => {
+  const endedManifest: PetAvatarManifest = PetAvatarManifestSchema.parse({
+    ...manifestFixture,
+    actions: [
+      { actionState: 'idle', clips: [{ clipId: 'idle-01', webmPath: 'webm/idle-one.webm', loop: false }] },
+      { actionState: 'walk', clips: [{ clipId: 'walk-01', webmPath: 'webm/walk-one.webm', loop: false }] },
+      { actionState: 'rage_spray', clips: [{ clipId: 'rage-01', webmPath: 'webm/rage-one.webm', loop: true }] },
+    ],
+  });
+
+  it('一次性片段播完 → 上报 onEnded（真实结束信号，不是定时器猜时长）', async () => {
+    const { renderer, videos, load } = makeRenderer(endedManifest);
+    await load(endedManifest);
+    const seen: string[] = [];
+    renderer.onEnded?.(() => seen.push('ended'));
+    await renderer.play('idle');
+    videos.get('webm/idle-one.webm')?.emitEnded();
+    expect(seen).toEqual(['ended']);
+  });
+
+  it('循环片段不绑定结束信号（loop 没有「播完」语义）', async () => {
+    const { renderer, videos, load } = makeRenderer(endedManifest);
+    await load(endedManifest);
+    const seen: string[] = [];
+    renderer.onEnded?.(() => seen.push('ended'));
+    await renderer.play('rage_spray');
+    expect(videos.get('webm/rage-one.webm')?.endedBoundCount).toBe(0);
+    videos.get('webm/rage-one.webm')?.emitEnded();
+    expect(seen).toEqual([]);
+  });
+
+  it('纪律① 只认前台：退场元素的残留结束信号被丢弃', async () => {
+    const { renderer, videos, load } = makeRenderer(endedManifest);
+    await load(endedManifest);
+    const seen: string[] = [];
+    renderer.onEnded?.(() => seen.push('ended'));
+    await renderer.play('idle');
+    await renderer.play('walk'); // idle 退场
+    videos.get('webm/idle-one.webm')?.emitEnded(); // 迟到的残留信号
+    expect(seen).toEqual([]);
+    videos.get('webm/walk-one.webm')?.emitEnded();
+    expect(seen).toEqual(['ended']);
+  });
+
+  it('纪律③ 世代号：dispose（角色切换/清单重载）后的迟到事件被丢弃', async () => {
+    const { renderer, videos, load } = makeRenderer(endedManifest);
+    await load(endedManifest);
+    const seen: string[] = [];
+    renderer.onEnded?.(() => seen.push('ended'));
+    await renderer.play('idle');
+    renderer.dispose();
+    videos.get('webm/idle-one.webm')?.emitEnded();
+    expect(seen).toEqual([]);
+  });
+
+  it('playClip 单条预览路径同样绑定真实结束信号', async () => {
+    const { renderer, videos, load } = makeRenderer(endedManifest);
+    await load(endedManifest);
+    const seen: string[] = [];
+    renderer.onEnded?.(() => seen.push('ended'));
+    await renderer.playClip({
+      clipId: 'preview-1',
+      webmPath: 'webm/preview-one.webm',
+      loop: false,
+      playbackRate: 1,
+      fps: 24,
+      weight: 1,
+    });
+    videos.get('webm/preview-one.webm')?.emitEnded();
+    expect(seen).toEqual(['ended']);
+  });
+
+  it('未订阅时播完不抛错（能力可选）', async () => {
+    const { renderer, videos, load } = makeRenderer(endedManifest);
+    await load(endedManifest);
+    await renderer.play('idle');
+    expect(() => videos.get('webm/idle-one.webm')?.emitEnded()).not.toThrow();
   });
 });
 

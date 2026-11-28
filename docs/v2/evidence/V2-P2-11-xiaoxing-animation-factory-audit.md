@@ -475,5 +475,99 @@ return true;                                           // 缺省允许 → 既�
 4. **既有角色行为不变**：小鲸清单 `scripts` 为空 → 剧本通道返回 `no-script` → 全部走原路径。
 5. **`[REAL-DEVICE]` 未做**：本轮无 Electron 实机观察（氛围链去重效果、碰撞剧本触发均未真机验证）。
 
+## 14. renderer 真实 ended 回调（V2-P2-11D，2026-11-28 20:40）
 
+### 14.1 背景：V2-P2-11C 留下的那一条「未落地」
+
+V2-P2-11C 交付了续播**决策**（`decideScriptCue`）与**触发**（`createScriptPlayer`），
+但明确标注「播完自动续播未落地」。根因是**两套「完成」语义不一致**：
+
+| | 触发时机 | 语义 |
+| --- | --- | --- |
+| dsh-pet | `video.addEventListener('ended')` | **这一段真的播完了** |
+| 鲸屿（改前） | `PetAvatarRenderer.play()` 的 resolve | **新画面已上屏**（零黑帧承诺） |
+
+鲸屿的 resolve 早于播完，因此**拿不到「播完」这一刻**——
+若强行用 resolve 当「播完」，会把「切上屏」误判成「播完」，导致一段刚起步就被续播打断。
+本切片把「播完」下沉为**句柄层的真实结束信号**，而不是拿现有 resolve 凑数。
+
+### 14.2 真实结束信号：两个渲染器各有各的物理事实
+
+| 渲染器 | 底层 | 真实结束信号 | 不用什么 |
+| --- | --- | --- | --- |
+| `WebmVideoRenderer` | HTMLVideoElement | DOM 原生 `ended` 事件（`el.addEventListener('ended', handler, { once: true })`） | **不用定时器猜时长**、不用 `duration` 估算 |
+| `SpritesheetRenderer` | Canvas 精灵图 | **末帧到达**（`CanvasSpriteSurface` 的 rAF 循环走到最后一帧时触发一次） | 不用帧数×帧率反推时间轴 |
+| `PoseSkinRenderer` | 静态 `<img>` | **无**——静态姿势没有播放过程，给的是**诚实空实现**，永不上报结束信号 | — |
+
+★ 这一条是本切片的核心纪律：**「播完」必须是播放器的真实结束信号**，
+任何「按时长猜」的近似都会在低帧率机器、后台标签页、省电模式下降级成随机切段。
+
+### 14.3 三条次序纪律（移植 dsh-pet `animation/animation.ts:232-260`）
+
+dsh-pet 的三条纪律来自它的双 `<video>` 交叉淡入实现；鲸屿同样有「前台/退场」两态，
+故**纪律整体移植**，但**纪律的落点从「DOM 原生 ended」改为「句柄层真实结束信号」**：
+
+| 纪律 | dsh-pet 落点 | 鲸屿落点（`packages/pet-renderer/src/ended.ts`） |
+| --- | --- | --- |
+| ① **只认前台元素** | 退场元素的残留 ended 会掐断当前动画 → 丢弃 | `isFront(handle)` 判据：`this.active === handle`，否则丢弃 |
+| ② **回执先于任何 return** | 先上报再走后续分支 | `bind()` 的回调里，过滤通过后**立即**遍历订阅者上报 |
+| ③ **世代号丢弃迟到事件** | 角色切换/清单重载后旧元素回调无效 | `isCurrentEpoch()` 判据：绑定期的 `epoch === 当前 loadEpoch`，否则丢弃 |
+
+新增的**第四条（鲸屿自研）**：单个订阅者抛错**不得**影响其他订阅者、也**不得**打断播放链路
+（`try/catch` 包住每个订阅者调用）。
+
+### 14.4 API 变更（全部向后兼容）
+
+| 位置 | 变更 | 兼容性 |
+| --- | --- | --- |
+| `packages/pet-renderer/src/types.ts` | `VideoHandle` 增**可选** `onEnded?(handler)`；`PetAvatarRenderer` 增**可选** `onEnded?(handler)` | 宿主未提供该能力 → 渲染器降级为「不触发任何续播」，既有宿主实现不需要改 |
+| `packages/pet-renderer/src/ended.ts`（**新增**） | `createEndedDispatcher()`：`subscribe / bind / clear / size` | 渲染包内部件，无 DOM 依赖 |
+| `packages/pet-renderer/src/action-runtime.ts` | `createScriptPlayer` 增 `playById(scriptId)` / `replayCurrent()` / `currentScript()`；新增 `handleScriptEnded(deps)` | 纯增量，`trigger()` 行为逐位不变 |
+| `packages/pet-renderer/src/index.ts` | 导出 `createEndedDispatcher` 与新增 API | 纯增量 |
+
+### 14.5 续播执行：决策与执行分离
+
+`handleScriptEnded` 是**鲸屿编排层**（dsh-pet 的对应逻辑在 `animation.ts` 里直接操作 DOM，
+不在本包职责内，**不得声称移植**）：
+
+| cue | 执行 | 备注 |
+| --- | --- | --- |
+| `advance` / `fallback` | `player.playById(cue.scriptId)` | **不经过**事件匹配／冷却过滤／去重——续播是上一段的既定后继，不是新的随机选择 |
+| `continue-loop` | `player.replayCurrent()` | LOOP 段意外结束就继续循环 |
+| `idle` | 宿主回调 `safePlayAction('idle')` | DOM 动作留在宿主，渲染包保持无 DOM 依赖 |
+| `ignore` / `random` | 不动作 | |
+| 目标接不上（缺片段等） | 返回 `none` | **如实报告未接上，不谎报已推进** |
+
+### 14.6 宿主接线（`pet-stage/main.ts`）
+
+1. `videoFactory` 注入 `onEnded(handler)` → DOM 原生 `ended` 事件。
+2. 新增 `activeScriptId`：**只有剧本片段播完才触发续播**；
+   `playAmbientClip`（氛围链）会把它置 `null` → **氛围动画播完不得误拉起剧本**。
+3. `subscribeRendererEnded()` 在角色切换（`loadCharacterManifest`）后**重新订阅**
+   （旧渲染器 `dispose()` 时 `ended.clear()` 清空订阅）。
+4. `pose-skin` 渲染器给的是**诚实空实现**（静态姿势无播放过程，永不上报结束信号）。
+
+### 14.7 单测与门禁（`[SIMULATION]`）
+
+| 文件 | 本轮新增 | 覆盖 |
+| --- | --- | --- |
+| `packages/pet-renderer/src/ended.spec.ts`（**新增文件**） | **10 例** | 一次性上报 / 循环不绑定 / 无 `onEnded` 能力安全降级 / 纪律① 只认前台 / 纪律② 回执先于 return / 纪律③ 世代号丢弃迟到 / 订阅者抛错隔离 / `clear` 后不报 / `size` 观测 / 多句柄独立绑定 |
+| `packages/pet-renderer/src/webm-renderer.spec.ts` | **6 例** | 一次性片段上报 / 循环片段不绑定 / 退场残留丢弃 / dispose 后迟到丢弃 / `playClip` 路径同样绑定 / 未订阅时不抛错 |
+| `packages/pet-renderer/src/spritesheet-renderer.spec.ts` | **4 例** | 末帧到达上报 / 退场残留丢弃 / dispose 后迟到丢弃 / 循环片段不绑定 |
+| `packages/pet-renderer/src/action-runtime.spec.ts` | **11 例** | `playById`（绕过事件匹配·id 不存在·无清单）/ `replayCurrent`（无当前·重播）/ `currentScript` / `handleScriptEnded` 六分支（含「氛围片段不续播」「目标接不上如实报 none」） |
+| `packages/pet-renderer` 全量 | — | **306/306**（24 文件） |
+| `apps/desktop-host/src/renderer/pet-stage` | — | **138/138**（14 文件） |
+| `pnpm typecheck`（顶层 `tsc -b`） | — | 零错误 |
+
+### 14.8 诚实边界
+
+1. **`[REAL-DEVICE]` 未做**：本轮止于「代码 + 单测 + 沙盒」层级。真实 WebM 的 DOM `ended` 事件
+   与 sprite 末帧到达，**必须**在 Electron 实机跑通后才算验收——单测里的 `emitEnded()` 是替身。
+2. **执行壳是鲸屿编排层**：`handleScriptEnded`（决策→执行的映射）属鲸屿自研；
+   移植的是**决策**（`decideScriptCue`）与**三条次序纪律**。
+3. **剧本通道仍只有一个真实事件源**（`pet_bump`）：弹幕（`danmaku`）尚未直达渲染进程，
+   需主进程侧桥接——**桥接到位后 `danmaku` 剧本才能真正走完「触发→播完→续播」全链路**。
+4. **清单 `scripts` 为空时既有角色行为逐位不变**（小鲸现有清单 `scripts` 为空 → 剧本通道返回 `no-script`）。
+5. **`ended` 的重复触发由句柄语义保证**（DOM `{ once: true }` / sprite 末帧触发后置 `null`），
+   分发器本身**不做去重**——若未来新增第三种渲染器，需自行保证「一次播放只报一次」。
 
