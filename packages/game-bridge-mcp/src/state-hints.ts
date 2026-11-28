@@ -478,8 +478,10 @@ export function extractEnvironmentHints(
       normal.push(`靠近就被同一句对话挡住${door === '' ? '' : `（「${door.slice(0, 30)}」）`}：这属好感/剧情/时间门槛，当场再试不会变，换个目标或改日再来`);
     }
   } else if (/(?:移动被打断|有界面打开了)[\s\S]{0,30}DialogueBox/.test(last3Receipts)) {
-    // 刚 dialogue 完又被说「有界面打开」：界面状态需以 get_state 为准，别在怀疑中反复重试同一坐标。
-    normal.push('刚关过对话又报「有界面打开」：先 get_state 确认真实界面，再决定是否重试同一坐标');
+    // 真机 2026-11-28 累计 26 次：移动/打箱被打断后仍是「有界面打开（DialogueBox）」，
+    // 模型继续 move_to/travel_to 硬闯，下一轮又被同一个对话框打断。
+    // 回执本身已写明处理方式，这里只把「不该再用移动类动作」这条事实说清楚。
+    urgent.push('当前有对话框（DialogueBox）挡着：move_to / travel_to / 用工具都会被它打断，先用 dialogue({}) 或 close_menu({}) 把对话处理完再移动');
   }
 
   // 真机 2026-11-28 秋8：Farm → Town → Farm → Town 连续往返（travelPingPong 3 次），

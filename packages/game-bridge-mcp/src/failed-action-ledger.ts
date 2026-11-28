@@ -133,6 +133,12 @@ export function concreteHintForFailure(summary: string): string {
   if (/哪个箱子里都没有|箱子里没有符合的东西/.test(summary)) return '先 list_chests({}) 看全览再决定去哪找';
   if (/是宝箱|是出货箱|不用\s*interact/.test(summary)) return '箱子走 take_items / store_items / ship_items，不用 interact';
   if (/没有打开商店/.test(summary)) return '先 open_shop({}) 再 buy';
+  // 真机 2026-11-28 秋11 09:20-10:40：连着 8 次 open_shop 失败「对着柜台按了动作键，没弹出商店」，
+  // 而同一坐标 12:30 之后 interact 又能打开——原因是刚跟皮埃尔聊完天，他离开了柜台走动。
+  // 这是真实游戏行为，不是参数错：把事实说清楚，别再原地连试。
+  if (/没弹出商店|店主不在柜台/.test(summary)) {
+    return '店主此刻不在柜台（刚聊过天/送过礼，或他正在店里走动）：过一阵他回到柜台才开得了，先做别的事，别原地连试';
+  }
   return '';
 }
 

@@ -105,6 +105,9 @@ describe('跨日失败动作账本（V2-P4-01 秋5 真机）', () => {
     expect(concreteHintForFailure('失败：哪个箱子里都没有“花椰菜”')).toContain('list_chests');
     expect(concreteHintForFailure('失败：(68,18) 是宝箱')).toContain('take_items');
     expect(concreteHintForFailure('失败：没有打开商店，先用 open_shop')).toContain('open_shop');
+    // 真机 2026-11-28 秋11：店主离开柜台走动时 open_shop 必然失败，给的是「他不在柜台」这条事实
+    expect(concreteHintForFailure('失败：SeedShop没开：对着柜台 (4,18) 按了动作键，没弹出商店（店主不在柜台或者不在营业时间）'))
+      .toContain('不在柜台');
     // 认不出的原因不硬编建议
     expect(concreteHintForFailure('失败：某种未见过的新原因')).toBe('');
   });

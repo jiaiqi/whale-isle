@@ -223,7 +223,8 @@ describe('T-M6-69 规则日程解析器', () => {
       'FAILED interact: 失败：移动被打断：有界面打开了（DialogueBox），请先处理界面。当前界面：\n对话框：你好呀。',
     ];
     const plainHints = extractEnvironmentHints(stateRaw, 9 * 60 + 10, plain);
-    expect(plainHints).toContain('先 get_state 确认真实界面');
+    expect(plainHints).toContain('DialogueBox');
+    expect(plainHints).toContain('close_menu');
     expect(plainHints).not.toContain('好感/剧情/时间门槛');
   });
 
