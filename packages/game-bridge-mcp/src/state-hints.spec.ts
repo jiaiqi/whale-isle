@@ -25,6 +25,15 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('背包只剩 2 个空位');
   });
 
+  it('早上的开门提示要覆盖木匠店与铁匠，并放 urgent 段不被截断（真机 2026-11-28 冬10/冬11）', () => {
+    const hints = extractEnvironmentHints(STATE, 6 * 60 + 50, []);
+    // 冬10 06:50 撞木匠商店、冬11 06:50 撞铁匠：两家都是 09:00 开门，提示里必须点名。
+    expect(hints).toContain('木匠店');
+    expect(hints).toContain('铁匠');
+    // 这条以前在 normal 段，会被 240 字预算从后截断；现在必须排在 urgent 段。
+    expect(hints.indexOf('才开门')).toBeLessThan(hints.indexOf('背包只剩 2 个空位'));
+  });
+
   it('夜间提醒真实打烊时间：皮埃尔 21:00 关，鱼店/牧场更早（真机秋11 回执实测）', () => {
     // 18:00：鱼店 17:00 已关、牧场 18:00 刚关，但皮埃尔还开着 → 不该笼统说「17:00 已打烊」
     expect(extractEnvironmentHints(STATE, 18 * 60, [])).not.toContain('17:00 已打烊');
