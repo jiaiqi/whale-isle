@@ -1023,4 +1023,60 @@ describe('T-M6-69 规则日程解析器', () => {
     );
     expect(fullBagAtFarm).not.toContain('背包 0 空位还在矿洞里');
   });
+
+  it('工具名只认中文 + tidy_backpack 把工具收进箱子（春1 一天撞 3 次 use_tool axe）', () => {
+    const state = '时间：第2年春1日 16:30\n金钱：472g  体力：200/270  生命：120/120\n## 位置\n地点：Forest\n## 背包（序号: 物品）\n1: 十字镐\n背包空位：14 个（共 24 格）';
+    // ① ASCII 工具名 → 点明只认中文名（真机 3 次都是 axe）
+    const ascii = extractEnvironmentHints(state, 16 * 60 + 30, ['FAILED use_tool: 失败：背包里没有工具“axe”']);
+    expect(ascii).toContain('只认中文名');
+    expect(ascii).toContain('axe');
+    // ② tidy_backpack 回执里斧头进了箱子、身上留着里没有 → 指出要先取回
+    const stashed = extractEnvironmentHints(state, 16 * 60 + 30, [
+      'COMPLETED tidy_backpack: 成功：按下矿整理。存起来了：鲸屿两季农场（Farm）(69,13) 的箱子：弹弓、斧头、锄头。身上留着：十字镐、喷壶',
+      'FAILED use_tool: 失败：背包里没有工具“axe”',
+    ]);
+    expect(stashed).toContain('斧头');
+    expect(stashed).toContain('take_items');
+    // ③ 工具已经在背包里了 → 不再说这件事（避免噪音）
+    const backState = '时间：第2年春1日 16:30\n金钱：472g  体力：200/270  生命：120/120\n## 位置\n地点：Forest\n## 背包（序号: 物品）\n1: 斧头\n背包空位：14 个（共 24 格）';
+    const back = extractEnvironmentHints(backState, 16 * 60 + 30, ['FAILED use_tool: 失败：背包里没有工具“axe”']);
+    expect(back).not.toContain('只认中文名');
+    // ④ 没撞过这条回执 → 不出现
+    const none = extractEnvironmentHints(state, 16 * 60 + 30, []);
+    expect(none).not.toContain('只认中文名');
+    expect(none).not.toContain('take_items 取回');
+
+    // ⑤ 中文名报不在背包、而且背包里确实没有 → 说明在箱子/Clint 那（走 else-if 最后一段）
+    const cnMissing = extractEnvironmentHints(state, 16 * 60 + 30, ['FAILED use_tool: 失败：背包里没有工具“斧头”']);
+    expect(cnMissing).toContain('先 list_chests 确认');
+    // ⑥ 中文名报不在、但背包里已经有了（状态优先）→ 不再劝，避免噪音
+    const cnBack = extractEnvironmentHints(backState, 16 * 60 + 30, ['FAILED use_tool: 失败：背包里没有工具“斧头”']);
+    expect(cnBack).not.toContain('先 list_chests 确认');
+    // ⑦ tidy_backpack 回执没有「身上留着」这一段时也能识别被收走的工具
+    const noKept = extractEnvironmentHints(state, 16 * 60 + 30, [
+      'COMPLETED tidy_backpack: 成功：存起来了：鲸屿两季农场（Farm）(69,13) 的箱子：斧头、锄头',
+    ]);
+    expect(noKept).toContain('收进箱子了');
+    expect(noKept).toContain('斧头');
+  });
+
+  it('合成材料缺口：把「还差 N」写成可核对的数字（春1 一天撞 6 次同一句）', () => {
+    const state = '时间：第2年春1日 16:50\n金钱：472g  体力：200/270  生命：120/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 十字镐\n背包空位：14 个（共 24 格）';
+    const hints = extractEnvironmentHints(state, 16 * 60 + 50, [
+      'FAILED craft: 失败：材料不够，宝箱 需要：木材 x50；木材 还差 15（要 50，有 35）。标了【留着】的材料制作时照样能用，不是它拦的',
+    ]);
+    expect(hints).toContain('还差 15 个木材');
+    expect(hints).toContain('要 50');
+    expect(hints).toContain('手上 35');
+    expect(hints).toContain('不会因为再调一次 craft 变小');
+    // 没有这类回执时不出现
+    const none = extractEnvironmentHints(state, 16 * 60 + 50, []);
+    expect(none).not.toContain('还差 15 个木材');
+    // 别的材料不会串味（负向：木材的缺口不能被当成铜锭的）
+    const copper = extractEnvironmentHints(state, 16 * 60 + 50, [
+      'FAILED craft: 失败：材料不够，熔炉 需要：铜矿石 x20；铜矿石 还差 5（要 20，有 15）',
+    ]);
+    expect(copper).toContain('还差 5 个铜矿石');
+    expect(copper).not.toContain('木材');
+  });
 });

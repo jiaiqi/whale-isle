@@ -913,6 +913,73 @@ export function extractEnvironmentHints(
     mustFacts.push(`「${item}」就在背包里（${count} 个）：箱子当然没有，直接用背包这份`);
   }
 
+  // ── 工具不见了 ──────────────────────────────────────────────────────────
+  // 真机 2026-11-29 第2年春1 一天里撞了 3 次 `use_tool`「背包里没有工具“axe”」
+  // （15:20 / 16:30 / 17:20），两次白跑 Forest 想砍树。
+  // 两个**确定性**根因，回执自己就写明了：
+  //   ① 19:52:06 的 `tidy_backpack` 回执「存起来了：…（69,13）的箱子：弹弓、…、**斧头**」——
+  //      tidy_backpack 会把工具一起收进箱子，「身上留着」那份对照表里已经没有斧头；
+  //   ② 工具名只认**中文**（axe ≠ 斧头）——BWF 的 tool 参数比对的是本地化名。
+  // 这两条都在回执里摆明，但模型下一轮仍直接 use_tool，可见它没读那段对照表。
+  const TOOL_WORDS = ['斧头', '十字镐', '镐子', '锄头', '喷壶', '鱼竿', '镰刀', '剑'];
+  /** 状态里背包段是否真有这件中文名工具（有＝已取回，别再劝） */
+  const inBag = (tool: string): boolean => bag !== null && bag.includes(tool);
+  const stashM = /tidy_backpack[\s\S]{0,600}?存起来了[：:]([\s\S]{0,600})/.exec(recentReceipts.slice(-10).join('\n'));
+  const stashedTools: string[] = [];
+  if (stashM !== null) {
+    const stashedBody = stashM[1] ?? '';
+    const keptM = /身上留着[：:]\s*([^\n]{1,240})/.exec(stashedBody);
+    const kept = keptM?.[1] ?? '';
+    for (const tool of TOOL_WORDS) {
+      if (stashedBody.includes(tool) && !kept.includes(tool) && !inBag(tool) && !stashedTools.includes(tool)) {
+        stashedTools.push(tool);
+      }
+    }
+  }
+  const toolMiss = /背包里没有工具[“"「]([^”"」]{1,24})[”"」]/.exec(recentReceipts.slice(-10).join('\n'));
+  // ASCII 名 → 中文名（BWF 的 tool 参数比对本地化名）
+  const ASCII_TO_CN: Record<string, string> = {
+    axe: '斧头', pickaxe: '十字镐', hoe: '锄头', watering_can: '喷壶',
+    fishing_rod: '鱼竿', rod: '鱼竿', scythe: '镰刀', sword: '剑',
+  };
+  const stashedNote = stashedTools.length > 0
+    ? `；且「${stashedTools.join('、')}」刚被 tidy_backpack 收进箱子，先 take_items 取回`
+    : '';
+  if (toolMiss !== null) {
+    const asked = String(toolMiss[1]);
+    const ascii = /^[\x20-\x7e]+$/.test(asked);
+    // 已经取回来了（状态里的背包段有这件中文名工具）就不再劝——那是当下最可信的事实
+    const backInBag = inBag(ASCII_TO_CN[asked.toLowerCase()] ?? asked);
+    if (!backInBag) {
+      mustFacts.push(ascii
+        ? `回执「背包里没有工具“${asked}”」：tool 只认中文名（斧头/十字镐/锄头/喷壶/鱼竿/镰刀）${stashedNote}`
+        : `回执「背包里没有工具“${asked}”」：它确实不在手上${stashedNote === '' ? '（在箱子里或正在 Clint 那升级），先 list_chests 确认，别空手去砍/挖' : stashedNote}`);
+    }
+  } else if (stashedTools.length > 0) {
+    // 还没撞上，但工具已经不在身上：提前说清，免得白跑一趟。
+    mustFacts.push(`tidy_backpack 把「${stashedTools.join('、')}」收进箱子了（回执「身上留着」里没有）：先用 take_items 取回，别直接 use_tool`);
+  }
+
+  // ── 合成材料缺口（数值型） ────────────────────────────────────────────────
+  // 真机 2026-11-29 第2年春1 一天撞了 6 次同一句
+  // 「材料不够，宝箱 需要：木材 x50；木材 还差 15（要 50，有 35）」（14:10×2 / 16:10 / 16:50 …），
+  // 中间还夹着 tidy_backpack 把 35 木材收回箱子、再 take_items 取回来——
+  // 拿回的还是 35，缺口还是 15，于是又 craft 一次、又失败。
+  // same-blocker 的「合成材料不足」要撞 2 次才出、且是附加在提示尾部的小节；
+  // 这里的缺口数值是回执直接算好的**确定性事实**（凑不齐就永远不会成功），
+  // 按 §20 判据做成即时 must 提示，把「差多少」写成可核对的数字。
+  const craftShort = /材料不够[，,]\s*([^\n]{0,20}?)\s*需要[：:]\s*([^\n]{1,80}?)[；;]\s*([^\s（(]{1,16})\s*还差\s*(\d+)\s*（要\s*(\d+)[，,]\s*有\s*(\d+)）/.exec(recentReceipts.slice(-10).join('\n'));
+  if (craftShort !== null) {
+    // 正则里每个分组都是必需的，不存在 undefined；用 String() 而不是 `?? ''`，
+    // 免得给分支覆盖率添加一批永远走不到的兜底分支。
+    const what = String(craftShort[1]).trim();
+    const mat = String(craftShort[3]);
+    const short = String(craftShort[4]);
+    const need = String(craftShort[5]);
+    const have = String(craftShort[6]);
+    mustFacts.push(`合成「${what}」还差 ${short} 个${mat}（要 ${need}，手上 ${have}）：这个缺口不会因为再调一次 craft 变小，得先把 ${mat} 补到 ${need}（砍树/挖矿/去箱子取）再合成`);
+  }
+
   // 真机 2026-11-28 秋9：interact(13,7) 撞「只有玛妮的好朋友才能进她的卧室」对话框 →
   // dialogue 关掉 → 再 move_to/interact 又被同一个对话框打断，连续 11 次失败。
   // 这类「再次靠近就重新弹同一句拒绝对话」的门是硬前置（好感/剧情/时间），当场无法绕过。
