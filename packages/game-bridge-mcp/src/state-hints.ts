@@ -548,6 +548,31 @@ export function extractEnvironmentHints(
     }
   }
 
+  // 真机 2026-11-29 第2年春4 14:00（肯特生日）：模型连着试了 3 次 give_gift
+  // （铅棒 → 不在背包；炸弹 → 「肯特不喜欢炸弹，送了好感会掉 160 点（今天是他生日，8 倍），没有送」；
+  //  花椰菜 → 不在背包），一轮里撞三种不同结果。
+  //
+  // 「生日 8 倍」让好感惩罚从 -20 变成 **-160**，这不是普通的偏好问题：
+  // 上面的「同 NPC+同物品 ≥2 次」判据要求撞两次，但这里**一次就够**——
+  // 回执已经把倍数与后果算好了，再试一件同样被拒的东西就要再赔 160 点。
+  const birthdayReject = /([^\s：:，。]{1,12})\s*不喜欢\s*([^\s，。]{1,20})[，,][^\n]{0,40}?掉\s*(\d+)\s*点[^\n]{0,20}今天是他生日[，,]?\s*(\d+)\s*倍/.exec(recentReceipts.slice(-10).join('\n'));
+  if (birthdayReject !== null) {
+    const who = birthdayReject[1] ?? '';
+    const item = birthdayReject[2] ?? '';
+    const loss = birthdayReject[3] ?? '';
+    const mult = birthdayReject[4] ?? '';
+    // 已经撞过 ≥2 次的就交给上面那条（避免两句话讲同一件事）
+    const alreadyRepeated = [...disliked.values()].some((d) => d.npc === who && d.item === item && d.times >= 2);
+    if (!alreadyRepeated) {
+      mustFacts.push(`今天是「${who}」生日（好感 ${mult} 倍）：「${item}」他不喜欢，回执算出会掉 ${loss} 点且没有送出去。生日当天送错的代价是平时的 ${mult} 倍——别再拿背包里剩下的东西挨个试，先用 gift_info 查他喜欢什么，或者干脆不送`);
+    }
+  }
+  // 回执自己说「背包里没有他不讨厌的礼物，先用 gift_info」→ 把这条原样传达，
+  // 免得模型继续从背包里挑下一件去试（每试一件都可能赔一次 8 倍）。
+  if (/背包里没有他不讨厌的礼物[，,]?\s*先用\s*gift_info/.test(recentReceipts.slice(-10).join('\n'))) {
+    mustFacts.push('回执说「背包里没有他不讨厌的礼物」：现在背包里没有任何一件能安全送给这个人，继续挑只会一件件撞拒收——先 gift_info 查他喜欢什么，或先不送');
+  }
+
   // 真机 2026-11-28 冬15 08:00–08:50：模型传 give_gift({"npc":"乔迪","item":"花椰菜"})，
   // 回执却是「送给 乔迪 一个 **花椰菜种子**（他不喜欢），好感 -20」——它要送的是**交任务用的
   // 花椰菜**，实际送出的是**花椰菜种子**。

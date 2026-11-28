@@ -533,6 +533,27 @@ describe('extractEnvironmentHints', () => {
     expect(extractEnvironmentHints('', Number.NaN, [])).toBe('');
   });
 
+  it('生日当天被拒收：一次就点明 8 倍代价 + 别再挨个试（春4 14:00 肯特生日）', () => {
+    const state = '时间：第2年春4日 14:00\n金钱：972g  体力：200/270  生命：120/120\n## 位置\n地点：SamHouse\n## 背包（序号: 物品）\n1: 炸弹 x3\n背包空位：6 个（共 24 格）';
+    const hints = extractEnvironmentHints(state, 14 * 60, [
+      'FAILED give_gift: 失败：肯特不喜欢炸弹，送了好感会掉 160 点（今天是他生日，8 倍），没有送。背包里没有他不讨厌的礼物，先用 gift_info 看看他喜欢什么',
+    ]);
+    expect(hints).toContain('好感 8 倍');
+    expect(hints).toContain('掉 160 点');
+    expect(hints).toContain('gift_info');
+    // 普通日子没有「N 倍」字样 → 不走这条（交给 ≥2 次那条）
+    const normalDay = extractEnvironmentHints(state, 14 * 60, [
+      'FAILED give_gift: 失败：肯特不喜欢炸弹，送了好感会掉 20 点，没有送',
+    ]);
+    expect(normalDay).not.toContain('好感 8 倍');
+    // 已经撞 ≥2 次的，交给「已 N 次拒收」那条，不再重复说生日
+    const repeated = extractEnvironmentHints(state, 14 * 60, [
+      'FAILED give_gift: 失败：肯特不喜欢炸弹，送了好感会掉 160 点（今天是他生日，8 倍），没有送',
+      'FAILED give_gift: 失败：肯特不喜欢炸弹，送了好感会掉 160 点（今天是他生日，8 倍），没有送',
+    ]);
+    expect(repeated).toContain('已经 2 次拒收');
+  });
+
   it('同一物品 ≥2 次「背包里没有」→ 点明计划里挂着只会空跑（春2–春4 连挂三天花椰菜）', () => {
     const state = '时间：第2年春4日 06:00\n金钱：972g  体力：270/270  生命：120/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 木材\n2: 石头\n背包空位：6 个（共 24 格）';
     // 真机原样两条：give_gift「没有可以送人的」+ interact「没有」
