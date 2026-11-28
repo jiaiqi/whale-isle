@@ -68,3 +68,15 @@
 - 待补门禁：`dfa9897`（PACK 02 缺口立项 + packs hint）为 `--no-verify` 提交，定向 `packs.spec 17/17`、
   catalog 全量 `135/135`、`lint:deps` 零违规已实测；**全量 `verify:gate` 因并行会话未跟踪半成品
   `pet-action-registration.ts`（TS2345）暂不可绿**，待其提交后补跑。
+
+## 5. 自动收尾进程（2026-11-29 00:12 起，脱管）
+
+为避免人工盯窗口，已启动**脱管等待器**（`nohup`，不依赖会话在线）：
+
+- 脚本：`/tmp/whale-final-verify/auto-window.sh`（日志 `auto-run.log`）
+- 判据：连续 **60 秒**既无 `real-two-season-soak.mjs`、也无 `whale-real-soak-2s` 的 app，才跑一次
+  `FAST=1 timeout 300 node verify-eco.mjs`；最长等 **12 小时**后退出
+- 产物：`artifacts/eco-final-verify.json` + `artifacts/eco-final-{ecosystem-page,human-control,receipts}.png`
+  + `auto-run.log` 的 `RESULT_EXIT`
+- **它不更新文档、不改状态**：结果出来后仍需按 CHECKLIST C/D 表回填、全过后把 ECO-17 转 `DONE`。
+  若在同一窗口重复手跑，脚本会先杀自己拉起的 app，不会留下双实例。
