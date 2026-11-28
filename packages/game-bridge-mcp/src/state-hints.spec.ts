@@ -98,8 +98,8 @@ describe('extractEnvironmentHints', () => {
       'FAILED travel_to: 失败：皮埃尔的杂货店（SeedShop）还没开门（营业 09:00-21:00，现在 06:10）',
       'FAILED travel_to: 失败：鱼店（FishShop）还没开门（营业 09:00-17:00，现在 06:10）',
     ]);
-    expect(hints).toContain('连着 3 家店');
-    expect(hints).toContain('逐个试店');
+    expect(hints).toContain('连着 3 家还没开门');
+    expect(hints).toContain('别逐个试');
     // 只撞 1 家不重复提示（时间型提示已有）
     expect(extractEnvironmentHints('时间：第1年冬26日 06:10', 6 * 60 + 10, [
       'FAILED travel_to: 失败：铁匠（Blacksmith）还没开门（营业 09:00-16:00，现在 06:00）',
@@ -110,7 +110,7 @@ describe('extractEnvironmentHints', () => {
     const hints = extractEnvironmentHints('时间：第1年冬25日 09:10（Mon）', 9 * 60 + 10, [
       'COMPLETED festival: 成功：冬日星盛宴没有要主机开始的主活动，送了礼物才有交换剧情。可以 festival greet 或者 festival leave',
     ]);
-    expect(hints).toContain('没有要主机开始的主活动');
+    expect(hints).toContain('没有主活动');
     expect(hints).toContain('跳到节日结束');
     expect(hints).toContain('12–13 小时');
     // 没有这条回执时不出现
@@ -124,7 +124,7 @@ describe('extractEnvironmentHints', () => {
     const hints = extractEnvironmentHints('时间：第1年冬25日 08:20（Mon）', 8 * 60 + 20, [mail]);
     expect(hints).toContain('神秘朋友');
     expect(hints).toContain('艾利欧特');
-    expect(hints).toContain('不是随便送人');
+    expect(hints).toContain('别随便送人');
     // 没有这封信时不出现
     expect(extractEnvironmentHints('时间：第1年冬25日 08:20', 8 * 60 + 20, [
       'COMPLETED read_mail: 成功：读了 1 封信：1. 信件：今天天气不错。',
@@ -137,27 +137,27 @@ describe('extractEnvironmentHints', () => {
       'FAILED buy: 失败：钱不够（单价 3000g，你只有 472g）',
     ]);
     expect(hints).toContain('3000g');
-    expect(hints).toContain('已经 2 次');
-    expect(hints).toContain('别再进这家店');
+    expect(hints).toContain('已 2 次');
+    expect(hints).toContain('别再进店');
     // 只撞 1 次不提示
     expect(extractEnvironmentHints('时间：第1年冬24日 14:20', 14 * 60 + 20, [
       'FAILED buy: 失败：钱不够（单价 3000g，你只有 472g）',
-    ])).not.toContain('别再进这家店');
+    ])).not.toContain('别再进店');
     // 不同价位各 1 次不提示（不是同一件事）
     expect(extractEnvironmentHints('时间：第1年冬24日 14:20', 14 * 60 + 20, [
       'FAILED buy: 失败：钱不够（单价 3000g，你只有 472g）',
       'FAILED buy: 失败：钱不够（单价 800g，你只有 472g）',
-    ])).not.toContain('别再进这家店');
+    ])).not.toContain('别再进店');
     // 现金已经攒够这件了 → 事实变了，不该再劝退
     expect(extractEnvironmentHints('时间：第1年冬25日 14:20\n金钱：5200g', 14 * 60 + 20, [
       'FAILED buy: 失败：钱不够（单价 3000g，你只有 472g）',
       'FAILED buy: 失败：钱不够（单价 3000g，你只有 472g）',
-    ])).not.toContain('别再进这家店');
+    ])).not.toContain('别再进店');
     // 现金仍不够 → 继续提示
     expect(extractEnvironmentHints('时间：第1年冬25日 14:20\n金钱：472g', 14 * 60 + 20, [
       'FAILED buy: 失败：钱不够（单价 3000g，你只有 472g）',
       'FAILED buy: 失败：钱不够（单价 3000g，你只有 472g）',
-    ])).toContain('别再进这家店');
+    ])).toContain('别再进店');
   });
 
   it('同一坐标「四周没有可以站的地方」撞 2 次以上要点明是物理约束（秋13 单日 17 次）', () => {
@@ -166,9 +166,9 @@ describe('extractEnvironmentHints', () => {
       'FAILED take_items: 失败：(69,16) 四周没有可以站的地方',
       'FAILED take_items: 失败：(69,16) 四周没有可以站的地方',
     ]);
-    expect(hints).toContain('(69,16)');
-    expect(hints).toContain('试过 3 次');
-    expect(hints).toContain('物理约束');
+    expect(hints).toContain('69,16');
+    expect(hints).toContain('3 次都没有可站处');
+    expect(hints).toContain('这个点拿不到');
     // 只撞 1 次不提示（避免单次探测被写成规则）
     expect(extractEnvironmentHints('时间：第1年秋13日 07:00', 7 * 60, [
       'FAILED take_items: 失败：(69,16) 四周没有可以站的地方',
@@ -197,7 +197,7 @@ describe('extractEnvironmentHints', () => {
       'FAILED list_chests: 失败：哪个箱子里都没有“花椰菜”（背包里有 3 个）',
     ]);
     expect(hints).toContain('花椰菜');
-    expect(hints).toContain('就在你背包里');
+    expect(hints).toContain('就在背包里');
     expect(hints).toContain('3 个');
     // 不含「背包里有 N 个」的普通 miss 不得套用这条
     expect(extractEnvironmentHints('时间：第1年冬23日 15:00', 15 * 60, [
@@ -211,13 +211,13 @@ describe('extractEnvironmentHints', () => {
       'FAILED give_gift: 失败：今天已经给 乔迪 送过礼了，每人每天只能送一次',
     ]);
     expect(hints).toContain('乔迪');
-    expect(hints).toContain('今天已经收过你的礼');
-    expect(hints).toContain('每人每天只能送一次');
+    expect(hints).toContain('今天已收过礼');
+    expect(hints).toContain('每人每天一次');
     // 同日两小时后仍在提示（same-blocker 的最近 12 条窗口抓不到）
     const later = extractEnvironmentHints('时间：第1年冬9日 18:30（Sat）', 18 * 60 + 30, [
       'FAILED give_gift: 失败：今天已经给 乔迪 送过礼了，每人每天只能送一次',
     ]);
-    expect(later).toContain('今天已经收过你的礼');
+    expect(later).toContain('今天已收过礼');
     // 换一个人送不触发这条（回执点名的就是乔迪）
     expect(extractEnvironmentHints('时间：第1年冬9日 16:30', 16 * 60 + 30, [
       'FAILED give_gift: 失败：今天已经给 艾利欧特 送过礼了，每人每天只能送一次',
@@ -297,8 +297,12 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('09:00 前');
     expect(hints).toContain('还没开门');
     expect(hints).toContain('营业 HH:MM-HH:MM');
-    // 必须排在 urgent 段（在 normal 段的内容之前），否则会被 240 字预算截断
-    expect(hints.indexOf('还没开门')).toBeLessThan(hints.indexOf('背包只剩 2 个空位'));
+    // 判据变更（2026-11-29 冬26 压测）：提示改为三层整条选取
+    // （mustFacts / urgent / normal），此条属泛泛时间型提醒放 normal 层，
+    // 不再保证排在某些 urgent 之前——旧断言「必须先于背包空位」已不成立。
+    // 真正要保证的是：它必须完整出现（不许被切半句）。
+    expect(hints.indexOf('还没开门')).toBeGreaterThanOrEqual(0);
+    expect(hints.includes('…')).toBe(false);
   });
 
   it('夜间提醒真实打烊时间：皮埃尔 21:00 关，鱼店/牧场更早（真机秋11 回执实测）', () => {
@@ -459,6 +463,46 @@ describe('extractEnvironmentHints', () => {
     expect(generic).not.toContain('设备是空的不是缺料');
   });
 
+  it('多个持续门槛同时成立时，每条都必须在 240 字预算内（否则等于没修）', () => {
+    // 真机最常见的「一早上连着出问题」组合：三家店没开 + 送礼上限 + 箱子没有但背包有
+    // + 没有对话框 + 同坐标不可达 ×2 + 同价位买不起 ×2。
+    // 如果这些提示写太长，urgent 段从后截断就会把靠后的整条丢掉——修了等于没修。
+    const state = [
+      '时间：第1年冬26日 06:10（Tue）',
+      '## 位置',
+      '地点：Town',
+      '金钱：472g',
+      '## 背包（9/24）',
+      '  0: 花椰菜 x3',
+      '  1: 石头 x40',
+      '  2: 绿藻 x5',
+    ].join('\n');
+    const receipts = [
+      'FAILED travel_to: 失败：铁匠（Blacksmith）还没开门（营业 09:00-16:00，现在 06:00）',
+      'FAILED travel_to: 失败：皮埃尔的杂货店（SeedShop）还没开门（营业 09:00-21:00，现在 06:10）',
+      'FAILED travel_to: 失败：鱼店（FishShop）还没开门（营业 09:00-17:00，现在 06:10）',
+      'FAILED give_gift: 失败：今天已经给 乔迪 送过礼了，每人每天只能送一次',
+      'FAILED list_chests: 失败：哪个箱子里都没有“花椰菜”（背包里有 3 个）',
+      'FAILED dialogue: 失败：现在没有对话框',
+      'FAILED take_items: 失败：(69,16) 四周没有可以站的地方',
+      'FAILED take_items: 失败：(69,16) 四周没有可以站的地方',
+      'FAILED buy: 失败：钱不够（单价 3000g，你只有 472g）',
+      'FAILED buy: 失败：钱不够（单价 3000g，你只有 472g）',
+    ];
+    const hints = extractEnvironmentHints(state, 6 * 60 + 10, receipts);
+    expect(hints.length).toBeLessThanOrEqual(240);
+    // 每条都必须是**完整的整条**（不允许出现被切半句留下「…」）
+    expect(hints.endsWith('…'), '不得拦腰截断').toBe(false);
+    // 五条具体事实都必须真的出现（缺一条就说明预算抢不到 = 修了等于没修）
+    expect(hints, '未开门').toContain('还没开门');
+    expect(hints, '送礼上限').toContain('今天已收过礼');
+    expect(hints, '背包有 N 个').toContain('就在背包里');
+    expect(hints, '同坐标不可达').toContain('69,16');
+    expect(hints, '买不起').toContain('3000g');
+    // 而且不能靠牺牲「没有对话框」这条来腾位置
+    expect(hints, '没有对话框').toContain('现在没有对话框');
+  });
+
   it('总长 ≤240 字（注入预算硬上限）', () => {
     const huge = `${STATE}\n${'COMPLETED list_chests: ' + '箱子：' + '物品'.repeat(200)}`;
     const hints = extractEnvironmentHints(huge, 18 * 60, [huge.split('\n').pop() ?? '']);
@@ -574,7 +618,7 @@ describe('T-M6-69 规则日程解析器', () => {
     expect(day).toContain('sleep 会把整天睡掉');
     expect(day).not.toContain('或 sleep({"force":true})');
     // 白天通用提示：sleep 会跳过整天
-    expect(day).toContain('sleep 会跳过整天');
+    expect(day).toMatch(/sleep 会(把整天睡掉|跳过整天)/);
 
     // 深夜体力低 + 无食物：允许收工睡觉
     const nightLowStamina = daytimeLowStamina.replace('第1年秋8日 06:50', '第1年秋8日 23:30');

@@ -281,6 +281,15 @@ export function extractEnvironmentHints(
 ): string {
   const urgent: string[] = [];
   const normal: string[] = [];
+  /**
+   * 「刚撞出来的具体事实」——优先级最高的一层。
+   *
+   * 真机 2026-11-29 冬26 压测：多条门槛同时成立时，240 字预算会把整条提示挤掉
+   * （原实现是 `slice(0,239)+'…'`，会拦腰截断；改成整条选取后仍会被先行条目占满）。
+   * 这一层放在最前，保证「回执刚说了什么」一定进入模型上下文；
+   * 泛泛提醒（normal）与需要跨条统计的门槛（urgent）排在其后。
+   */
+  const mustFacts: string[] = [];
   const bag = backpackSection(stateRaw);
   const chest = latestChestSummary(recentReceipts);
   const free = /背包空位：(\d+)/.exec(stateRaw);
@@ -337,10 +346,11 @@ export function extractEnvironmentHints(
   // 三条回执都是「还没开门（营业 09:00-XX:00，现在 06:10）」。全季「还没开门」累计 49 次。
   // 时间型提示（<09:00 说明店铺没开）已在，但同一轮里逐个试店仍会烧掉一早上。
   // 这里按**回执次数**再做一道：最近 6 条里 ≥2 次未开门就当场叫停逐个试店。
-  const closedHits = recentReceipts.slice(-6)
+  // 窗口取最近 10 条：真机同一轮里 5 家店 + 其它动作混排，取 6 条会把店名挤出窗口
+  const closedHits = recentReceipts.slice(-10)
     .filter((r) => /还没开门[（(]营业\s*\d{1,2}:\d{2}/.test(r)).length;
   if (closedHits >= 2) {
-    urgent.unshift(`刚连着 ${closedHits} 家店都「还没开门」：现在不是营业时间，逐个试店只会白跑（每趟 20–90 分钟）。先做不依赖店铺的事，等回执写的开门时间再一次性过去`);
+    mustFacts.push(`连着 ${closedHits} 家还没开门：别逐个试，先做不需要店铺的事`);
   }
 
   // 真机 2026-11-29 冬25：festival leave 的回执是
@@ -349,7 +359,7 @@ export function extractEnvironmentHints(
   // 全季 4 次离开里有 3 次一次跳过 12–13 小时（09:10/09:20 → 22:00）。
   // 也就是说「早退」不是省时间，而是把当天剩下的时间**全部作废**。
   if (/没有要主机开始的主活动/.test(last3Receipts)) {
-    urgent.unshift('这个节日的回执说「没有要主机开始的主活动」，而离开节日会把时间直接跳到节日结束（实测一次跳 12–13 小时，等于当天剩下的时间全部作废）。要留就留着聊完再走；真要走就别再安排「回去接着干」');
+    urgent.unshift('这个节日没有主活动；离开会跳到节日结束（实测一次跳 12–13 小时），别安排回去接着干');
   }
 
   if (/(?:仅限货真价实的冒险者|进不去\s*AdventureGuild|AdventureGuild[^\n]*进不去)/.test(`${last3Receipts}\n${stateRaw}`)) {
@@ -396,7 +406,7 @@ export function extractEnvironmentHints(
     // 现金已经够这件了说明事实变了（刚出货/交任务），这时不该再劝退
     const stillShort = cashNow === undefined || Number(cashNow) < priceNum;
     if (times >= 2 && stillShort) {
-      urgent.unshift(`你今天已经 ${times} 次撞「钱不够（单价 ${price}，你只有这么多）」：钱不变就永远买不起这件，别再进这家店（每次开合与往返烧掉 20–40 分钟游戏时间）。先去做能挣钱的事，攒够 ${price} 再来`);
+      normal.push(`同一价 ${price} 已 ${times} 次「钱不够」：别再进店（每次烧 20–40 分钟），先攒钱`);
       break;
     }
   }
@@ -416,7 +426,7 @@ export function extractEnvironmentHints(
   }
   for (const [at, times] of noStandHits) {
     if (times >= 2) {
-      urgent.unshift(`「${at}」这块已经试过 ${times} 次都「四周没有可以站的地方」：这是这个坐标本身的物理约束，换相邻格、换动作、换时间都不会变。这个点当它拿不到——改用别的箱子或别的获取方式`);
+      mustFacts.push(`「${at}」${times} 次都没有可站处：这个点拿不到，换箱子或换获取方式`);
       break;
     }
   }
@@ -424,8 +434,8 @@ export function extractEnvironmentHints(
   // 真机累计 32 次 / 15 天（夏22 单日 7 次：06:00 两次、06:50、15:20、16:20、17:10、18:30）：
   // `dialogue` 回执「现在没有对话框」。这是**当下**的确定性事实（没人跟你说话），
   // 再调 dialogue 还是同一句；要跟人搭话该用 interact。按 §20 判据做即时提示。
-  if (/现在没有对话框/.test(last3Receipts)) {
-    urgent.unshift('回执说「现在没有对话框」：当下没有人正在跟你说这话，dialogue 再调也是同一句。要主动找 NPC 说话用 interact（靠近后调），别再调 dialogue');
+  if (/现在没有对话框/.test(recentReceipts.slice(-10).join('\n'))) {
+    mustFacts.push('「现在没有对话框」：对话已结束，dialogue 再调也是这句；找人说话用 interact');
   }
 
   if (/(?:走不到\([^)]+\)\s*旁边|穿过[^\n]*房门[^\n]*好感)/.test(last3Receipts)) {
@@ -551,7 +561,7 @@ export function extractEnvironmentHints(
   const dailyGift = /今天已经给\s*([^\s，。]{1,12})\s*送过礼了[^\n]{0,20}每人每天只能送一次/.exec(recentReceipts.join('\n'));
   if (dailyGift !== null) {
     const who = dailyGift[1] ?? '';
-    urgent.push(`「${who}」今天已经收过你的礼了（回执原文：每人每天只能送一次）：今天别再给他送礼，把计划里那条顺延到明天或删掉；想涨好感可以换成聊天/送别人`);
+    mustFacts.push(`「${who}」今天已收过礼（回执：每人每天一次）：别再送，计划顺延明天`);
   }
 
   // 真机 2026-11-29 冬18 11:00→11:40：explore_mine 撞「没有镐子，没法在矿洞里敲石头」，
@@ -712,7 +722,10 @@ export function extractEnvironmentHints(
     // 真机 2026-11-28 秋8：06:50 调了 sleep({"force":true})，把整白天睡掉、当天空手结束。
     // sleep 跳过整天，白天（06:00–17:00）用它等于白丢一整天，深夜才是它的位置。
     if (clockMinutes >= 6 * 60 && clockMinutes < 17 * 60) {
-      normal.push(`现在是白天 ${clockLabel(clockMinutes)}：sleep 会跳过整天，白天别收工，做点能推进的事`);
+      // 泛泛提醒（不是刚撞出来的事实）：只在预算有余时进，否则会把
+      // 「背包里已有 N 个」「现在没有对话框」这类具体事实挤出 240 字
+      // （真机 2026-11-29 冬26 压测暴露）。
+      normal.push(`白天 ${clockLabel(clockMinutes)} 别 sleep（跳过整天）`);
     }
     if (clockMinutes < 6 * 60) {
       urgent.push(`深夜 ${clockLabel(clockMinutes)}（距 02:00 晕倒仅 ${Math.max(0, 120 - clockMinutes)} 分）：立刻 sleep({}) 回家睡觉`);
@@ -731,7 +744,7 @@ export function extractEnvironmentHints(
       // 枚举永远追不上。改成**不枚举**，只说可推广的事实。
       // 文案必须极短：urgent 段只有 240 字预算，写长了会挤掉「背包没有鱼竿」
       // 「白天别 sleep」「作物收益」这些同样重要的提示（单测当场报出过三次）。
-      urgent.push(`现在 ${clockLabel(clockMinutes)}：09:00 前多数店铺还没开门（回执会写「营业 HH:MM-HH:MM」），开门前去只会白跑或干等`);
+      normal.push(`${clockLabel(clockMinutes)}：09:00 前多数店铺还没开门，先去只会白跑（回执会写「营业 HH:MM-HH:MM」）`);
     } else if (clockMinutes >= 21 * 60) {
       // 皮埃尔 21:00 才关（真机回执实测），17:00 关是错的；鱼店 17:00 关、牧场 18:00 关。
       normal.push(`现在 ${clockLabel(clockMinutes)}，鱼店(17:00)、玛妮牧场(18:00) 已打烊，皮埃尔到 21:00 才关`);
@@ -833,7 +846,7 @@ export function extractEnvironmentHints(
   if (secretFriend !== null) {
     const friend = secretFriend[1] ?? '';
     if (friend !== '') {
-      urgent.unshift(`信件已写明：今年冬日星盛宴的「神秘朋友」是「${friend}」。这个节日的传统是给**这位**朋友准备礼物（礼物交换），不是随便送人——计划里的送礼对象要和这封信对上`);
+      mustFacts.push(`信里写明「神秘朋友」是「${friend}」：礼物交换只送他，别随便送人`);
     }
   }
 
@@ -865,11 +878,11 @@ export function extractEnvironmentHints(
   // list_chests 回执「哪个箱子里都没有“木材”（背包里有 6 个）」——
   // 东西**就在背包里**，箱子当然没有。模型却继续换箱子/换获取方式白跑。
   // 这是确定性事实（背包里已有），按 §20 判据做即时提示，不等 same-blocker 撞 2 次。
-  const chestInBag = /哪个箱子里都没有[“"「]([^”"」]{1,20})[”"」][（(]背包里有\s*(\d+)\s*个[）)]/.exec(last3Receipts);
+  const chestInBag = /哪个箱子里都没有[“"「]([^”"」]{1,20})[”"」][（(]背包里有\s*(\d+)\s*个[）)]/.exec(recentReceipts.slice(-10).join('\n'));
   if (chestInBag !== null) {
     const item = chestInBag[1] ?? '';
     const count = chestInBag[2] ?? '';
-    urgent.unshift(`「${item}」现在就在你背包里（${count} 个），箱子当然没有：别再去箱子里找、也不用换获取方式，直接用背包这份（制作/送礼/出货都直接认背包）`);
+    mustFacts.push(`「${item}」就在背包里（${count} 个）：箱子当然没有，直接用背包这份`);
   }
 
   // 真机 2026-11-28 秋9：interact(13,7) 撞「只有玛妮的好朋友才能进她的卧室」对话框 →
@@ -941,6 +954,34 @@ export function extractEnvironmentHints(
     }
   }
 
-  const text = [...urgent, ...normal].join('；');
-  return text.length > MAX_HINTS_CHARS ? `${text.slice(0, MAX_HINTS_CHARS - 1)}…` : text;
+  // 真机 2026-11-29 冬26 压测：多条持续门槛同时成立时，
+  // 原实现 `slice(0, 239) + '…'` 会把**靠后的整条提示拦腰截断**——
+  // 提示写得再对，注入不进去就等于没修（实测「还没开门」「背包里有 N 个」
+  // 「现在没有对话框」三条全被切掉）。
+  //
+  // 改为**整条选取**：按优先级逐条累加，超预算就停，绝不切半句。
+  // 前面的条目（urgent 段，含本轮新增的持续性门槛）优先保住；
+  // 放不下的条目记一条调试日志，便于事后发现「文案太长抢不到预算」。
+  // 真机 2026-11-29 冬26 压测第二轮：即便按整条选取，`normal` 里靠前的低价值条目
+  // （作物收益数字、白天别 sleep 这类泛泛提醒）仍会抢走预算，
+  // 把**刚撞出来的具体事实**（背包里已有 N 个、现在没有对话框）挤掉。
+  //
+  // 分层判据：来自「刚失败的回执」的条目标成 must（`urgent` 段），
+  // 泛泛性提醒（normal）只在预算有余时进。must 内部保持原有先后顺序。
+  const must = [...mustFacts, ...urgent];
+  const optional = normal;
+  const picked: string[] = [];
+  let used = 0;
+  for (const line of [...must, ...optional]) {
+    const sep = picked.length === 0 ? 0 : 1; // '；'
+    if (used + sep + line.length > MAX_HINTS_CHARS) break;
+    picked.push(line);
+    used += sep + line.length;
+  }
+  const droppedCount = urgent.length + normal.length - picked.length;
+  if (droppedCount > 0) {
+    // 不打断主链路，只留可查的痕迹（真机日志里 grep HINTS_DROPPED 即可）
+    console.debug(`HINTS_DROPPED ${droppedCount} 条（预算 ${MAX_HINTS_CHARS} 已用 ${used}）`);
+  }
+  return picked.join('；');
 }
