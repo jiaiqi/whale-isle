@@ -4,6 +4,8 @@
  * 并允许 LLM 在任意步输出 `planUpdate` 增删改或标记完成。不做玩法规则校验，只校验结构。
  */
 
+import { annotatePlanFacts } from './plan-fact-check';
+
 export type DayPlanStatus = 'pending' | 'in_progress' | 'done';
 
 export interface DayPlanItem {
@@ -393,7 +395,7 @@ export class DayPlanStore {
     };
   }
 
-  formatForPrompt(): string {
+  formatForPrompt(stateRaw = ''): string {
     if (this.current === null || this.current.items.length === 0) {
       return '（今日计划尚未建立，可根据当前状态在输出中附带 planUpdate 建立）';
     }
@@ -402,8 +404,15 @@ export class DayPlanStore {
       in_progress: '[进行中]',
       pending: '[待办]',
     };
+    // 计划事实校验（第 29 笔，真机 2026-11-29 第2年春14）：
+    // 模型在计划里写「把花椰菜交给乔迪（3个在背包，直接give_gift）」，而花椰菜从不在背包。
+    // 这类「计划自己编造事实」提示层拦不住，只能在把计划喂回模型时**诚实标注**。
+    // 只追加、不改目标、不改顺序、不改状态。
+    const annot = stateRaw === ''
+      ? { goals: this.current.items.map((it) => it.goal) }
+      : annotatePlanFacts(this.current.items.map((it) => it.goal), stateRaw);
     const lines = this.current.items.map((item, idx) =>
-      `[ref=${idx}] ${badge[item.status]} ${item.goal}${item.why === '' ? '' : `（理由：${item.why}）`}`);
+      `[ref=${idx}] ${badge[item.status]} ${annot.goals[idx] ?? item.goal}${item.why === '' ? '' : `（理由：${item.why}）`}`);
     const moodLine = this.current.mood === undefined ? '' : `今日心情：${this.current.mood}\n`;
     // 2026-11-28 真机：条目增多后模型会新增同义目标（如「农场清杂物砍树凑木材」与
     // 「清农场杂物并砍树收木材」同时 in_progress），在两个几乎相同的目标间摇摆。

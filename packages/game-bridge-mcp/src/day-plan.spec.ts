@@ -15,6 +15,56 @@ function morning(): DayPlanStore {
   return store;
 }
 
+describe('计划事实校验（第 29 笔：计划自己编造「3 个在背包」）', () => {
+  const STATE = `时间：第2年春14日 06:00
+金钱：148g  体力：270/270  生命：130/130
+## 位置
+地点：Farm
+## 背包（序号: 物品）
+1: 石头 x50
+2: 蒲公英
+3: 韭葱
+4: 史莱姆泥 x7
+5: 白藻
+6: 螃蟹
+背包空位：6 个（共 24 格）`;
+
+  it('喂回模型时给假前提加标注，但不改目标、不改顺序', () => {
+    const store = new DayPlanStore();
+    store.setMorningPlan('春14', [
+      { goal: '给鲟鱼塘浇水并清背包腾格', why: '', status: 'pending' },
+      { goal: '把花椰菜交给乔迪（3个在背包，直接give_gift）', why: '', status: 'pending' },
+      { goal: '下午带紫水晶去矿洞冲深层', why: '', status: 'pending' },
+    ], '晴', '第2年春14日 06:00');
+    const text = store.formatForPrompt(STATE);
+    // 原目标仍然在（只是末尾多了标注）
+    expect(text).toContain('把花椰菜交给乔迪（3个在背包，直接give_gift）');
+    // 标注出现了
+    expect(text).toContain('⚠️ 背包里现在没有「花椰菜」');
+    // 其它两条一个字没动
+    expect(text).toContain('给鲟鱼塘浇水并清背包腾格');
+    expect(text).not.toContain('给鲟鱼塘浇水并清背包腾格　⚠️');
+    // 顺序不变：花椰菜那条仍在第 2 行（ref=1）
+    expect(text.indexOf('[ref=1]')).toBeGreaterThan(text.indexOf('[ref=0]'));
+    expect(text.indexOf('[ref=2]')).toBeGreaterThan(text.indexOf('[ref=1]'));
+  });
+
+  it('不传 stateRaw 时行为与旧版完全一致（向后兼容）', () => {
+    const store = new DayPlanStore();
+    store.setMorningPlan('春14', [{ goal: '把花椰菜交给乔迪', why: '', status: 'pending' }], '晴', '第2年春14日 06:00');
+    const text = store.formatForPrompt();
+    expect(text).toContain('把花椰菜交给乔迪');
+    expect(text).not.toContain('⚠️ 背包里现在没有');
+  });
+
+  it('背包里真的有 → 不标注（不能把真话判成错话）', () => {
+    const store = new DayPlanStore();
+    store.setMorningPlan('春14', [{ goal: '把花椰菜交给乔迪', why: '', status: 'pending' }], '晴', '第2年春14日 06:00');
+    const hasIt = STATE.replace('1: 石头 x50', '1: 花椰菜 x3');
+    expect(store.formatForPrompt(hasIt)).not.toContain('⚠️ 背包里现在没有');
+  });
+});
+
 describe('每日计划引用与时间线回归', () => {
   it('模型显示的 ref 能准确更新首项和末项', () => {
     const store = morning();

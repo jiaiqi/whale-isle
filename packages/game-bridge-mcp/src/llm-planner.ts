@@ -268,21 +268,21 @@ export class LlmPlanner implements Planner {
 
   private guidesHintForState(state: GameStateSnapshot): string {
     if (this.guideLibrary.allSections().length > 0) {
-      return this.guideLibrary.buildIndexForState({ season: state.season, location: state.location, raw: state.raw, dayPlanText: this.dayPlanStore.formatForPrompt(), ...(this.runtimeContext === undefined ? {} : { runtimeContext: this.runtimeContext }) });
+      return this.guideLibrary.buildIndexForState({ season: state.season, location: state.location, raw: state.raw, dayPlanText: this.dayPlanStore.formatForPrompt(state.raw), ...(this.runtimeContext === undefined ? {} : { runtimeContext: this.runtimeContext }) });
     }
     return pickGuideContext(state, this.deps.guides);
   }
 
   private insightsTextForState(state: GameStateSnapshot, limit = 5): string {
     return this.notebook.formatForPrompt(this.notebook.retrieve({
-      season: state.season, location: state.location, dayPlanText: this.dayPlanStore.formatForPrompt(), stateRaw: state.raw, limit, ...(this.runtimeContext === undefined ? {} : { runtimeContext: this.runtimeContext }),
+      season: state.season, location: state.location, dayPlanText: this.dayPlanStore.formatForPrompt(state.raw), stateRaw: state.raw, limit, ...(this.runtimeContext === undefined ? {} : { runtimeContext: this.runtimeContext }),
     }), this.runtimeContext);
   }
 
   private async maybeReflectNight(state: GameStateSnapshot, dayKey: string, personaPrompt: string | undefined): Promise<void> {
     if (this.notebook.hasReflectedDay(dayKey)) return;
     const agg = summarizeReceiptsForReflection(this.todayReceipts, state.location);
-    const relatedInsights = this.notebook.retrieve({ season: state.season, location: state.location, dayPlanText: this.dayPlanStore.formatForPrompt(), stateRaw: state.raw, limit: 8 });
+    const relatedInsights = this.notebook.retrieve({ season: state.season, location: state.location, dayPlanText: this.dayPlanStore.formatForPrompt(state.raw), stateRaw: state.raw, limit: 8 });
     const res = await runNightlyReflection({
       dayKey, notebook: this.notebook,
       summary: { dayKey, dayPlan: this.dayPlanStore.snapshot(), startMoney: this.dayStartMoney, endMoney: this.lastMoney, ...agg, relatedInsights },
@@ -357,7 +357,7 @@ export class LlmPlanner implements Planner {
       ...extraCtx, ...skillIndexParam(this.deps.skillAccess),
       ...morningPlanLedgerParams(failedActionLedgerPromptText(this.notebook, this.planDay), morningPlanUnreachableParams(this.notebook)),
       state, effectiveFreeSlots: effectiveSlots, environmentHints: extractEnvironmentHints(state.raw, state.clockMinutes, recent),
-      recentReceipts: recent, dayPlanText: this.dayPlanStore.formatForPrompt(),
+      recentReceipts: recent, dayPlanText: this.dayPlanStore.formatForPrompt(state.raw),
       failureMemory: { lastSignature: this.lastFailSignature, streak: this.failStreak, lastSummary: this.lastFailSummary, clockStallSec },
       mandatoryCommand: this.activeCommand === null ? null : { text: this.activeCommand.text, acknowledged: this.activeCommand.acknowledged },
       pendingSuggestion: this.pendingSuggestion === null ? null : { text: this.pendingSuggestion.text, stampedClock: this.pendingSuggestion.stampedClock },
