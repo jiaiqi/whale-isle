@@ -45,6 +45,7 @@ export default defineConfig({
         '**/desktop-host/src/renderer/pet-stage/widgets/bubbles.ts',
         '**/desktop-host/src/renderer/pet-stage/widgets/rice-bowl-widget.ts', // DOM 挂件由 E2E 真实渲染覆盖（v8 不计 Electron 进程）
         '**/desktop-host/src/renderer/pet-stage/video-factory.ts', // 视频工坊 UI（DOM/Canvas），由 Electron E2E 覆盖；v8 在 Node 侧跑不到
+        '**/capability-sdk/src/cli.ts', // 进程入口（argv → runCli），进程侧 exitCode 由真实 CLI 冒烟覆盖
       ],
       // Gate 3 硬指标（AGENTS.md §3.3）：分支覆盖率 ≥90%
       thresholds: { lines: 90, functions: 90, branches: 90, statements: 90 },

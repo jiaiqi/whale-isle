@@ -18,6 +18,7 @@
     "py:check": "pnpm py:type && pnpm py:test",
     "verify:gate": "node tools/scripts/verify-gate.mjs",
     "obs:selfcheck": "tsx tools/obs-selfcheck/src/cli.ts",
+    "sdk": "tsx tools/capability-sdk/src/cli.ts",
     "audit:high": "pnpm audit --audit-level high",
     "soak:autodrive": "node tools/scripts/soak-autodrive.mjs",
     "soak:real": "tsc -b tools/soak-real && tsx tools/soak-real/src/cli.ts",

@@ -1,0 +1,16 @@
+{
+  "name": "@workbench/capability-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "[ECO-20] Capability SDK：社区插件/Skill/MCP/Provider/能力包的校验与脚手架 CLI",
+  "type": "module",
+  "scripts": {
+    "sdk": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@workbench/ecosystem-catalog": "workspace:*"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}

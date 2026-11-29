@@ -63,6 +63,9 @@
       "path": "./packages/stardew-mods"
     },
     {
+      "path": "tools/capability-sdk"
+    },
+    {
       "path": "services/dst-bridge-sidecar"
     }
   ]

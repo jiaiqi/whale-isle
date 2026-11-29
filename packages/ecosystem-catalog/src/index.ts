@@ -99,4 +99,13 @@ export {
   type UninstallComponentPlan,
   type UninstallPlan,
 } from './recovery';
-export { validateFile, validateManifestJson, validateSkillMarkdown, type ValidateOutcome } from './validate';
+export {
+  validateCapabilityPackJson,
+  validateFile,
+  validateManifestJson,
+  validateMcpServerJson,
+  validateProviderJson,
+  validateSkillMarkdown,
+  type ValidateKind,
+  type ValidateOutcome,
+} from './validate';

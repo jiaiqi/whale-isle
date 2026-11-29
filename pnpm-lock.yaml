@@ -276,6 +276,16 @@ importers:
         specifier: ^5.9.2
         version: 5.9.3
 
+  tools/capability-sdk:
+    dependencies:
+      '@workbench/ecosystem-catalog':
+        specifier: workspace:*
+        version: link:../../packages/ecosystem-catalog
+    devDependencies:
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+
   tools/evolution-lite:
     dependencies:
       zod:

@@ -10,14 +10,27 @@
  * 交给 `validateManifestJson / validateSkillMarkdown`（可独立单测）。
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { AgentSkillManifestSchema } from '@workbench/shared-protocol';
+import { basename } from 'node:path';
+import {
+  AgentSkillManifestSchema,
+  CapabilityPackManifestSchema,
+  McpServerConfigSchema,
+  ModelProviderConfigSchema,
+} from '@workbench/shared-protocol';
 import { parseSkillMarkdown, PluginManifestSchema, scanSkillSafety } from '@workbench/plugin-kit';
-import type { AgentSkillManifest } from '@workbench/shared-protocol';
+import type {
+  AgentSkillManifest,
+  CapabilityPackManifest,
+  McpServerConfig,
+  ModelProviderConfig,
+} from '@workbench/shared-protocol';
 import type { PluginManifest } from '@workbench/plugin-kit';
 
+export type ValidateKind = 'plugin' | 'skill' | 'mcp-server' | 'provider' | 'capability-pack';
+
 export type ValidateOutcome =
-  | { ok: true; kind: 'plugin' | 'skill'; manifest: PluginManifest | AgentSkillManifest; warnings: string[] }
-  | { ok: false; kind: 'plugin' | 'skill' | 'unknown'; errors: string[] };
+  | { ok: true; kind: ValidateKind; manifest: PluginManifest | AgentSkillManifest | McpServerConfig | ModelProviderConfig | CapabilityPackManifest; warnings: string[] }
+  | { ok: false; kind: ValidateKind | 'unknown'; errors: string[] };
 
 /** 校验插件 manifest JSON（字符串输入，不碰盘） */
 export function validateManifestJson(json: string): ValidateOutcome {
@@ -56,7 +69,85 @@ export function validateSkillMarkdown(content: string, id: string): ValidateOutc
   return { ok: true, kind: 'skill', manifest: parsed.data, warnings };
 }
 
-/** 文件层：按扩展名/文件名分派 */
+/** 校验 MCP 服务端声明（`mcp-server.json`，消费方按 transport 连） */
+export function validateMcpServerJson(json: string): ValidateOutcome {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json) as unknown;
+  } catch (error) {
+    return { ok: false, kind: 'mcp-server', errors: [`JSON 解析失败：${error instanceof Error ? error.message : String(error)}`] };
+  }
+  const parsed = McpServerConfigSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, kind: 'mcp-server', errors: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`) };
+  }
+  const config = parsed.data;
+  // 契约层为了两种 transport 共用一份 schema 把两个字段都设成可选；
+  // 「可解析」不等于「可连接」——连不上时用户只会看到超时，所以这里按 transport 卡死。
+  if (config.transport === 'stdio' && config.command === undefined) {
+    return { ok: false, kind: 'mcp-server', errors: ['transport=stdio 必须提供 command（服务端启动命令）'] };
+  }
+  if (config.transport === 'streamable-http' && config.endpoint === undefined) {
+    return { ok: false, kind: 'mcp-server', errors: ['transport=streamable-http 必须提供 endpoint（http(s) URL）'] };
+  }
+  const warnings: string[] = [];
+  if (config.command !== undefined && config.endpoint !== undefined) {
+    warnings.push('同时声明 command 与 endpoint：宿主按 transport 取用，另一个会被忽略');
+  }
+  return { ok: true, kind: 'mcp-server', manifest: config, warnings };
+}
+
+/** 校验模型供应商声明（`provider.json`）；明文 Key 是硬阻断，不是警告 */
+export function validateProviderJson(json: string): ValidateOutcome {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json) as unknown;
+  } catch (error) {
+    return { ok: false, kind: 'provider', errors: [`JSON 解析失败：${error instanceof Error ? error.message : String(error)}`] };
+  }
+  const parsed = ModelProviderConfigSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, kind: 'provider', errors: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`) };
+  }
+  const config = parsed.data;
+  if (config.apiKeyMaskedOrRef === '') {
+    return { ok: false, kind: 'provider', errors: ['apiKeyMaskedOrRef 不能为空：填安全凭据库引用（如 vault:provider/xxx），不要填真实 Key'] };
+  }
+  // 社区模板最容易犯的错：把 Key 直接贴进 JSON。宁可挡回，也不让明文 Key 进仓库。
+  if (/^(sk|sk-ant|xai|AIza)[-_A-Za-z0-9]{12,}$/.test(config.apiKeyMaskedOrRef)) {
+    return { ok: false, kind: 'provider', errors: ['apiKeyMaskedOrRef 疑似明文 API Key：请改填 vault: 引用，真实 Key 只进本机凭据库'] };
+  }
+  const warnings: string[] = [];
+  if (config.variants.length === 0) warnings.push('未声明任何 variants：该供应商无法发起请求');
+  if (config.discoveredModels.length === 0) warnings.push('discoveredModels 为空：请先发现模型或手填 activeModelId');
+  return { ok: true, kind: 'provider', manifest: config, warnings };
+}
+
+/** 校验能力包清单（`capability-pack.json`）；依赖是否真实存在由 packs 解析器判断，不在 SDK 越权 */
+export function validateCapabilityPackJson(json: string): ValidateOutcome {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json) as unknown;
+  } catch (error) {
+    return { ok: false, kind: 'capability-pack', errors: [`JSON 解析失败：${error instanceof Error ? error.message : String(error)}`] };
+  }
+  const parsed = CapabilityPackManifestSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, kind: 'capability-pack', errors: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`) };
+  }
+  const manifest = parsed.data;
+  const warnings: string[] = [];
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(manifest.id)) {
+    warnings.push('id 不是 kebab-case：componentId 的 name 段会与约定不一致');
+  }
+  const entry = manifest.entrypoints;
+  if (entry.navTab === undefined && entry.panel === undefined && entry.skillIds.length === 0) {
+    warnings.push('entrypoints 为空：装好后用户没有明确入口');
+  }
+  return { ok: true, kind: 'capability-pack', manifest, warnings };
+}
+
+/** 文件层：按文件名分派 */
 export function validateFile(path: string): ValidateOutcome {
   if (!existsSync(path)) {
     return { ok: false, kind: 'unknown', errors: [`文件不存在：${path}`] };
@@ -68,12 +159,14 @@ export function validateFile(path: string): ValidateOutcome {
     // 目录 / 二进制 / 权限问题都归 io-error——不抛异常，CLI 才能逐个文件校验后汇总
     return { ok: false, kind: 'unknown', errors: [`读取失败：${error instanceof Error ? error.message : String(error)}`] };
   }
-  if (path.endsWith('SKILL.md')) {
-    const id = path.split('/').at(-2) ?? 'unnamed';
+  const name = basename(path);
+  if (name === 'SKILL.md') {
+    const id = path.split(/[\\/]/).at(-2) ?? 'unnamed';
     return validateSkillMarkdown(content, id);
   }
-  if (path.endsWith('manifest.json')) {
-    return validateManifestJson(content);
-  }
-  return { ok: false, kind: 'unknown', errors: [`无法识别的校验目标：${path}（应为 manifest.json 或 SKILL.md）`] };
+  if (name === 'manifest.json') return validateManifestJson(content);
+  if (name === 'mcp-server.json') return validateMcpServerJson(content);
+  if (name === 'provider.json') return validateProviderJson(content);
+  if (name === 'capability-pack.json') return validateCapabilityPackJson(content);
+  return { ok: false, kind: 'unknown', errors: [`无法识别的校验目标：${path}（应为 manifest.json / SKILL.md / mcp-server.json / provider.json / capability-pack.json）`] };
 }

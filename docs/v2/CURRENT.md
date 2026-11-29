@@ -1,3 +1,5 @@
+> 2026-11-29 16:0x **Capability SDK 补上真实 CLI，ECO-20 DONE（范围收敛）**：文档承诺的 `tools/capability-sdk/src/validate.ts` 实际不存在（空目录），本单补 `pnpm sdk help/validate/init/new`；校验复用 `ecosystem-catalog` 并扩到五类声明（mcp-server / provider / capability-pack，新增 transport 必填与明文 Key 阻断）；`init` + `new` 生成五类模板且逐类当场过校验。`game-mod`/`asset-pack` 无统一契约，显式拒绝不造裸 JSON；市场/签名/迁移指南不做。39 用例、真实 CLI 冒烟、`verify:gate` 8/8。下一步可选：ECO-15 真实氛围观测、ECO-01 prompt 层清理、V2-P1-07（Electron 46 stable）。
+
 > 2026-11-29 15:5x **资产与许可页落地，ECO-06 DONE**：中控台新增只读页（5 包/许可徽标/文件数/体积/包级 SHA-256/完整性），侧栏「能力」组常驻；真机 5 包全 `intact=true`（2624+946+1+115+2 文件、1.85 GiB 量级）、四包 NC 标「仅开发」、原创 voice 标「可商用」；`verify:gate` 8/8。ECO-06 至此闭环（登记 → 校验 → UI）。下一步只剩可选增强：ECO-15 真实氛围观测、ECO-20 `init`/`new-component` 脚手架、ECO-01 prompt 层清理、V2-P1-07（Electron 46 stable）。
 
 > 2026-11-29 15:2x **Skill 管理页落地，ECO-05/14 DONE**：插件页新增技能区（13 个/启停/正文预览/安全阻断禁用），真机 13 行、索引 0→174、正文 608；`verify:gate` 8/8。下一步只剩 ECO-06 资产页与可选增强。
