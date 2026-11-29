@@ -216,6 +216,14 @@ n> 2026-11-28 14:19 V2-P4-01：参考复评确认本仓晨间计划未吃「今�
 
 ---
 
+- **`V2-P1-07`（`PENDING`，owner 2026-11-29 决策「等稳定版再做」）：Electron 46 stable 升级 + safeStorage async 迁移**
+  （背景：内置 Node ≥26 的 Electron 目前只有 46.0.0-alpha.14 / 47 nightly，稳定 latest 仍 45.5.0（Node 24）；
+  升级后 net 才能进入 `--permission` 拦截。alpha 移除同步版 `encryptString/decryptString/isEncryptionAvailable`，
+  需把凭据链 async 化：`provider-vault.ts` 3 处加密调用 + 约 23 处读取链 + 约 10 个测试 mock。
+  **验收**：`permission-model.e2e` net=`DENIED:ERR_ACCESS_DENIED`、fs/child_process 矩阵不变、全量 `verify:gate` 8/8、
+  真机冷启动/钥匙串解密/托盘/透明窗冒烟。**触发条件**：Electron 46 stable 发布。
+  评估与迁移清单见 `docs/v2/evidence/ELECTRON-46-ASYNC-MIGRATION.md`；spike 分支 `feat/electron-node26` 保留不合并）
+
 ## P2：攻略增强、开放生态、完整创作工坊与真实人机联机
 
 - **`V2-P2-01`（`IMPLEMENTED_UNVERIFIED`）：攻略学习闭环增强**（`GameKnowledgeItem` / `GuideProvenance` / `GameRuntimeContext`、`GuideLibrary` 版本与 Mod 兼容检查、`StrategyNotebook` 置信度与反例积累、`LlmPlanner` 实玩回执验真与夜间复盘全通；`verify:gate` 7/7 + 64 专项单测 + Electron 45 E2E 全绿，详见 [P2-guide-learning-verification.md](./evidence/P2-guide-learning-verification.md)；待真实《星露谷》多日实机校验）

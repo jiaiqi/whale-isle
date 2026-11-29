@@ -29,7 +29,11 @@
 
 ---
 
-## 2. net 拦截：Electron 升级到 Node 26+
+## 2. net 拦截：Electron 升级到 Node 26+（owner 决策：**等稳定版**）
+
+> **2026-11-29 owner 拍板：选 A——等 Electron 46 stable 发布后再升级 + 做 async safeStorage 迁移；
+> 不在 alpha 上迁移、不进发行版。** net 继续由 PolicyBroker 审计。后续工单 `V2-P1-07`（PENDING）。
+
 
 **现状**：Electron **45.4.1 = Node 24.22**，其 `--permission` 模型**不覆盖 net**（恶意插件开网时实测 `ECONNREFUSED` ——连接真发起）；系统 Node 26 实测会返回 `ERR_ACCESS_DENIED`。
 插件沙箱的 fs/child_process 已全拦，net 目前由 **PolicyBroker 审计**兜底，并在 `ECO-16` 证据里如实标注。
