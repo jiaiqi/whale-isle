@@ -131,7 +131,9 @@ describe('[E2E-HOST] desktop-host 透明穿透宿主', () => {
       const moved = (await win.evaluate(([x, y]) =>
         (window as unknown as PetStageWindow).petStage.dragTo(x, y), [targetX, targetY],
       )) as [number, number];
-      expect(moved).toEqual([targetX, targetY]);
+      // CI/不同显示缩放会差 1px（窗口坐标取整）；夹具是「夹紧到目标点」，允许 ±1
+      expect(Math.abs(moved[0] - targetX)).toBeLessThanOrEqual(1);
+      expect(Math.abs(moved[1] - targetY)).toBeLessThanOrEqual(1);
       const restoredScreen = await win.evaluate(() => (window as unknown as PetStageWindow).petStage.screenBounds());
       expect(restoredScreen.displayId).toBe(bounds.displayId);
 

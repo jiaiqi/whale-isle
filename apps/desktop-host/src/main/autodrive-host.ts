@@ -357,6 +357,7 @@ export function createAutodriveHost(
     const plannerTimeoutMs = config?.plannerTimeoutMs ?? 30_000;
     llmPlanner = new LlmPlanner({
       allowRuleStandin: config?.allowRuleStandin === true,
+      ...(config?.gatewayFailureGraceMs === undefined ? {} : { gatewayFailureGraceMs: config.gatewayFailureGraceMs }),
       chat: (slot, messages, opts) =>
         plannerGateway.chat(slot as never, messages, {
           maxTokens: opts?.maxTokens,

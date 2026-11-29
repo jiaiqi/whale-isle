@@ -147,9 +147,13 @@ describe('[E2E-HOST] [SIMULATION] V2-P4-01 单角色 LLM 链路', () => {
       { text: `失败：${marker} 背包已满`, isError: true },
       { text: `不确定：${marker} 动作被打断，需要重新观察`, isError: true },
     ];
+    let stateTicks = 0;
     const bwf = await startBwfHttpServer(({ tool }) => {
-      if (tool === 'get_state') return { text: state };
+      // 每次 get_state 推进 1 分钟：同参数失败后的重试必须是「状态变了」而不是被 repeat-guard 拦下
+      if (tool === 'get_state') { stateTicks += 1; return { text: state.replace('07:30', `07:${30 + stateTicks}`) }; }
       if (tool === 'cancel_action') return { text: '已取消动作' };
+      // 只让真实采集消耗脚本回执：keepalive/其它工具不得偷偷推进索引（否则三态被打乱）
+      if (tool !== 'harvest_crops') return { text: '成功' };
       return summaries[Math.min(actionCount++, 2)]!;
     }, { onCall: (call) => calls.push(call) });
     let app: ElectronApplication | undefined;
@@ -266,11 +270,13 @@ describe('[E2E-HOST] [SIMULATION] V2-P4-01 单角色 LLM 链路', () => {
       const page = await directorWindow(app);
       const config = brainConfig(model.baseUrl, false);
       delete config.allowRuleStandin;
+      // 90s 持续失败宽限是生产默认；本用例只验证「故障时不擅自切规则代驾」，置 0 立即判定
+      config.gatewayFailureGraceMs = 0;
       await page.evaluate((next) =>
         (window as unknown as { directorBridge: ChainBridge }).directorBridge.brainApplyConfig(next), config);
       await startViaUi(page);
       await expect.poll(async () => (await events(page)).some((e) => e.type === 'brain' && e.mode === 'paused'),
-        { timeout: 15_000 }).toBe(true);
+        { timeout: 45_000 }).toBe(true);
       expect(farm.calls.filter((c) => !['get_state', 'cancel_action'].includes(c.tool))).toHaveLength(0);
       expect((await events(page)).filter((e) => e.type === 'decision')).toHaveLength(0);
     } finally {

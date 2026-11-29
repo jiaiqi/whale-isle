@@ -65,7 +65,8 @@
             "game_focus",
             "sing_stage",
             "hungry_lazy",
-            "sleep_mute"
+            "sleep_mute",
+            "ambient_pool"
           ]
         },
         "actions": {
@@ -87,7 +88,8 @@
                   "game_focus",
                   "sing_stage",
                   "hungry_lazy",
-                  "sleep_mute"
+                  "sleep_mute",
+                  "ambient_pool"
                 ]
               },
               "clips": {

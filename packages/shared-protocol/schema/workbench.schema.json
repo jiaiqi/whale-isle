@@ -4937,7 +4937,8 @@
         "game_focus",
         "sing_stage",
         "hungry_lazy",
-        "sleep_mute"
+        "sleep_mute",
+        "ambient_pool"
       ]
     },
     "PetAvatarClip": {
@@ -5138,7 +5139,8 @@
             "game_focus",
             "sing_stage",
             "hungry_lazy",
-            "sleep_mute"
+            "sleep_mute",
+            "ambient_pool"
           ]
         },
         "actions": {
@@ -5160,7 +5162,8 @@
                   "game_focus",
                   "sing_stage",
                   "hungry_lazy",
-                  "sleep_mute"
+                  "sleep_mute",
+                  "ambient_pool"
                 ]
               },
               "clips": {
@@ -5838,7 +5841,8 @@
             "game_focus",
             "sing_stage",
             "hungry_lazy",
-            "sleep_mute"
+            "sleep_mute",
+            "ambient_pool"
           ]
         }
       },
@@ -5989,7 +5993,8 @@
             "game_focus",
             "sing_stage",
             "hungry_lazy",
-            "sleep_mute"
+            "sleep_mute",
+            "ambient_pool"
           ]
         }
       },
@@ -6061,7 +6066,8 @@
                   "game_focus",
                   "sing_stage",
                   "hungry_lazy",
-                  "sleep_mute"
+                  "sleep_mute",
+                  "ambient_pool"
                 ]
               }
             },
@@ -6237,7 +6243,8 @@
             "game_focus",
             "sing_stage",
             "hungry_lazy",
-            "sleep_mute"
+            "sleep_mute",
+            "ambient_pool"
           ]
         },
         "emotionTag": {
@@ -6465,7 +6472,8 @@
                   "game_focus",
                   "sing_stage",
                   "hungry_lazy",
-                  "sleep_mute"
+                  "sleep_mute",
+                  "ambient_pool"
                 ]
               },
               "emotionTag": {
@@ -10988,6 +10996,11 @@
           "type": "integer",
           "minimum": 100,
           "maximum": 120000
+        },
+        "gatewayFailureGraceMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600000
         }
       },
       "required": [
@@ -11181,7 +11194,8 @@
                   "game_focus",
                   "sing_stage",
                   "hungry_lazy",
-                  "sleep_mute"
+                  "sleep_mute",
+                  "ambient_pool"
                 ]
               },
               "clipIds": {
@@ -11656,7 +11670,8 @@
             "game_focus",
             "sing_stage",
             "hungry_lazy",
-            "sleep_mute"
+            "sleep_mute",
+            "ambient_pool"
           ]
         },
         "durationMs": {

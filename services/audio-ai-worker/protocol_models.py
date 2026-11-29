@@ -1694,6 +1694,7 @@ class PetActionState(StrEnum):
     sing_stage = 'sing_stage'
     hungry_lazy = 'hungry_lazy'
     sleep_mute = 'sleep_mute'
+    ambient_pool = 'ambient_pool'
 
 
 class Sprite(BaseModel):
@@ -1787,6 +1788,7 @@ class DefaultAction(StrEnum):
     sing_stage = 'sing_stage'
     hungry_lazy = 'hungry_lazy'
     sleep_mute = 'sleep_mute'
+    ambient_pool = 'ambient_pool'
 
 
 class ActionState(StrEnum):
@@ -1801,6 +1803,7 @@ class ActionState(StrEnum):
     sing_stage = 'sing_stage'
     hungry_lazy = 'hungry_lazy'
     sleep_mute = 'sleep_mute'
+    ambient_pool = 'ambient_pool'
 
 
 class MovingItem1Item(RootModel[int]):
@@ -4015,6 +4018,7 @@ class BrainRuntimeConfig(BaseModel):
     providers: Annotated[list[Provider] | None, Field(validate_default=True)] = []
     allowRuleStandin: bool | None = None
     plannerTimeoutMs: Annotated[int | None, Field(ge=100, le=120000)] = None
+    gatewayFailureGraceMs: Annotated[int | None, Field(ge=0, le=600000)] = None
 
 
 class Level(StrEnum):
@@ -4080,6 +4084,7 @@ class Slot1(StrEnum):
     sing_stage = 'sing_stage'
     hungry_lazy = 'hungry_lazy'
     sleep_mute = 'sleep_mute'
+    ambient_pool = 'ambient_pool'
 
 
 class Slot(BaseModel):

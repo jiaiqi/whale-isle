@@ -936,6 +936,8 @@ export const BrainRuntimeConfigSchema = z.object({
   allowRuleStandin: z.boolean().optional(),
   /** 单次游戏规划请求超时（毫秒）；省略时宿主采用 30 秒。 */
   plannerTimeoutMs: z.number().int().min(100).max(120_000).optional(),
+  /** 网关失败「持续多久」才安全暂停（默认 90s；0 表示立即，测试/演示用） */
+  gatewayFailureGraceMs: z.number().int().min(0).max(600_000).optional(),
 });
 export type BrainRuntimeConfig = z.infer<typeof BrainRuntimeConfigSchema>;
 
