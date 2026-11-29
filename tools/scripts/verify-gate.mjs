@@ -6,6 +6,9 @@
  *   Gate 1 类型与边界    ✅ tsc -b + dependency-cruiser（T-M0-01）+ Python ruff/mypy（T-M0-02）
  *   Gate 1 打包护栏      ✅ desktop-host build（2026-11-27 owner 批准）：分支曾整整一天打不出 director 包
  *                        （渲染层经包桶拖进 node:*），本地跑旧 dist 掩盖，gate 不含 build 就静默通过
+ *   Gate 1 死代码检查    ✅ tools/scripts/dead-code-scan.mjs（V2-P2-11AA 接入）：AGENTS.md §3.3 把
+ *                        「死代码检查」写进 Gate 1 职责，此前从未接线。存量由 dead-code-baseline.json
+ *                        逐条豁免，**新增即阻断**（口径：运行时导出 + 全仓标识符 ≤1 次 + 非测试文件）
  *   Gate 2 许可证与密钥  ✅ 台账校验 + 密钥泄漏/禁源痕迹扫描；T-M6-29 增补依赖漏洞
  *                        （pnpm audit high，离线/超时 SKIP）与 DST Lua 语法（luac -p，缺 luac SKIP）
  *   Gate 3 确定性单测    ✅ vitest（TS 契约单测）+ pytest（Python 夹具回放）（T-M0-02 接线；
@@ -160,6 +163,47 @@ if (build.error) {
   gate('Gate 1 打包护栏', 'FAIL', truncate(`${build.stdout}\n${build.stderr}`, 20));
 } else {
   gate('Gate 1 打包护栏', 'PASS', 'desktop-host build：main / preload / pet-stage / director 四入口打包通过');
+}
+
+// ---- Gate 1 补充：死代码检查（V2-P2-11AA 接入；AGENTS.md §3.3 明写要有，此前从未接线） ----
+// 口径：只看运行时导出（function/const/class/enum），全仓标识符出现次数 ≤1 且不在测试文件 → 疑似死导出。
+// 存量由 tools/scripts/dead-code-baseline.json 逐条豁免；**新增即阻断**（阻断阈值 = 0）。
+const deadScan = run(
+  'node',
+  [
+    join(ROOT, 'tools', 'scripts', 'dead-code-scan.mjs'),
+    '--json',
+    '--baseline',
+    join(ROOT, 'tools', 'scripts', 'dead-code-baseline.json'),
+  ],
+  { cwd: ROOT, encoding: 'utf8' },
+);
+if (deadScan.error) {
+  gate('Gate 1 死代码检查', 'FAIL', `无法启动 dead-code-scan.mjs：${deadScan.error.message}`);
+} else {
+  let deadParsed = null;
+  try {
+    deadParsed = JSON.parse(deadScan.stdout ?? '');
+  } catch {
+    deadParsed = null;
+  }
+  if (deadParsed === null) {
+    gate('Gate 1 死代码检查', 'FAIL', truncate(`${deadScan.stdout ?? ''}\n${deadScan.stderr ?? ''}`));
+  } else if (deadScan.status !== 0) {
+    const deadList = (deadParsed.dead ?? []).map((d) => `  ${d.file}:${d.line}  ${d.name}`).join('\n');
+    gate(
+      'Gate 1 死代码检查',
+      'FAIL',
+      `新增疑似死导出 ${deadParsed.reported} 处（基线豁免 ${deadParsed.exempted} 处）：\n${deadList}\n`
+        + '处置：确有消费方 → 补上引用；确属死代码 → 删掉；确需保留 → 在 tools/scripts/dead-code-baseline.json 登记并写明理由',
+    );
+  } else {
+    gate(
+      'Gate 1 死代码检查',
+      'PASS',
+      `全仓疑似死导出 ${deadParsed.total} 处（基线豁免 ${deadParsed.exempted} 处）；新增 ${deadParsed.reported} 处（阻断阈值 0）`,
+    );
+  }
 }
 
 // ---- Gate 2：许可证台账 + 密钥/禁源扫描（T-M0-04 起委托 tools/mock-harness 独立扫描器） ----

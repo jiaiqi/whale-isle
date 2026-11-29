@@ -34,14 +34,22 @@ export const TIME_SLOTS: ReadonlyArray<{ key: GreetingSlot; startHour: number; e
   { key: 'greet_dawn', startHour: 2, endHour: 5, label: '凌晨' },
 ];
 
+/**
+ * 当前小时落在哪个时段。
+ *
+ * ★ 边界只认 `TIME_SLOTS` 这一张表（跨午夜时段按 `startHour > endHour` 判定）——
+ *   此前这里另写了一份 if 链，与表里的 5/11/14/18/23/2 边界重复；只改一处会静默错判时段。
+ */
 export function timeSlotFor(hour: number): GreetingSlot {
   const normalized = Number.isFinite(hour) ? Math.floor(hour) : 0;
-  if (normalized >= 23 || normalized < 2) return 'greet_night';
-  if (normalized < 5) return 'greet_dawn';
-  if (normalized < 11) return 'greet_morning';
-  if (normalized < 14) return 'greet_noon';
-  if (normalized < 18) return 'greet_afternoon';
-  return 'greet_evening';
+  for (const slot of TIME_SLOTS) {
+    const wrapped = slot.startHour > slot.endHour;
+    const inside = wrapped
+      ? normalized >= slot.startHour || normalized < slot.endHour
+      : normalized >= slot.startHour && normalized < slot.endHour;
+    if (inside) return slot.key;
+  }
+  return 'greet_night';
 }
 
 /** 首见候选顺序：今天的节日（多个依次）→ 当前时段。 */

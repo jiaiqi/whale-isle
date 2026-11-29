@@ -16,8 +16,7 @@
  *    `MediaManualImportRequestSchema` 形状，填完即可喂给 V2-P2-11H 的手动导入管线。
  * 5. **本模块是纯函数 + 一个落盘函数**：不读配置、不联网、不调平台。
  */
-import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
   GEMINI_ASTRAL_ANCHOR,
@@ -662,7 +661,3 @@ export function writeExportBundle(
   return { files: written, copiedRefs };
 }
 
-/** 计算文件 sha256（导出包自检用）。 */
-export function sha256OfFile(filePath: string): string {
-  return createHash('sha256').update(readFileSync(filePath)).digest('hex');
-}

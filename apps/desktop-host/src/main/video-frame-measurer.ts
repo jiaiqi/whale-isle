@@ -17,21 +17,11 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   analyzeRawAlpha,
-  extractFrameRGBA,
   rescaleFrameStatsToSource,
   type VideoFrameMeasurer,
   type VideoFrameStats,
 } from './video-pipeline';
 
-/** L1：ffmpeg 抽帧（抠像后中间帧有效；对 VP9-Alpha WebM **无效**）。 */
-export function createFfmpegFrameMeasurer(): VideoFrameMeasurer {
-  return {
-    async measure(videoPath: string, atSeconds: number): Promise<VideoFrameStats> {
-      const { raw, width, height } = extractFrameRGBA(videoPath, atSeconds);
-      return analyzeRawAlpha(raw, width, height);
-    },
-  };
-}
 
 /** 测量页（Chromium 内执行）：解码视频 → seek → drawImage → 取回 RGBA 像素。 */
 const MEASURE_PAGE_HTML = `<!doctype html>
@@ -166,20 +156,3 @@ export class ChromiumFrameMeasurer implements VideoFrameMeasurer {
   }
 }
 
-/**
- * 创建 Chromium 抽帧器；Electron 不可用时按 `required` 决定抛错还是返回 null。
- *
- * 返回 null 时调用方必须降级到 L1 并在报告里如实标注 alphaSource。
- */
-export async function createChromiumFrameMeasurer(
-  options: ChromiumMeasurerOptions = {},
-): Promise<ChromiumFrameMeasurer | null> {
-  try {
-    const measurer = new ChromiumFrameMeasurer(options);
-    await measurer.ensureWindow();
-    return measurer;
-  } catch (error) {
-    if (options.required === true) throw error;
-    return null;
-  }
-}

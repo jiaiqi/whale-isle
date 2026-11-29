@@ -502,9 +502,8 @@ export type MimoBuiltinVoice = (typeof MIMO_TTS_BUILTIN_VOICES)[number];
 export const MIMO_TTS_SINGING_PREFIXES = ['(唱歌)', '(sing)', '(singing)'] as const;
 export const MIMO_TTS_SINGING_PREFIX = MIMO_TTS_SINGING_PREFIXES[0];
 
-/** 抽样率与流式格式：流式只支持 pcm16（24 kHz / 16-bit LE / 单声道），非流式用 wav */
+/** 抽样率（24 kHz）；流式官方要求 pcm16，但适配器当前只做非流式 wav，故不提供流式格式常量 */
 export const MIMO_TTS_SAMPLE_RATE = 24_000;
-export const MIMO_TTS_STREAMING_FORMAT = 'pcm16';
 
 /**
  * 认证头：官方 curl 示例用 `--header "api-key: $MIMO_API_KEY"`。

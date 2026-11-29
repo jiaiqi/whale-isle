@@ -614,7 +614,3 @@ function readdirSyncSafeRead(path: string): string {
   return readFileSync(path, 'utf8');
 }
 
-/** 供启动诊断：pet-packs 根目录在不在（不在时资产域的五个包会如实报缺失） */
-export function petPacksRootPresent(root: string): boolean {
-  return existsSync(join(root, 'aboutme-pets'));
-}

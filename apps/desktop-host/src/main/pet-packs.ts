@@ -665,7 +665,3 @@ export function registerPetPacksIpc(options: { packsRoot: string }): void {
   ipcMain.handle('pet:crosspet-lines', (_event, characterId: string) => crossPetLinesOf(options.packsRoot, String(characterId ?? '')));
 }
 
-/** 角色 id → 随包 manifest；供 character-registry 合并（无该角色返回 undefined）。 */
-export function bundledManifestOf(packsRoot: string, characterId: string): PetAvatarManifest | undefined {
-  return readBundledAboutmePacks(packsRoot).manifests.get(characterId);
-}

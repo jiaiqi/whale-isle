@@ -21,7 +21,6 @@ import {
   type StardewLanguageCode,
   type StardewLaunchErrorCode,
   type StardewLaunchOptions,
-  type StardewLaunchState,
   type StardewLaunchStatus,
   type StardewLaunchStrategy,
   type StardewNewSaveConfig,
@@ -1213,12 +1212,3 @@ export function createFakeStardewLauncher(
   };
 }
 
-/** 供 UI/文档复用的状态中文名（未知状态原样返回，不臆造）。 */
-export const STARDEW_LAUNCH_STATE_LABEL: Record<StardewLaunchState, string> = {
-  not_installed: '未安装',
-  launching: '正在启动',
-  waiting_mcp: '等待游戏就绪',
-  ready: '已就绪',
-  timeout: '等待超时',
-  failed: '启动失败',
-};

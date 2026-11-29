@@ -54,7 +54,8 @@ export function estimateDataUriBase64Bytes(rawBytes: number, mime = 'audio/wav')
  * 离线档的体感代价（item 10 本机实测，Apple Silicon / CosyVoice2-0.5B，n=150）。
  * 证据：`docs/v2/evidence/TTS-local-engine-benchmark-verification.md`。
  *
- * UI 必须直接引用 `OFFLINE_TIER_COST_TEXT`，不许各处自己另写一套数字。
+ * ★ 这是**唯一**的数字来源：`OFFLINE_TIER_COST_TEXT` 由它推导，UI 与文档只引用推导结果，
+ *   不许各处自己另写一套数字。
  */
 export const OFFLINE_TIER_COST = {
   /** 一句话（约 7 秒音频）从提交到整句出声 */
@@ -65,8 +66,11 @@ export const OFFLINE_TIER_COST = {
   coldStartFirstSentenceMs: 30_000,
 } as const;
 
-/** UI 与文档共用的离线档代价文案（原文固定，禁止改写数字） */
-export const OFFLINE_TIER_COST_TEXT = '一句话等 16–43 秒 / 首包 10–35 秒 / 冷启动首句 30 秒';
+/** UI 与文档共用的离线档代价文案（由 `OFFLINE_TIER_COST` 推导，原文固定，禁止改写数字） */
+export const OFFLINE_TIER_COST_TEXT =
+  `一句话等 ${OFFLINE_TIER_COST.perSentenceMs.min / 1000}–${OFFLINE_TIER_COST.perSentenceMs.max / 1000} 秒`
+  + ` / 首包 ${OFFLINE_TIER_COST.firstPacketMs.min / 1000}–${OFFLINE_TIER_COST.firstPacketMs.max / 1000} 秒`
+  + ` / 冷启动首句 ${OFFLINE_TIER_COST.coldStartFirstSentenceMs / 1000} 秒`;
 
 /**
  * 默认档（商业 API）用哪一家：**用户显式选择**，不许靠「有没有配置 Key」隐式决定。

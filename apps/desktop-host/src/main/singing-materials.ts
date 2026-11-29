@@ -438,7 +438,3 @@ export function createSingingMaterialsHost(options: SingingMaterialsHostOptions)
   };
 }
 
-/** 供内核使用的默认素材目录（测试与文档共用同一路径约定） */
-export function defaultSingingMaterialsDir(userDataDir: string): string {
-  return join(userDataDir, 'singing', 'materials');
-}
