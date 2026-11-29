@@ -198,6 +198,23 @@ describe('[E2E-HOST] V2-P2-12A pose-live 分层 2D 原型', () => {
       const closedShot = join(artifactsDir, 'v2-p2-12a-pose-live-sleep.png');
       await pet.screenshot({ path: closedShot, omitBackground: true });
       evidence.screenshotSleep = closedShot;
+      // ★ owner 二次验收：「右眼没盖住」——两眼贴片都必须完整覆盖各自眼盒（lash 压扁前的 offset* 布局盒）
+      const bothEyes = await pet.evaluate(() => ['0', '1'].map((i) => {
+        const lid = document.querySelector(`[data-live-layer="lid:${i}"]`) as HTMLElement;
+        const lash = document.querySelector(`[data-live-layer="lash:${i}"]`) as HTMLElement;
+        const lb = lid.getBoundingClientRect();
+        const lashTop = lash.getBoundingClientRect().y + lash.getBoundingClientRect().height - lash.offsetHeight; // 压扁前的眼盒顶
+        return { i, lid: { x: lb.x, y: lb.y, w: lb.width, h: lb.height }, box: { x: lash.getBoundingClientRect().x, y: lashTop, w: lash.offsetWidth, h: lash.offsetHeight }, op: lid.style.opacity, radius: lid.style.borderRadius };
+      }));
+      evidence.closedEyes = bothEyes;
+      for (const eye of bothEyes) {
+        expect(eye.op).toBe('1');
+        expect(eye.radius).toBe(''); // 无圆角（椭圆经 3× 拉伸会让眼盒上下沿露出）
+        expect(Math.abs(eye.lid.x - eye.box.x)).toBeLessThan(1.5);
+        expect(Math.abs(eye.lid.y - eye.box.y)).toBeLessThan(1.5);
+        expect(Math.abs(eye.lid.w - eye.box.w)).toBeLessThan(1.5);
+        expect(Math.abs(eye.lid.h - eye.box.h)).toBeLessThan(1.5);
+      }
       await pet.evaluate(() =>
         (window as unknown as { __petStageTest?: { playAction: (a: string) => void } }).__petStageTest!.playAction('idle'));
       await pet.waitForFunction(() => {
@@ -256,6 +273,33 @@ describe('[E2E-HOST] V2-P2-12A pose-live 分层 2D 原型', () => {
       evidence.contextMenuCalls = ctxCalls;
       expect(ctxCalls.length).toBeGreaterThanOrEqual(1);
       expect(ctxCalls[0]?.alpha ?? 0).toBeGreaterThan(0); // 实心像素判定（首版探针恒 0 → 永远穿透）
+
+      // ── ③c 气泡锚点随角色（owner 二次验收：「气泡位置不对」——全身立绘沿用 webm 的 0.34 会浮到头顶上一个头高）──
+      await pet.evaluate(() =>
+        (window as unknown as { __petStageTest?: { showBubble: (k: string, t: string, o?: unknown) => void } }).__petStageTest!.showBubble('dialog', '嘿嘿，被摸头啦～', { mood: 'happy' }));
+      await pet.waitForTimeout(500);
+      const bubbleGeo = await pet.evaluate(() => {
+        const bubble = document.querySelector('.pet-bubble--dialog')?.getBoundingClientRect();
+        const head = document.querySelector('[data-live-layer="head"]')?.getBoundingClientRect();
+        const base = document.querySelector('[data-live-layer="base"]')?.getBoundingClientRect();
+        return bubble && head && base ? { bubble: { top: bubble.top, bottom: bubble.bottom, h: bubble.height }, headTop: head.top, baseTop: base.top, baseH: base.height } : null;
+      });
+      expect(bubbleGeo).not.toBeNull();
+      evidence.bubbleAnchor = bubbleGeo;
+      // 头顶（头层顶 = 猫耳尖）在 base.top + ~2%；气泡底边应在头顶上方一个气泡高之内（顶部候选贴画布顶 + margin）
+      const headTop = bubbleGeo?.headTop ?? 0;
+      const bubbleBottom = bubbleGeo?.bubble.bottom ?? 0;
+      const bubbleH = bubbleGeo?.bubble.h ?? 0;
+      expect(bubbleBottom).toBeLessThanOrEqual(headTop + bubbleH + 10);
+      // 对照：webm 默认锚点 0.34 → 底边应在 base.top + 0.34×baseH ≈ 头顶下方一个头高（脸的位置）——小星不走这条
+      const webmAnchorY = (bubbleGeo?.baseTop ?? 0) + 0.34 * (bubbleGeo?.baseH ?? 0);
+      expect(Math.abs(bubbleBottom - webmAnchorY)).toBeGreaterThan(20);
+      const bubbleShot = join(artifactsDir, 'v2-p2-12a-pose-live-bubble.png');
+      await pet.screenshot({ path: bubbleShot, omitBackground: true });
+      evidence.screenshotBubble = bubbleShot;
+      await pet.evaluate(() =>
+        (window as unknown as { __petStageTest?: { hideBubbles: () => void } }).__petStageTest!.hideBubbles());
+      await pet.waitForTimeout(300);
 
       // ── ④ 性能对照：pose-live ─
       //   交互/截图后静息 2.5s 再采样（与小鲸基线同为稳态；ps %cpu 为衰减均值，刚拖完窗口会把 Renderer CPU 拉高）

@@ -1,6 +1,6 @@
 # V2-P2-12A — 分层 2D 原型（第一刀）：单图程序动画验证 pose-live 渲染路线
 
-- **状态**：`IMPLEMENTED_UNVERIFIED`（代码/单测/E2E-HOST 完成；**第一刀 owner 目视验收反馈「不自然 + 鼠标无反应」已定位修复并经 E2E 实证，待 owner 二次目视验收**，未达 DONE）
+- **状态**：`IMPLEMENTED_UNVERIFIED`（代码/单测/E2E-HOST 完成；**两轮 owner 目视反馈（不自然+鼠标无反应 / 闭眼+气泡）均已定位修复并经 E2E 实证，待 owner 三次目视验收**，未达 DONE）
 - **开发位置**：独立 worktree `/Users/jiaqi/Documents/vibe/ai-vtuber-workbench-layered2d-p1`（分支 `feat/whale-isle-v2-12a-layered2d-proto`，基线 `fa38009`），验证通过等 owner 验收后合回
 - **日期**：2026-11-29
 - **上游**：Owner 批准的《仅依赖生图模型的实时二维桌宠动画技术研究》立项（「用独立 worktree 走第一刀最小原型」）
@@ -29,7 +29,7 @@
 | # | 文件 | 内容 |
 | --- | --- | --- |
 | 1 | `packages/shared-protocol/src/live-puppet.ts`（新） | LivePuppetRegion/Layer/BlinkZone（含 lidRegion）/Breath/State/Config 六契约 |
-| 2 | `packages/shared-protocol/src/index.ts` | `PetRendererTypeSchema += 'pose-live'`；manifest 加 `livePuppet` optional + superRefine；re-export |
+| 2 | `packages/shared-protocol/src/index.ts` | `PetRendererTypeSchema += 'pose-live'`；manifest 加 `livePuppet` optional + superRefine；**`bubbleAnchor?: { headYRatio }`（二次修复：气泡锚点随角色）**；re-export |
 | 3 | `packages/shared-protocol/src/registry.ts` | 登记 6 条契约（编号 148–153） |
 | 4 | `packages/pet-renderer/src/pose-live.ts`（新） | PoseLiveRenderer：分层几何（contain-fit 单点 `geometryOf`）、呼吸/眨眼/视差/Q 弹帧循环、`applyDisplayBox`（petScale 联动）、诚实空 `onEnded` |
 | 5 | `packages/pet-renderer/src/index.ts` | barrel 导出 |
@@ -37,7 +37,7 @@
 | 7 | `apps/desktop-host/src/main/character-registry.ts` | BUILTIN_CHARACTERS 加 `gemini-astral-proto`（builtin 第二角色） |
 | 8 | `apps/desktop-host/src/main/character-persona.ts` | PERSONA_PRESETS 加同名「小星（双子星灵）」人设与鱼类雷区（与 aboutme-kimi 撞名系有意：同一角色两条渲染路线共用人设） |
 
-资产：`packages/pet-renderer/assets/gemini-astral/{gemini-astral-anchor-live.png, manifest-proto.json}`（随 build 拷入 pet-stage/assets）。测试：`pose-live.spec.ts`（16 例）、`e2e/pose-live-proto.e2e.spec.ts`（1 例，含真实指针交互）。
+资产：`packages/pet-renderer/assets/gemini-astral/{gemini-astral-anchor-live.png, manifest-proto.json}`（随 build 拷入 pet-stage/assets）。测试：`pose-live.spec.ts`（17 例）、`e2e/pose-live-proto.e2e.spec.ts`（1 例，含真实指针交互 + 闭眼覆盖 + 气泡锚点）。
 
 ## 5. 验证证据（全部真实执行）
 
@@ -70,6 +70,19 @@ Owner 目视验收第一刀后反馈两点：**「感觉不太自然」**、**�
 **取证踩坑**：⑥ Chromium `mask-composite: intersect` 实际 computed 为 `source-in, source-in`，双线性渐变 mask 行为不符预期；⑦ `apply_patch` 失败时工具在 `src/.zwork/artifacts/<hash>/` 留下源文件副本，被 `coverage.include` 当作 0 覆盖源文件统计 → Gate 3 虚报 89.2%，清理后真实值 90.11%；⑧ 截图坐标不要手算（DPR/contain 偏移/窗口位置三重叠加极易错），一律从 DOM `getBoundingClientRect()` 取。
 
 **仍待 owner 目视验收**：闭眼观感（皮肤贴片是否自然、闭眼线位置）、视差幅度是否舒适、呼吸可感知度。
+
+### 5c. Owner 二次验收反馈与修复（2026-11-30）
+
+Owner 二次目视反馈两点：**「闭眼有问题」**（截图：左眼一块白斑、右眼仍睁着）、**「气泡位置也不对」**（气泡浮在猫耳上方约一个头高）。
+
+| 症状 | 根因 | 修复 |
+| --- | --- | --- |
+| 右眼没盖住、左眼只盖上半（「独眼龙」） | ① 眼睑贴片加了 `border-radius: 46% / 52%` 椭圆——切片元素本身只有 ~6px 高，椭圆再经 `scale(≈2, ≈3)` 拉伸后上下边缘变成大弧 → 眼盒上下沿露出（眉毛带 + 虹膜下半可见）；② 眼盒右沿没含外眼角睫毛（右眼外眼角在源 x≈610，眼盒右沿 600） | 去圆角（纯皮肤矩形与眼周同色，直边不可见）；眼盒外扩：左 (286,396,146,94) / 右 (444,386,170,96) |
+| 气泡浮在头顶上一个头高 | 气泡锚点 `headYRatio: 0.34` 是 **a867b18 气泡系统重设计时为 webm 角色硬编码的全局值**，从未按角色区分；小星全身立绘头顶在画布 ~2%，0.34 落在脸中部 → 气泡被推到 y≈50–88 | **契约先行**：`PetAvatarManifest.bubbleAnchor?: { headYRatio: 0.05–0.65 }`（gen:contracts 导出）；渲染层 `syncBubbleContext` 读 `renderer.manifest?.bubbleAnchor?.headYRatio ?? 0.34`（webm 不填兼容）；小星 manifest 设 **0.12**。实测气泡顶到画布顶 margin（y 6–44），底边距猫耳尖 ≈ 40px = 气泡自身高度 + 尾巴，已无「浮高」 |
+
+**实证**：`pose-live.spec` **17/17**（+bubbleAnchor 契约范围用例）；E2E 新增断言：**两眼贴片矩形与各自眼盒（lash offset* 布局盒）四边误差 <1.5px、贴片无圆角**；**气泡底边 ≤ 头顶 + 气泡高 + 10**，且与 webm 默认锚点 0.34 的落点相距 >20px（证明确实走了角色锚点）。E2E 截图 `artifacts/v2-p2-12a-pose-live-{sleep,bubble}.png`。
+
+**诚实边界**：闭眼仍是「肤色矩形贴片 + 睫线压缩」——零素材路线的本质上限，贴片比眼周略亮、边缘可见；要自然闭眼必须分层 rig 自带眼睑图层（第二刀）。
 
 ## 6. 诚实边界与待真机/人工验收项（IMPLEMENTED_UNVERIFIED 原因）
 

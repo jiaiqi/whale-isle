@@ -6024,6 +6024,20 @@
             "layers"
           ],
           "additionalProperties": false
+        },
+        "bubbleAnchor": {
+          "type": "object",
+          "properties": {
+            "headYRatio": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 0.65
+            }
+          },
+          "required": [
+            "headYRatio"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [

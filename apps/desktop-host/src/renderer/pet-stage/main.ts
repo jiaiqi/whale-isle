@@ -219,8 +219,10 @@ function syncBubbleContext(): void {
       height: 30,
     });
   }
+  // V2-P2-12A：锚点随角色 manifest（全身立绘头顶贴近画布顶；webm 角色不填 → 0.34 兼容）
+  const headYRatio = renderer.manifest?.bubbleAnchor?.headYRatio ?? 0.34;
   widgets.setContext({
-    anchor: { xRatio: 0.5, headYRatio: 0.34, facing: bubbleFacing },
+    anchor: { xRatio: 0.5, headYRatio, facing: bubbleFacing },
     edgeHint: bubbleEdgeHint,
     occupied,
     fontScale: bubbleFontScale,

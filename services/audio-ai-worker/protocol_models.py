@@ -2113,6 +2113,13 @@ class LivePuppet(BaseModel):
     calibrationNote: str | None = ''
 
 
+class BubbleAnchor(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    headYRatio: Annotated[float, Field(ge=0.05, le=0.65)]
+
+
 class PetAvatarManifest(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -2132,6 +2139,7 @@ class PetAvatarManifest(BaseModel):
     ] = []
     scripts: Annotated[list[Script] | None, Field(validate_default=True)] = []
     livePuppet: LivePuppet | None = None
+    bubbleAnchor: BubbleAnchor | None = None
 
 
 class SourceModule(StrEnum):

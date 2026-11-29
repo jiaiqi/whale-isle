@@ -310,7 +310,8 @@ export class PoseLiveRenderer implements PetAvatarRenderer {
     }
     return {
       ...this.cropStyle(g, url, lidRegion, frame, {}),
-      borderRadius: '46% / 52%',
+      // ★ 不加圆角/遮罩：切片元素本身只有几 px 高，46%/52% 椭圆再经 scale 拉伸 3× 后上下边缘变成大弧
+      //   → 眼盒上下沿露出（owner 二次验收截图：眉毛带 + 虹膜下半可见）。纯皮肤矩形与眼周同色，直边不可见。
       transformOrigin: '50% 0%', // 顶边中心：scale 不改变顶边落点
       transition: LASH_TRANSITION,
       transform: lidTransform(eye, lidRegion, g.scale, 0),

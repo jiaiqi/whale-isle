@@ -825,6 +825,11 @@ export const PetAvatarManifestSchema = z.object({
    * 其余 renderer 不消费本字段；形状见 ./live-puppet.ts（呼吸/眨眼/指针视差/逐状态参数）。
    */
   livePuppet: LivePuppetConfigSchema.optional(),
+  /**
+   * V2-P2-12A：气泡锚点（归一化到 manifest 画布）。全身立绘（pose-skin / pose-live）头顶贴近画布顶部，
+   * 沿用 webm 角色的 0.34 会让气泡浮在头顶上方一个头高；不填则按 webm 默认 0.34。
+   */
+  bubbleAnchor: z.object({ headYRatio: z.number().min(0.05).max(0.65) }).optional(),
 })
   .superRefine((value, ctx) => {
     if (value.renderer === 'pose-live' && value.livePuppet === undefined) {

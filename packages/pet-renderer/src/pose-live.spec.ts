@@ -185,7 +185,7 @@ describe('PoseLiveRenderer（V2-P2-12A 分层 2D 原型）', () => {
     expect(num(st(lid, 'width'))).toBeCloseTo(114 * SCALE, 2);
     expect(num(st(lid, 'height'))).toBeCloseTo(80 * SCALE, 2);
     expect(st(lid, 'transformOrigin')).toBe('50% 0%'); // 从上往下落下
-    expect(st(lid, 'borderRadius')).toBe('46% / 52%'); // 椭圆圆角去矩形感
+    expect(st(lid, 'borderRadius')).toBe(''); // ★ 无圆角：几 px 高的切片加椭圆再拉伸 3× 会让眼盒上下沿露出
     // 睁眼：translateY(-(376-296)*SCALE) scaleY(0) → 贴片收在眼盒顶边
     const lidTf = /translate\(([-0-9.]+)px, ([-0-9.]+)px\) scale\(([0-9.]+), ([0-9.]+)\)/.exec(st(lid, 'transform'));
     expect(lidTf).not.toBeNull();
@@ -325,6 +325,14 @@ describe('PoseLiveRenderer（V2-P2-12A 分层 2D 原型）', () => {
     const raw: Record<string, unknown> = { ...MANIFEST };
     delete raw.livePuppet;
     expect(PetAvatarManifestSchema.safeParse(raw).success).toBe(false);
+  });
+
+  it('契约：bubbleAnchor.headYRatio 可选，范围 [0.05, 0.65]（全身立绘头顶贴近画布顶，webm 不填默认 0.34）', () => {
+    const withAnchor = PetAvatarManifestSchema.parse({ ...structuredClone(MANIFEST), bubbleAnchor: { headYRatio: 0.12 } });
+    expect(withAnchor.bubbleAnchor?.headYRatio).toBe(0.12);
+    expect(PetAvatarManifestSchema.parse(structuredClone(MANIFEST)).bubbleAnchor).toBeUndefined();
+    expect(PetAvatarManifestSchema.safeParse({ ...structuredClone(MANIFEST), bubbleAnchor: { headYRatio: 0.01 } }).success).toBe(false);
+    expect(PetAvatarManifestSchema.safeParse({ ...structuredClone(MANIFEST), bubbleAnchor: { headYRatio: 0.9 } }).success).toBe(false);
   });
 });
 
