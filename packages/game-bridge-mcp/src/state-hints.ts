@@ -1121,7 +1121,21 @@ export function extractEnvironmentHints(
   // ⚠️ 这是同一个老问题（提示被预算挤掉）的**第三次**复发，
   // 但这次暴露了更一般的规律：**mustFacts 内部也要排序**，
   // 「刚刚算出来的数值缺口」比「分类结论」更该优先。
-  const craftShort = /材料不够[，,]\s*([^\n]{0,20}?)\s*需要[：:]\s*([^\n]{1,80}?)[；;]\s*([^\s（(]{1,16})\s*还差\s*(\d+)\s*（要\s*(\d+)[，,]\s*有\s*(\d+)）/.exec(recentReceipts.slice(-10).join('\n'));
+  const craftWindow = recentReceipts.slice(-10).join('\n');
+  const craftShort = /材料不够[，,]\s*([^\n]{0,20}?)\s*需要[：:]\s*([^\n]{1,80}?)[；;]\s*([^\s（(]{1,16})\s*还差\s*(\d+)\s*（要\s*(\d+)[，,]\s*有\s*(\d+)）/.exec(craftWindow);
+
+  // ── 同一配方反复撞、材料数却一次没变 = 根本没去补料 ───────────────────────────
+  // 真机 2026-11-29 第2年春20：craft(宝箱) 14:00 失败「木材 还差 37（要 50，有 13）」，
+  // 15:00 又一次「还差 37（有 13）」，16:40 **再一次**「还差 37（有 13）」——
+  // 三次之间夹着 list_chests(木材)，回执说「背包里有 13 个」，于是又回来 craft。
+  // 提示早就有（下面那条），但它是「缺口说明」，模型可以一直读它、一直不动手。
+  // 真正能打断循环的是**把「数字一次没变」这个事实摆出来**：
+  // 缺口是一个不变的数字，靠 craft/list_chests 是补不上的。
+  const craftHaves = [...craftWindow.matchAll(/还差\s*\d+\s*（要\s*\d+[，,]\s*有\s*(\d+)）/g)].map((m) => m[1]);
+  if (craftHaves.length >= 2 && new Set(craftHaves).size === 1) {
+    mustFacts.unshift(`同一个合成缺口已经撞了 ${craftHaves.length} 次，${craftHaves[0]} 这个数字一次没变：craft / list_chests 都不会让材料变多，只有真去砍树、挖矿、翻箱并 take_items 才会。要么现在就去补料，要么把这条计划项去掉（planUpdate.remove 并写 why）`);
+  }
+
   if (craftShort !== null) {
     const what = String(craftShort[1]).trim();
     const mat = String(craftShort[3]);
@@ -1438,6 +1452,21 @@ export function extractEnvironmentHints(
       // 满箱是硬阻塞，放 urgent 段以免被 240 字预算截断（真机秋10 撞了 4 次）。
       urgent.push(`最近的箱子已满 ${full[1]}/${full[2]} 格：先腾箱（取出或出货）或用 50 木材 craft(Chest)+place_item 添新箱，再往回放`);
     }
+  }
+
+  // 放箱子时「身边 8 格里没有空位」：回执其实已经把正确位置写出来了，模型却常原地再试。
+  // 真机 2026-11-29 第2年春20 16:40：place_item(宝箱) → 「你站在 (40,64)，身边 8 格里没有能放 宝箱
+  // 的空位（5 格放不下，3 格不合摆放规矩，比如：箱子要和农场上已有的箱子放在一起，
+  // (40,63) 离最近的箱子 (63,25) 太远了，挨着它放（旁边留一格走路）。已经摆的机器/箱子最多的一片
+  // 在 (68,12)-(70,18)（11 台）…」。这类回执**自带答案**（去哪一片、要挨着已有箱子、留一格走路）。
+  // ⚠️ 必须用**贪婪**上限：`{0,200}?` 惰性会只匹配到「身边 8 格里没有能放」几个字，
+  //    后面「回执已给出的那一片坐标」就永远抓不到（本条提示第一版正是这么写成半句的）。
+  const placeNoRoom = /身边\s*8\s*格里没有能放[\s\S]{0,200}/.exec(recentReceipts.slice(-6).join('\n'));
+  if (placeNoRoom !== null) {
+    // 回执原文是「…在 (68,12)-(70,18)（11 台）」——只取起始坐标（「在」在「一片在」之后，不能要求紧邻）
+    const area = /(共|一片|最[多大])[^()]{0,6}(\(\d+,\d+\))\s*-\s*\(\d+,\d+\)/.exec(placeNoRoom[0])?.[2]
+      ?? /\(\d+,\d+\)\s*-\s*\(\d+,\d+\)/.exec(placeNoRoom[0])?.[0]?.split('-')[0] ?? '';
+    mustFacts.unshift(`放不下是「位置规矩」不是没材料：箱子要**挨着已有箱子/机器**（旁边还得留一格走路），回执已经指出可放的那一片${area === '' ? '' : `（${area} 附近）`}——先 travel_to/move_to 过去再 place_item，站在原地重试还是同一句`);
   }
 
   // 真机 2026-11-29 冬26 压测：多条持续门槛同时成立时，

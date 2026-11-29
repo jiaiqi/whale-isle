@@ -1551,4 +1551,24 @@ describe('T-M6-69 规则日程解析器', () => {
     expect(hints).toContain('1403g'); // 回执原文里的确定性数字必须带进提示
     expect(hints).toContain('一定还是同一句');
   });
+  it('真机现场：同一合成缺口数字三次没变 → 直说「craft/list_chests 补不上料」', () => {
+    const one = 'FAILED craft: 失败：材料不够，宝箱 需要：木材 x50；木材 还差 37（要 50，有 13）';
+    // 只撞一次不说（可能是正常的第一次失败）
+    expect(extractEnvironmentHints(STATE, 14 * 60, [one])).not.toContain('一次没变');
+    // 撞三次且「有 13」始终不变 → 必须点出来
+    const hints = extractEnvironmentHints(STATE, 16 * 60 + 40, [one, one, one]);
+    expect(hints).toContain('一次没变');
+    expect(hints).toContain('list_chests');
+    expect(hints).toContain('planUpdate.remove');
+    // 反向：数字在变（说明真的在补料）就不该指责它在循环
+    const improved = 'FAILED craft: 失败：材料不够，宝箱 需要：木材 x50；木材 还差 20（要 50，有 30）';
+    expect(extractEnvironmentHints(STATE, 16 * 60 + 40, [one, improved, improved])).not.toContain('一次没变');
+  });
+
+  it('真机现场：place_item「身边没有空位」→ 是位置规矩，回执已给出可放的那一片', () => {
+    const receipts = ['FAILED place_item: 失败：你站在 (40,64)，身边 8 格里没有能放 宝箱 的空位（5 格放不下，3 格不合摆放规矩，比如：箱子要和农场上已有的箱子放在一起，(40,63) 离最近的箱子 (63,25) 太远了，挨着它放（旁边留一格走路）。已经摆的机器/箱子最多的一片在 (68,12)-(70,18)（11 台）'];
+    const hints = extractEnvironmentHints(STATE, 16 * 60 + 40, receipts);
+    expect(hints).toContain('位置规矩');
+    expect(hints).toContain('(68,12)');
+  });
 });
