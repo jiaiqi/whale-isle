@@ -47,9 +47,14 @@
 
 ---
 
-## 3. Envoy：外部安装 + 授权材料
+## 3. Envoy：可选（本地解析器已替代常用场景）
 
-**现状**：`v2KnowledgeSourceStatus` 如实返回 `envoy=unavailable`（未找到 envoy；`~/WhaleIsle/knowledge-materials/owner-authorized` 不存在），PACK 02 组合跑已证明**回退本地攻略仍有 157 单元**、心得本 48 条。
+**2026-11-29 更新**：已自研 **本地材料解析器**（`local-material-source.ts`，完全自写，仅参考 Envoy 的接口/证据定位思想）：
+`.md/.txt` 直读、`.pdf` 走本机 `pdftotext`（poppler）；Envoy 缺失/停用时**自动回退**，状态如实标注当前生效源。
+真机 E2E PASS：无 Envoy 时自写 MD（3 块）与 PDF（2 块、`{kind:'pdf', page:1}` 定位）均成功导入并生成证据链。
+
+**因此 Envoy 变为可选**：只有需要 **更多格式（epub/docx…）或扫描版 OCR** 时才需要安装；不装也能导入 `.md/.txt/.pdf`。
+以下是安装 Envoy 的步骤（可选）。
 
 **需要 owner 提供**
 1. 安装 **Envoy**（Apache-2.0 外部进程；版本与安装方式按官方 release，不经本仓分发）。
