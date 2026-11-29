@@ -1,0 +1,82 @@
+[
+  {
+    "file": "apps/desktop-host/src/main/character-persona.ts",
+    "name": "currentPersonaConfig"
+  },
+  {
+    "file": "apps/desktop-host/src/main/custom-character.ts",
+    "name": "poseFileStat"
+  },
+  {
+    "file": "apps/desktop-host/src/main/ecosystem-host.ts",
+    "name": "petPacksRootPresent"
+  },
+  {
+    "file": "apps/desktop-host/src/main/greeting-schedule.ts",
+    "name": "TIME_SLOTS"
+  },
+  {
+    "file": "apps/desktop-host/src/main/pet-packs.ts",
+    "name": "bundledManifestOf"
+  },
+  {
+    "file": "apps/desktop-host/src/main/pixel-sprite-pipeline.ts",
+    "name": "LEGACY_SPRITE_SHEET_W"
+  },
+  {
+    "file": "apps/desktop-host/src/main/singing-materials.ts",
+    "name": "defaultSingingMaterialsDir"
+  },
+  {
+    "file": "apps/desktop-host/src/main/stardew-launcher.ts",
+    "name": "STARDEW_LAUNCH_STATE_LABEL"
+  },
+  {
+    "file": "apps/desktop-host/src/main/video-frame-measurer.ts",
+    "name": "createFfmpegFrameMeasurer"
+  },
+  {
+    "file": "apps/desktop-host/src/main/video-frame-measurer.ts",
+    "name": "createChromiumFrameMeasurer"
+  },
+  {
+    "file": "apps/desktop-host/src/main/voice-workshop.ts",
+    "name": "MAX_REFERENCE_WAV_BYTES"
+  },
+  {
+    "file": "apps/desktop-host/src/main/xiaoxing-prompt-export.ts",
+    "name": "sha256OfFile"
+  },
+  {
+    "file": "apps/desktop-host/src/renderer/director/shell/page-head.tsx",
+    "name": "PageShell"
+  },
+  {
+    "file": "apps/desktop-host/src/renderer/director/voice-design-lab.tsx",
+    "name": "VoiceDesignLab"
+  },
+  {
+    "file": "apps/desktop-host/src/renderer/director/voice-workshop-panel.tsx",
+    "name": "VoiceWorkshopPanel"
+  },
+  {
+    "file": "packages/shared-protocol/src/knowledge-evidence.ts",
+    "name": "MATERIAL_LICENSE_LABELS_ZH"
+  },
+  {
+    "file": "packages/shared-protocol/src/voice.ts",
+    "name": "OFFLINE_TIER_COST"
+  },
+  {
+    "file": "packages/voice-runtime/src/providers.ts",
+    "name": "MIMO_TTS_STREAMING_FORMAT"
+  },
+  {
+    "file": "packages/voice-runtime/src/song-console.ts",
+    "name": "SONG_CONSOLE_FIRST_SLICE_MS"
+  },
+  {
+    "file": "packages/voice-runtime/src/song-console.ts",
+    "name": "SONG_CONSOLE_STAGE_ORDER"
+  }
+]
