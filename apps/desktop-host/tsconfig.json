@@ -56,6 +56,9 @@
     },
     {
       "path": "../../packages/voice-runtime"
+    },
+    {
+      "path": "../../packages/ecosystem-catalog"
     }
   ]
 }
