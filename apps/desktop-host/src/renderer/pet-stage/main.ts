@@ -10,6 +10,12 @@ import { bubbleTick, createBubbleLifecycle, showBubble, speakerIdle, speechResul
 import { createInteractionState, DIZZY_ACTIONS, dockEdgeFor, headPat, recordShake, setAsleep, settleWorkGrudge, shouldBlockWhileAsleep, shouldEnterPowerSaver, type ShakeContext } from './interaction';
 import { createGlide, createSlingshot, createThrow, velocityFromSamples, type Bounds, type DragSample } from './drag-throw';
 import { poseSamplePoint } from './pose-hit';
+import {
+  MAX_PENDING_PREVIEWS,
+  prunePendingPreviews,
+  resolvePreviewTarget,
+  type PreviewRequest,
+} from './preview-target';
 import { resolveHitZone } from './hit-zones';
 import { createPatrolState, stepPatrol, type PatrolState } from './patrol-controller';
 import type { PetDesktopPrefs } from '@workbench/shared-protocol';
@@ -543,6 +549,20 @@ type PetAvatarManifest = import('@workbench/shared-protocol').PetAvatarManifest;
 type SpriteMeta = import('@workbench/shared-protocol').PetSpriteMeta;
 /** 当前窗口正显示的角色（友谊记分 / pose 台词用）。 */
 let currentCharacterId = petContext.characterId ?? 'blue-whale-maid';
+/**
+ * **当前已加载清单**归属的角色 id（V2-P2-11Z）。
+ *
+ * ★ 与 `currentCharacterId` 是**两个不同的时刻**：
+ *   `currentCharacterId` 在 `loadCharacterManifest` **入口**就被改（表示「目标是谁」），
+ *   而本变量在清单**真正加载完成**后才改（表示「现在手里拿的是谁的清单」）。
+ *   预览判定必须用**后者** —— 拿「目标」当「现状」会把还没切过来的角色误判成就绪。
+ */
+let manifestReadyCharacterId: string | null = null;
+/**
+ * 挂起的预览请求（V2-P2-11Z）：角色还没切过来时先收着，清单就绪后重放。
+ * ★ 宁可晚一点播，也**不能拿旧角色的清单去播新角色的片段**。
+ */
+let pendingPreviews: PreviewRequest[] = [];
 /** 自定义角色的纠正/长思考姿态（T-M6-53）与闲时动作/飘字/前台应用（T-M6-55） */
 let poseConfig: {
   correctedPose?: string;
@@ -677,6 +697,16 @@ async function loadCharacterManifest(id: string): Promise<void> {
   //   ★ 本刀**不修产品侧**（修它要改角色切换的同步语义，超出本刀范围），
   //     但把「窗口当前是谁」挂到 DOM → E2E 能等它就绪，排障时一眼可辨。
   document.documentElement.dataset.petCharacterId = id;
+  // ★ V2-P2-11Z：清单就绪 → 标记 + 重放挂起的预览请求。
+  manifestReadyCharacterId = id;
+  const replay = prunePendingPreviews(pendingPreviews, id);
+  pendingPreviews = [];
+  for (const request of replay) {
+    if (resolvePreviewTarget(request, manifestReadyCharacterId).play) {
+      // ★ 走**同一份**播放逻辑（不重走 handler → 不重复刷空闲时钟）
+      playPreviewRequest(request);
+    }
+  }
 }
 void (async () => {
   const globals = await bridge.prefsGet();
@@ -828,40 +858,59 @@ function playManifestClipHit(hit: ManifestClipHit): void {
   }
 }
 
+/**
+ * 播一条预览请求（V2-P2-11Z 抽出，供「收到请求」与「清单就绪后重放」**共用同一份逻辑**）。
+ *
+ * ★ 抽出理由：重放时不能再走 `petStageBridge.onPetPreview`（那是**注册函数**，不是 handler），
+ *   更不能把这段逻辑抄两份（抄两份必然漂移）。
+ */
+function playPreviewRequest(detail: { action: string; clipId: string | null; characterId?: string }): void {
+  const manifest = renderer.manifest;
+  if (detail.clipId === '__random__' && manifest !== null && manifest.ambientPool.length > 0) {
+    const picked = pickAmbient(manifest);
+    const ambientEntry = manifest.ambientPool.find((c) => c.clipId === picked.clipId);
+    if (renderer instanceof PoseSkinRenderer) {
+      void renderer.playPose(picked.clipId).then(() => { lastPoseName = picked.clipId; }).catch(() => undefined);
+    } else if (ambientEntry !== undefined) {
+      // ★ V2-P2-11W：复用共享补齐规则（与 11V 空闲链、11U 精确预览同一份 `toPlayableAmbientClip`）
+      void renderer.playClip(toPlayableAmbientClip(ambientEntry)).catch(() => undefined);
+    }
+  } else if (detail.clipId) {
+    // ★ V2-P2-11W：精确定位并播「Owner 点的那一条」。
+    //   旧行为：`renderer.play(slotAction)` → 渲染器在**槽位内按权重随机挑** → 「点 A 播 B」。
+    const hit = manifest === null ? null : findManifestClip(manifest, detail.clipId);
+    if (hit !== null) {
+      playManifestClipHit(hit);
+    } else {
+      // 清单里没有这一条 → 回落既有语义（播槽位），不猜
+      void renderer.play(detail.action as PetActionState).catch(() => undefined);
+    }
+  } else {
+    void renderer.play(detail.action as PetActionState).catch(() => undefined);
+  }
+  if (previewTimer) clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => {
+    previewTimer = null;
+    safePlayAction('idle');
+  }, AMBIENT_PLAY_MS);
+}
+
 if (petStageBridge?.onPetPreview) {
   petStageBridge.onPetPreview((detail) => {
     // ★ V2-P2-11X：预览是一次**外部交互**，必须刷新空闲时钟。
     //   否则桌宠仍被判为「已空闲 30s」→ 11V 的空闲链随时插播一条氛围片段，**打断正在预览的片段**
     //   （11W/11X 的 E2E 偶发失败的根因）。
     lastEventAt = Date.now();
-    const manifest = renderer.manifest;
-    if (detail.clipId === '__random__' && manifest !== null && manifest.ambientPool.length > 0) {
-      const picked = pickAmbient(manifest);
-      const ambientEntry = manifest.ambientPool.find((c) => c.clipId === picked.clipId);
-      if (renderer instanceof PoseSkinRenderer) {
-        void renderer.playPose(picked.clipId).then(() => { lastPoseName = picked.clipId; }).catch(() => undefined);
-      } else if (ambientEntry !== undefined) {
-        // ★ V2-P2-11W：复用共享补齐规则（与 11V 空闲链、11U 精确预览同一份 `toPlayableAmbientClip`）
-        void renderer.playClip(toPlayableAmbientClip(ambientEntry)).catch(() => undefined);
-      }
-    } else if (detail.clipId) {
-      // ★ V2-P2-11W：精确定位并播「Owner 点的那一条」。
-      //   旧行为：`renderer.play(slotAction)` → 渲染器在**槽位内按权重随机挑** → 「点 A 播 B」。
-      const hit = manifest === null ? null : findManifestClip(manifest, detail.clipId);
-      if (hit !== null) {
-        playManifestClipHit(hit);
-      } else {
-        // 清单里没有这一条 → 回落既有语义（播槽位），不猜
-        void renderer.play(detail.action as PetActionState).catch(() => undefined);
-      }
-    } else {
-      void renderer.play(detail.action as PetActionState).catch(() => undefined);
+    // ★ V2-P2-11Z：角色还没切过来 → **挂起**，等清单就绪后重放。
+    //   旧行为：直接用**旧角色**的清单去定位新角色的 clipId → 落空 → 回落播旧角色的槽位
+    //   → **桌宠播了旧角色的动作**。
+    const target = resolvePreviewTarget(detail, manifestReadyCharacterId);
+    if (target.pending) {
+      pendingPreviews = [...prunePendingPreviews(pendingPreviews, manifestReadyCharacterId), detail]
+        .slice(-MAX_PENDING_PREVIEWS);
+      return;
     }
-    if (previewTimer) clearTimeout(previewTimer);
-    previewTimer = setTimeout(() => {
-      previewTimer = null;
-      safePlayAction('idle');
-    }, AMBIENT_PLAY_MS);
+    playPreviewRequest(detail);
   });
 }
 // ── V2-P2-11U：精确预览「指定角色的指定片段」 ──

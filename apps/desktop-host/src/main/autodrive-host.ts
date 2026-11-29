@@ -717,9 +717,15 @@ export function createAutodriveHost(
     }
   });
   // preview：actionState（槽位）或 clipId（ambient 单条）——转发给 pet-stage 窗
+  // ★ V2-P2-11Z：广播时带上**当前选中的角色 id**（可选字段，向后兼容）。
+  //   角色切换在渲染层是异步重载 → 切换后到清单就绪之间有一段窗口期，
+  //   渲染层此刻仍持**旧角色**的清单 → 拿它去定位新角色的 clipId 会落空 →
+  //   回落播槽位 → **桌宠播了旧角色的动作**。
+  //   带上角色 id 后，渲染层可以判定「角色还没切过来」→ 挂起等就绪，而不是播错角色。
   ipcMain.handle('pets:preview', (_e, action: string, clipId: string | null) => {
+    const characterId = characterRegistry?.selected().id;
     for (const wc of windows) {
-      if (!wc.isDestroyed()) wc.send('pet:preview', { action, clipId });
+      if (!wc.isDestroyed()) wc.send('pet:preview', { action, clipId, characterId });
     }
     return { ok: true };
   });

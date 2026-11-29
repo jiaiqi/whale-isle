@@ -1146,4 +1146,91 @@ describe.skipIf(!HAS_FFMPEG)('[E2E-HOST] V2-P2-11K/L 工坊视频动作注册（
     expect(after.personaPrompt).toContain(after.lastCategory);
   });
 
+  // ─────────────────────── V2-P2-11Z：切角色后立刻预览，不能播旧角色 ───────────────────────
+  //
+  // ★ 缺陷：`pets:preview` 是**全窗广播**，渲染层用**自己当前持有的清单**去定位 clipId。
+  //   角色切换在渲染层是**异步重载**（`void loadCharacterManifest(character.id)`），
+  //   切完到清单就绪之间有一段窗口期 → 这时预览「新角色」的片段：
+  //     · 新角色的 clipId 在旧清单里不存在 → 精确定位落空 → **回落播槽位** → **播了旧角色的动作**。
+  //   ★ 必须用 **clipId 与旧角色完全不同**的自定义角色来复现：
+  //     fork 副本与小鲸**共享 clipId**（11T 素材零复制）→ 落空不了 → 测不出这个缺陷。
+  //   ★ 本用例**故意不等**清单就绪 —— 等不到的那段窗口期，正是要验的东西。
+
+  it('★ 切角色后立刻预览：桌宠必须播「新角色」的片段，不能播旧角色的', { timeout: 240_000 }, async () => {
+    const electronApp = app;
+    if (electronApp === null) throw new Error('Electron 未启动');
+    const page = await waitForWindow(electronApp, 'director');
+    const stage = await waitForWindow(electronApp, 'pet-stage', 60_000);
+
+    /** 桌宠舞台上所有 video 的 src + currentSrc（未编码 / 百分号编码两种都要查） */
+    const stageSources = async (): Promise<string[]> =>
+      await stage.evaluate(() =>
+        Array.from(document.querySelectorAll('video')).flatMap((v) => [v.getAttribute('src') ?? '', v.currentSrc ?? '']),
+      );
+
+    // ① 切到**自定义角色**并等就绪（起点：渲染层持自定义角色清单，只有 1 个 clip）
+    await page.evaluate(async () => {
+      const bridge = (window as unknown as {
+        directorBridge: { characterSelect(id: string): Promise<{ ok: boolean }> };
+      }).directorBridge;
+      await bridge.characterSelect('e2e-xiaoxing');
+    });
+    await waitForStageCharacter(stage, 'e2e-xiaoxing');
+
+    // ② 从**真实清单**取小鲸的一条片段（不硬编码 clipId）
+    const whale = await page.evaluate(async () => {
+      const bridge = (window as unknown as {
+        directorBridge: { characterManifest(i: string): Promise<{ ok: boolean; manifest?: unknown }> };
+      }).directorBridge;
+      const res = await bridge.characterManifest('blue-whale-maid');
+      if (!res.ok || res.manifest === undefined) return null;
+      const m = res.manifest as {
+        actions: Array<{ actionState: string; clips: Array<{ clipId: string; webmPath: string }> }>;
+      };
+      const slot = m.actions.find((a) => a.clips.length > 0);
+      const clip = slot?.clips[0];
+      if (slot === undefined || clip === undefined) return null;
+      return {
+        slot: slot.actionState,
+        clipId: clip.clipId,
+        fileName: clip.webmPath.split('/').pop() ?? clip.webmPath,
+      };
+    });
+    expect(whale).not.toBeNull();
+
+    // ③ ★ **同一个 evaluate 内**连发「切角色 → 立刻预览」：
+    //   角色切换在渲染层是异步重载（清单还要过一次 IPC 才能拿到），
+    //   两条请求连着发 → 预览必然落在「清单还没换」的窗口期里。
+    const previewed = await page.evaluate(async (input: { slot: string; clipId: string }) => {
+      const bridge = (window as unknown as {
+        directorBridge: {
+          characterSelect(id: string): Promise<{ ok: boolean }>;
+          petsPreview(action: string, clipId: string | null): Promise<{ ok: boolean }>;
+        };
+      }).directorBridge;
+      await bridge.characterSelect('blue-whale-maid');
+      // ★ 不等清单就绪，立刻预览新角色（小鲸）的那一条
+      return await bridge.petsPreview(input.slot, input.clipId);
+    }, { slot: whale!.slot, clipId: whale!.clipId });
+    expect(previewed.ok).toBe(true);
+
+    // ④ ★★ **核心断言**：桌宠播的是**小鲸**的那一条（随包 assets 路径），
+    //   **旧角色（自定义角色）的素材不得出现**。
+    //   ★ 只断言「小鲸 fileName 出现」是**弱断言** —— 桌宠窗里可能残留着之前预览过的
+    //     小鲸 video（11U 的老教训：断言在骗人）。
+    //   ★ 真正能抓住这个缺陷的是「旧角色素材不得出现」：
+    //     旧行为 = 精确定位落空 → 回落播**旧角色**的槽位 → 旧角色素材出现 → 断言失败。
+    await expect
+      .poll(async () => {
+        const srcs = await stageSources();
+        return srcs.some((src) => src.includes(whale!.fileName) || src.includes(encodeURIComponent(whale!.fileName)));
+      }, { timeout: 30_000, intervals: [300] })
+      .toBe(true);
+    const after = await stageSources();
+    expect(
+      after.some((src) => src.includes('idle-clip.webm')),
+      '切角色后立刻预览却播了旧角色的素材（idle-clip.webm）——精确定位落空后回落播了旧角色槽位',
+    ).toBe(false);
+  });
+
 });
