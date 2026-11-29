@@ -1145,6 +1145,18 @@ export function extractEnvironmentHints(
     mustFacts.unshift(`合成「${what}」还差 ${short} 个${mat}（要 ${need}，手上 ${have}）：这个缺口不会因为再调一次 craft 变小，得先把 ${mat} 补到 ${need}（砍树/挖矿/去箱子取）再合成`);
   }
 
+  // ── 参数名写错：回执已经列出合法参数名，照抄即可 ─────────────────────────────
+  // 真机 2026-11-29 第2年春20 18:20：`emote({"emotion":"happy"})` →
+  // 「emote 不认识参数 emotion，所以什么都没做。这个工具的参数有：emote。」
+  // 回执把正确参数名直接给出来了（工具参数就叫 `emote`），模型却可能换个猜法再撞。
+  const badParam = /([a-z_]{2,24})\s*不认识参数\s*([A-Za-z_]{2,24})[\s\S]{0,60}?参数有[：:]\s*([A-Za-z_][A-Za-z0-9_,\s]{0,60})/.exec(craftWindow);
+  if (badParam !== null) {
+    const tool = badParam[1] ?? '';
+    const wrong = badParam[2] ?? '';
+    const valid = String(badParam[3]).trim().replace(/[。．.]$/, '');
+    mustFacts.unshift(`上一次 ${tool} 没执行（参数名写错：传了「${wrong}」）：这个工具的参数名就是「${valid}」，照这个名字重写一次即可，别换别的猜法`);
+  }
+
   // ── 升级工具缺口：钱/材料都不够时，别回去拿低等级工具砍同类障碍 ──────────────
   // 真机 2026-11-29 第2年春20 15:00 与 15:10：
   //   use_tool(73,25) → 「(73,25) 是大树桩（需要铜斧），你的斧头等级不够砍不动，先到铁匠铺升级」

@@ -1571,4 +1571,19 @@ describe('T-M6-69 规则日程解析器', () => {
     expect(hints).toContain('位置规矩');
     expect(hints).toContain('(68,12)');
   });
+  it('真机现场：emote 参数名写错 → 直接给出回执里的合法参数名，别换猜法', () => {
+    const receipts = ['FAILED emote: 失败：emote 不认识参数 emotion，所以什么都没做。这个工具的参数有：emote。改好参数名再调用一次'];
+    const hints = extractEnvironmentHints(STATE, 18 * 60 + 20, receipts);
+    expect(hints).toContain('参数名写错');
+    expect(hints).toContain('emote');
+    expect(hints).toContain('别换别的猜法');
+  });
+  it('place_item「身边没有空位」但没有坐标区间时，提示照样出（不写半句、也不写假坐标）', () => {
+    // 覆盖 area 为空的分支：回执这一句可能被截断/换措辞，不能因此整条提示消失，
+    // 也不能凭空写一个坐标进去。
+    const receipts = ['FAILED place_item: 失败：你站在 (40,64)，身边 8 格里没有能放 宝箱 的空位（5 格放不下）'];
+    const hints = extractEnvironmentHints(STATE, 12 * 60, receipts);
+    expect(hints).toContain('位置规矩');
+    expect(hints).not.toContain('附近');
+  });
 });
