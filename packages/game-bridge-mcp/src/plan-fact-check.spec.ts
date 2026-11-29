@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { annotateMorningPlanGoals } from './failed-action-ledger-wiring';
 import { annotatePlanFacts, detectPlanFactIssues } from './plan-fact-check';
 
 /** 真机 2026-11-29 第2年春14 06:00 的状态（背包里确实没有花椰菜） */
@@ -143,5 +144,37 @@ describe('annotatePlanFacts', () => {
     expect(second.issues).toHaveLength(0);
     expect(second.goals[0]).toBe(first[0]);
     expect((second.goals[0]?.match(/⚠️ 背包里现在没有/g) ?? []).length).toBe(1);
+  });
+});
+
+describe('annotateMorningPlanGoals（第 34 笔：入库时标注）', () => {
+  const STATE = `时间：第2年春15日 10:20
+金钱：188g  体力：203/270  生命：130/130
+## 位置
+地点：Farm
+## 背包（序号: 物品）
+1: 土豆
+2: 橡子
+背包空位：11 个（共 24 格）`;
+
+  it('入库即标注假前提，且不增删条目、不改顺序', () => {
+    const items = [
+      { goal: '去农场(54,10)收那株作物', status: 'in_progress' as const },
+      { goal: '把花椰菜交给乔迪（3个在背包）', status: 'pending' as const },
+      { goal: '下午下矿', status: 'pending' as const },
+    ];
+    const out = annotateMorningPlanGoals(items, STATE);
+    expect(out).toHaveLength(3);
+    expect(out[0]?.goal).toBe(items[0]?.goal);
+    expect(out[2]?.goal).toBe(items[2]?.goal);
+    expect(out[1]?.goal).toContain('⚠️ 背包里现在没有「花椰菜」');
+    // 其它字段原样保留
+    expect(out[1]?.status).toBe('pending');
+  });
+
+  it('没有假前提时逐字不变（同一批对象可比）', () => {
+    const items = [{ goal: '去农场收作物', status: 'pending' as const }];
+    const out = annotateMorningPlanGoals(items, STATE);
+    expect(out[0]?.goal).toBe(items[0]?.goal);
   });
 });

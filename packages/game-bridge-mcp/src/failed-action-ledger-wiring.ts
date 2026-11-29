@@ -86,8 +86,10 @@ export function annotateMorningPlanGoals<T extends { goal: string }>(
   stateRaw: string,
 ): T[] {
   const annotated = annotatePlanFacts(items.map((it) => it.goal), stateRaw);
+  // `annotated.goals` 与 `items` 等长且下标一一对应（annotatePlanFacts 只追加不增删），
+  // 所以不需要 `goal === undefined` 兜底（那是永远走不到的分支，覆盖率门禁会算成未覆盖）。
   return items.map((it, idx) => {
     const goal = annotated.goals[idx];
-    return goal === undefined || goal === it.goal ? it : { ...it, goal };
+    return goal === it.goal ? it : { ...it, goal };
   });
 }
