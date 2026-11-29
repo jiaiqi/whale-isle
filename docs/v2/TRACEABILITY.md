@@ -1,5 +1,9 @@
 # Whale Isle V2 需求追踪矩阵（Requirements Traceability Matrix）
 
+> 2026-11-29 16:0x ECO-20（`DONE`）：Capability SDK 补真实 CLI + 五类脚手架。**本表 `REQ-*` 行未变** —— 属开发者工具，不新增产品面；验收以 ROADMAP `ECO-20` 与 [证据](./evidence/ECO-20-capability-sdk.md) 为准。**范围收敛**：game-mod/asset-pack 无统一契约、显式拒绝生成；未验真实第三方作者、MCP/Provider 真连通、市场/签名/迁移指南。
+
+> 2026-11-29 15:5x ECO-06（`DONE`）：资产与许可只读页落地。**本表 `REQ-*` 行未变** —— 属既有素材登记能力的 UI 收口；验收以 ROADMAP `ECO-06`、`docs/VERIFY.md` 与 [证据](./evidence/ECO-06-bundled-assets.md) 为准。**边界**：真机未做篡改注入，页面只读。
+
 > 2026-11-29 13:1x V2-P2-11W（`IMPLEMENTED_UNVERIFIED`，V2-P2-11 子切片）：**修「点 A 播 B」**落地 —— 预览必须播 Owner 点的那一条（既有 `pet:preview` 拿到 `clipId` 却只反查槽位 → 播整个槽位 → 槽位内按权重随机挑）。**本表 `REQ-*` 行未变** —— 11W 不新增产品面；验收以 ROADMAP `V2-P2-11W` 条目与 [证据](./evidence/V2-P2-11W-preview-exact-clip.md) 为准。**★ 未验面**：aboutme 精灵图路径（随包精灵图素材未入库，真机无从验）；`pet:preview` 的**全窗广播语义未改**；播槽位语义逐位未变；**权利边界不变**（CC BY-NC-SA 4.0，三开关恒 false）；**Gemini 娘线仍冻结**（19 项动作清单仍全部未决）。
 
 > 2026-11-29 15:0x V2-P2-11Y（`IMPLEMENTED_UNVERIFIED`，V2-P2-11 子切片）：**花活真的会发生**落地 —— ① **把花活引导接到真正生效的 persona prompt**（11X 的引导写在无生产消费方的死字段上 → 模型从未收到 → 入口实际是哑的），并把「桌宠刚做过什么」**回喂给模型**；② 程序侧 **120s 最小间隔节流兜底** + **最近去重**；③ **修掉 `playClip` 的静默丢弃**（连点两条时第二条被无声吞掉 → 桌宠停在第一条；**这是真实的用户可见缺陷**）；④ 新增**只读诊断通道**返回真正进 LLM 的 persona prompt。**本表 `REQ-*` 行未变** —— 11Y 不新增产品面；验收以 ROADMAP `V2-P2-11Y` 条目与 [证据](./evidence/V2-P2-11Y-ambient-throttle.md) 为准。**★ 未验面**：**「模型是否真的会写标记」仍未验**（11Y 只把哑入口变成通电入口）；**「角色切换后 manifest 未就绪」产品侧未修**；**120s 阈值未经 Owner 手感评估**；**引导文案未经真实 LLM 验证**；**权利边界不变**（CC BY-NC-SA 4.0，三开关恒 false）；**Gemini 娘线仍冻结**（19 项动作清单仍全部未决）；**Owner 决策（2026-11-29）**：权利人授权与 Gemini 名称商标审查**不再需要**（不商用）、本地生成路线**不立项**、视频 Provider **暂缓**、只用小鲸现有素材。
