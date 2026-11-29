@@ -900,4 +900,96 @@ describe.skipIf(!HAS_FFMPEG)('[E2E-HOST] V2-P2-11K/L 工坊视频动作注册（
       .toBe(true);
   });
 
+  // ─────────────────────── V2-P2-11X：模型主动表达花活意图 ───────────────────────
+  //
+  // ★ 链路：模型在决策 intent 里写 `[花活:类别]` → 主进程解析 → 按类别挑一条氛围片段
+  //   → 用 11U 的精确通道 `pet:preview-clip` 派发给该角色的桌宠窗 → 桌宠播**那一条**。
+  // ★ 本例走同一条执行路径的**手动入口**（IPC）：「模型是否真的写标记」需要真实 LLM 才能验，
+  //   而「意图 → 挑片段 → 精确派发 → 桌宠真的在播」这一段是**确定性的**，必须真机验。
+  //
+  // ★ 反证：先调一个**不存在**的类别 → 必须 ok=false / dispatched=false，且桌宠**没有**在播任何氛围片段。
+
+  it('花活意图：按类别挑一条氛围片段并真的播出来', { timeout: 240_000 }, async () => {
+    const electronApp = app;
+    if (electronApp === null) throw new Error('Electron 未启动');
+    const page = await waitForWindow(electronApp, 'director');
+
+    // 切回内置小鲸（真实 webm 素材 + 75 条氛围池）
+    const selected = await page.evaluate(async () => {
+      const bridge = (window as unknown as {
+        directorBridge: { characterSelect(id: string): Promise<{ ok: boolean }> };
+      }).directorBridge;
+      return await bridge.characterSelect('blue-whale-maid');
+    });
+    expect(selected.ok).toBe(true);
+
+    // 从真实清单里取「玩」类的全部片段（不硬编码中文名）
+    const shape = await page.evaluate(async () => {
+      const bridge = (window as unknown as {
+        directorBridge: { characterManifest(i: string): Promise<{ ok: boolean; manifest?: unknown }> };
+      }).directorBridge;
+      const res = await bridge.characterManifest('blue-whale-maid');
+      if (!res.ok || res.manifest === undefined) return null;
+      const m = res.manifest as {
+        ambientPool: Array<{ clipId: string; webmPath: string; category: string }>;
+      };
+      const inCategory = m.ambientPool.filter((clip) => clip.category === '玩');
+      return {
+        category: '玩',
+        clips: inCategory.map((clip) => ({
+          clipId: clip.clipId,
+          fileName: clip.webmPath.split('/').pop() ?? clip.webmPath,
+        })),
+        allPaths: m.ambientPool.map((clip) => clip.webmPath),
+      };
+    });
+    expect(shape).not.toBeNull();
+    expect(shape!.clips.length).toBeGreaterThan(0);
+
+    const stage = await waitForWindow(electronApp, 'pet-stage', 60_000);
+    /** 桌宠舞台上所有 video 的 src + currentSrc（未编码 / 百分号编码两种都要查） */
+    const stageSources = async (): Promise<string[]> =>
+      await stage.evaluate(() =>
+        Array.from(document.querySelectorAll('video')).flatMap((v) => [v.getAttribute('src') ?? '', v.currentSrc ?? '']),
+      );
+    const has = (srcs: string[], fileName: string): boolean =>
+      srcs.some((src) => src.includes(fileName) || src.includes(encodeURIComponent(fileName)));
+
+    // ① 反证：类别不存在 → 如实不播（ok=false），桌宠也没在播任何氛围池片段
+    const missing = await page.evaluate(async () => {
+      const bridge = (window as unknown as {
+        directorBridge: {
+          petAmbientPerform(i: { category: string }): Promise<{ ok: boolean; dispatched: boolean; clipId: string }>;
+        };
+      }).directorBridge;
+      return await bridge.petAmbientPerform({ category: '这个类别不存在' });
+    });
+    expect(missing.ok).toBe(false);
+    expect(missing.dispatched).toBe(false);
+    expect(missing.clipId).toBe('');
+    // ★ 只断言 **API 层**的如实失败：**不再断言桌宠此刻没在播氛围片段** ——
+    //   11V 的空闲链会在「空闲 30s」后自己播一条氛围片段，与本用例无关却会打破该断言
+    //   （首次跑偶发失败的根因）。「不存在的类别」在清单里本就不存在，
+    //   程序**没有**替换成别的类别 —— 那正是 `pickAmbientByCategory` 单测锁住的行为。
+
+    // ② 正向：按「玩」类挑一条 → 必须真的派发，且桌宠播的正是那一条
+    const performed = await page.evaluate(async (input: { category: string }) => {
+      const bridge = (window as unknown as {
+        directorBridge: {
+          petAmbientPerform(i: { category: string }): Promise<{ ok: boolean; dispatched: boolean; clipId: string; error?: string }>;
+        };
+      }).directorBridge;
+      return await bridge.petAmbientPerform(input);
+    }, { category: shape!.category });
+    expect(performed.ok).toBe(true);
+    expect(performed.dispatched).toBe(true);
+    // 返回的 clipId 必须**属于该类别**（不能挑到别的类别去）
+    expect(shape!.clips.map((c) => c.clipId)).toContain(performed.clipId);
+
+    const target = shape!.clips.find((c) => c.clipId === performed.clipId)!;
+    await expect
+      .poll(async () => has(await stageSources(), target.fileName), { timeout: 30_000, intervals: [300] })
+      .toBe(true);
+  });
+
 });

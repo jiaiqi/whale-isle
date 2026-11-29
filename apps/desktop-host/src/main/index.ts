@@ -1302,6 +1302,8 @@ if (gotSingleInstanceLock) app.whenReady().then(async () => {
     },
     // ECO-05：Skill 索引与正文读取交给规划器；Skill 不授予任何权限，只是说明文档
     v2KernelHost.skillHost,
+    // V2-P2-11X：桌宠窗口管理器（传取值函数，避开初始化顺序）
+    () => petWindowManager,
   );
   v2KernelHost.attachV1Bridges({ autodrive, voice, memory });
   // 04C/D：新切片只复用现有 Runner 的 transport/锁；不修改其规划、语音或运行行为。

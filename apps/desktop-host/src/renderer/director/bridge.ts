@@ -632,6 +632,11 @@ export interface DirectorBridge {
    */
   petPreviewClip(input: import('../../main/pet-action-host').PetPreviewClipRequest): Promise<import('../../main/pet-action-host').PetPreviewClipResponse>;
   /**
+   * V2-P2-11X：让桌宠做个花活（按类别挑一条氛围片段 → 精确派发给该角色的桌宠窗口）。
+   * 生产路径是模型自主决策（intent 里带 `[花活:类别]`）；本方法是同一条执行路径的手动入口。
+   */
+  petAmbientPerform(input: import('../../main/ambient-intent').PetAmbientPerformRequest): Promise<import('../../main/ambient-intent').PetAmbientPerformResponse>;
+  /**
    * V2-P2-11N：按动作取提示词包——主提示词 / 负面词 / 生成规格 / 适用参考图（**只含已批准的**）。
    * 主进程复用 11I 的既有纯函数编译，**不发起任何生成调用**。
    */

@@ -24,6 +24,14 @@ import {
   type StrategyInsight,
 } from '@workbench/game-bridge-mcp';
 import { createStardewCompanionReactions } from './stardew-companion-reactions';
+import {
+  ambientPoolEntries,
+  parseAmbientIntent,
+  pickAmbientByCategory,
+  PetAmbientPerformRequestSchema,
+  type PetAmbientPerformResponse,
+} from './ambient-intent';
+import type { PetWindowManager } from './pet-window-manager';
 import { ModelGateway } from '@workbench/model-gateway';
 import {
   BrainRuntimeConfigSchema,
@@ -195,6 +203,11 @@ export function createAutodriveHost(
   knowledgeContextProvider?: (state: GameStateSnapshot) => string,
   /** ECO-05：已启用 Skill 的索引与正文读取；省略时规划器无 Skill 能力 */
   skillAccess?: SkillAccess,
+  /**
+   * 桌宠窗口管理器（V2-P2-11X：模型表达花活意图 → 精确派发到该角色的桌宠窗）。
+   * ★ 传**取值函数**而非实例：PetWindowManager 在宿主启动流程里晚于本函数创建（11U 同款规避）。
+   */
+  petWindows?: () => PetWindowManager | null,
 ): AutodriveHost {
   const shortNameOf = characterShortName;
   const characterNow = (): PetCharacter | undefined => characterRegistry?.selected();
@@ -699,14 +712,55 @@ export function createAutodriveHost(
   });
   ipcMain.handle('rice:status', () => ({ ...riceStatus, balance: riceBalance }));
   /**
+   * V2-P2-11X：让桌宠做个花活（按类别挑一条氛围片段 → 精确派发给该角色的桌宠窗）。
+   *
+   * ★ 生产路径是**模型自主决策**（决策事件的 intent 里带 `[花活:类别]` → 自动触发）；
+   *   本通道是同一条执行路径的**手动入口**（中控台 / E2E 可直接触发），二者共用同一份逻辑。
+   * ★ 类别没有素材、该角色窗口没开、清单不可读 → 一律**如实不播**（ok=false + 原因）。
+   */
+  ipcMain.handle('pet:ambient-perform-intent', (_e, raw: unknown): PetAmbientPerformResponse => {
+    const parsed = PetAmbientPerformRequestSchema.safeParse(raw);
+    if (!parsed.success) {
+      return { ok: false, error: `参数不合法：${parsed.error.issues[0]?.message ?? '未知'}`, dispatched: false, clipId: '' };
+    }
+    const result = performAmbientIntent(parsed.data.category);
+    return result.ok
+      ? { ok: true, error: '', dispatched: true, clipId: result.clipId }
+      : { ok: false, error: '该类别没有可播的氛围片段，或该角色的桌宠窗口未打开', dispatched: false, clipId: '' };
+  });
+  /**
    * 广播前统一清洗用户可见文本（2026-11-22）：LLM 有时会在 intent/summary 里原样带出
    * <think>内心戏</think> 标签——气泡是纯文本渲染，不剥就会把标签直接显示给主人。
    * 在单源多播处清洗一次，桌宠云朵泡/中控台事件流/WebUI 订阅全部受益；内心戏不当对话展示。
    */
   const stripVisible = (text: string): string => stripThink(text).visible.trim();
+  /**
+   * V2-P2-11X：模型主动表达「桌宠想做个小动作」→ 挑一条氛围素材 → **精确**派发给该角色的桌宠窗。
+   *
+   * ★ 只做「执行」，**不判断该不该做** —— 那是模型的自由度（D-103：AI 自主判断第一）。
+   * ★ 复用 11U 的 `pet:preview-clip` 精确通道（桌宠侧播**指定的那一条**，不是槽位内随机挑）→
+   *   本刀**零改动**桌宠侧与 preload。
+   * ★ 任何一环不满足都**如实不播**（类别无素材 / 该角色窗口没开 / 清单不可读）—— 不猜、不静默。
+   */
+  const performAmbientIntent = (category: string): { ok: boolean; clipId: string } => {
+    const manager = petWindows?.() ?? null;
+    if (manager === null) return { ok: false, clipId: '' };
+    const found = selectedCharacterManifest(characterRegistry);
+    if (!found.ok) return { ok: false, clipId: '' };
+    const picked = pickAmbientByCategory(ambientPoolEntries(found.manifest), category);
+    if (picked === null) return { ok: false, clipId: '' };
+    const window = manager.findByCharacterId(found.character.id);
+    if (window === null) return { ok: false, clipId: '' };
+    window.send('pet:preview-clip', { characterId: found.character.id, clipId: picked.clipId });
+    return { ok: true, clipId: picked.clipId };
+  };
   const cleanEvent = (event: AutodriveEvent): AutodriveEvent => {
     if (event.type === 'decision') {
-      return { ...event, intent: stripVisible(event.intent) };
+      const visible = stripVisible(event.intent);
+      // ★ V2-P2-11X：模型可用 `[花活:类别]` 表达「桌宠此刻想做个小动作」。
+      //   该标记是**给程序看的**，主人不该看见 → 这里剥掉（派发在事件循环里做，副作用不混进清洗函数）。
+      const ambientIntent = parseAmbientIntent(visible);
+      return { ...event, intent: ambientIntent === null ? visible : ambientIntent.cleanIntent };
     }
     if (event.type === 'receipt') {
       return { ...event, summary: stripVisible(event.summary) };
@@ -820,6 +874,12 @@ export function createAutodriveHost(
         receiptHistory.push(event.status + ' ' + event.tool + ': ' + (event.summary ?? '').slice(0, slice));
         recentReceipts = buildReceiptWindow(receiptHistory);
         llmPlanner?.setRecentReceipts(recentReceipts);
+      }
+      // ★ V2-P2-11X：模型自主决策里若带了 `[花活:类别]` → 桌宠做一个小动作。
+      //   只对**模型自主决策**生效（planner='remote' 是主人强制命令，不是模型的自主表达）。
+      if (event.type === 'decision' && event.planner !== 'remote') {
+        const ambientIntent = parseAmbientIntent(String(event.intent ?? ''));
+        if (ambientIntent !== null) performAmbientIntent(ambientIntent.category);
       }
       broadcast(event, meta);
       // 主人下单的失败回灌（T-M6-53）：失败回执照旧进事件流，再补一条聊天可见的「没办成 + 原因」，

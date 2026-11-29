@@ -822,6 +822,10 @@ function playManifestClipHit(hit: ManifestClipHit): void {
 
 if (petStageBridge?.onPetPreview) {
   petStageBridge.onPetPreview((detail) => {
+    // ★ V2-P2-11X：预览是一次**外部交互**，必须刷新空闲时钟。
+    //   否则桌宠仍被判为「已空闲 30s」→ 11V 的空闲链随时插播一条氛围片段，**打断正在预览的片段**
+    //   （11W/11X 的 E2E 偶发失败的根因）。
+    lastEventAt = Date.now();
     const manifest = renderer.manifest;
     if (detail.clipId === '__random__' && manifest !== null && manifest.ambientPool.length > 0) {
       const picked = pickAmbient(manifest);
@@ -860,6 +864,8 @@ if (petStageBridge?.onPetPreview) {
 //   ③ 两处都没有 → 本窗角色的清单里没有这条 → **不播也不假装**。
 if (petStageBridge?.onPreviewClip) {
   petStageBridge.onPreviewClip((detail) => {
+    // ★ V2-P2-11X：同 `onPetPreview` —— 精确预览也是一次外部交互，刷新空闲时钟。
+    lastEventAt = Date.now();
     const manifest = renderer.manifest;
     if (manifest === null) return;
     // ★ V2-P2-11W：与既有 `pet:preview` 共用同一条查找规则（不各写一遍，避免漂移）
