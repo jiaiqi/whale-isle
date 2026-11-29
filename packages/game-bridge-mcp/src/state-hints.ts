@@ -1277,6 +1277,20 @@ export function extractEnvironmentHints(
     const item = chestInBag[1] ?? '';
     const count = chestInBag[2] ?? '';
     mustFacts.push(`「${item}」就在背包里（${count} 个）：箱子当然没有，直接用背包这份`);
+
+    // ── 「X」与「X种子」混淆：回执刚说完 X 在背包里，下一手却拿种子去送 ──────────────
+    // 真机 2026-11-29 第2年春22：
+    //   list_chests(花椰菜) → 「哪个箱子里都没有"花椰菜"（背包里有 4 个）」
+    //   give_gift(花椰菜种子) → 「乔迪不喜欢花椰菜种子，送了好感会掉 20 点，没有送」
+    //   （同一分钟再来一次，两次都是种子）
+    // 计划原文是「带花椰菜交给乔迪」——要交的是**作物**，种子是拿来种的。
+    // 这是确定性的名字混淆（回执已经把「背包里有 4 个花椰菜」摆在那里），
+    // 按 §20 判据做即时提示。
+    const seedMistake = new RegExp(`give_gift[\\s\\S]{0,120}${item}种子`).test(recentReceipts.slice(-6).join('\n'))
+      || new RegExp(`背包里没有(?:可以送人的)?[“"]${item}种子`).test(recentReceipts.slice(-6).join('\n'));
+    if (seedMistake) {
+      mustFacts.unshift(`你要的是「${item}」（背包里有 ${count} 个），不是「${item}种子」——种子是拿来种的，送礼/交付要用作物本体。按物品名「${item}」原样传，别再带「种子」两个字`);
+    }
   }
 
   // ── 「所有地点的箱子里都没有 X」= 最容易变成无限翻箱的一句 ──────────────────

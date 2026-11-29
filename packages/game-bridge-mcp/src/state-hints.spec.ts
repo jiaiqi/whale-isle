@@ -1586,4 +1586,17 @@ describe('T-M6-69 规则日程解析器', () => {
     expect(hints).toContain('位置规矩');
     expect(hints).not.toContain('附近');
   });
+  it('真机现场：春22 回执说「花椰菜在背包里(4个)」，模型却 give_gift 花椰菜种子 → 点明两者不同', () => {
+    const receipts = [
+      'FAILED list_chests: 失败：哪个箱子里都没有“花椰菜”（背包里有 4 个）',
+      'FAILED give_gift: 失败：乔迪不喜欢花椰菜种子，送了好感会掉 20 点，没有送。背包里没有他不讨厌的礼物，先用 gift_info 看看他喜欢什么',
+    ];
+    const hints = extractEnvironmentHints(STATE, 10 * 60, receipts);
+    expect(hints).toContain('不是「花椰菜种子」');
+    expect(hints).toContain('种子是拿来种的');
+
+    // 反向：没有把「X 种子」当成 X 去送时，不该出这条（避免泛泛提醒抢预算）
+    const normal = extractEnvironmentHints(STATE, 10 * 60, ['FAILED list_chests: 失败：哪个箱子里都没有“花椰菜”（背包里有 4 个）']);
+    expect(normal).not.toContain('种子是拿来种的');
+  });
 });
