@@ -771,6 +771,23 @@ describe('extractEnvironmentHints', () => {
     expect(hints.indexOf('不能送')).toBeLessThan(hints.indexOf('他最爱'));
   });
 
+  it('gift_info 的「背包里他喜欢的」= 回执点名的可送清单（春14 海莉：紫水晶）', () => {
+    // 真机 2026-11-29 第2年春14 09:00：gift_info 回执第一段就写了
+    // 「背包里他喜欢的：紫水晶」，模型却先送黄水仙（不在背包）再送苔藓（他不喜欢）。
+    const state = '时间：第2年春14日 09:00\n金钱：148g  体力：208/270  生命：130/130\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 苔藓\n2: 木材 x12\n3: 树液 x7\n4: 橡子\n5: 枫树种子\n背包空位：5 个（共 24 格）';
+    const hints = extractEnvironmentHints(state, 9 * 60, [
+      'COMPLETED gift_info: 成功：海莉（Haley）生日：春14日，就是今天！生日礼物好感 x8，现在在 HaleyHouse 好感 0 心（72 点），本周已送 0/2，今天还没送 最爱：粉红蛋糕、向日葵、水果沙拉、椰子 喜欢：黄水仙、绿宝石、海蓝宝石、红宝石 讨厌：[类别]鱼、野山葵 背包里他喜欢的：紫水晶 背包里他不喜欢的：石头、蒲公英、韭葱、煤炭 背包里他讨厌的：史莱姆泥、白藻、螃蟹',
+    ]);
+    expect(hints).toContain('背包里他喜欢的');
+    expect(hints).toContain('紫水晶');
+    expect(hints).toContain('现在就能收下');
+    // 没有这一段时不出现（不能凭空造清单）
+    const noList = extractEnvironmentHints(state, 9 * 60, [
+      'COMPLETED gift_info: 成功：海莉（Haley）生日：春14日 最爱：粉红蛋糕 喜欢：黄水仙 讨厌：[类别]鱼',
+    ]);
+    expect(noList).not.toContain('现在就能收下');
+  });
+
   it('刚被拒的那一件就点名作废（不要求撞两次）——春7 刘易斯木材两次', () => {
     const state = '时间：第2年春7日 12:10\n金钱：722g  体力：200/270  生命：120/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 木材 x20\n背包空位：5 个（共 24 格）';
     const hints = extractEnvironmentHints(state, 12 * 60 + 10, [
