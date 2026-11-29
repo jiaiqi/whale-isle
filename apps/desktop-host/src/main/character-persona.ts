@@ -23,7 +23,6 @@ function defaultPersonaConfig(): PetPersonaConfig {
 let current = DEFAULT_PERSONA;
 let characterCorePromptProvider: (() => string) | null = null;
 const BASE_WHALE_PERSONA = loadPersona(defaultPersonaConfig());
-let currentPersona = BASE_WHALE_PERSONA;
 let currentCharacterId = 'blue-whale-maid';
 
 interface PersonaPreset {
@@ -100,7 +99,6 @@ function personaFor(characterId: string): ReturnType<typeof loadPersona> {
 export function setCurrentPersonaCharacter(characterId: string, prompt: string): void {
   currentCharacterId = characterId;
   current = prompt.trim() === '' ? DEFAULT_PERSONA : prompt;
-  currentPersona = personaFor(characterId);
 }
 
 export function setCurrentPersonaPrompt(prompt: string, personaConfig?: unknown): void {
@@ -111,16 +109,12 @@ export function setCurrentPersonaPrompt(prompt: string, personaConfig?: unknown)
 export function setCurrentPersonaConfig(config: unknown): void {
   const engine = loadPersona(config);
   personaCache.set(currentCharacterId, engine);
-  currentPersona = engine;
 }
 
 export function characterReflex(characterId: string, text: string): string | null {
   return personaFor(characterId).reflex(text)?.response ?? null;
 }
 
-export function currentPersonaConfig(): PetPersonaConfig {
-  return currentPersona.config;
-}
 
 export function currentPersonaReflex(text: string): ReflexHit | null {
   return personaFor(currentCharacterId).reflex(text);

@@ -6,7 +6,7 @@
  * pokePose/correctedPose/longThink/fx/outfit…），并扩展 reactTo/milestones/notebook。
  * 渲染统一走 pose-skin manifest；展示立绘（avatar/portrait/portrait-card）不进入动作槽。
  */
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
@@ -312,10 +312,3 @@ export function matchCharacterForApp(input: {
   return null;
 }
 
-export function poseFileStat(dir: string): number {
-  try {
-    return statSync(dir).mtimeMs;
-  } catch {
-    return 0;
-  }
-}

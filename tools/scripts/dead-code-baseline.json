@@ -1,43 +1,7 @@
 [
   {
-    "file": "apps/desktop-host/src/main/character-persona.ts",
-    "name": "currentPersonaConfig"
-  },
-  {
-    "file": "apps/desktop-host/src/main/custom-character.ts",
-    "name": "poseFileStat"
-  },
-  {
-    "file": "apps/desktop-host/src/main/ecosystem-host.ts",
-    "name": "petPacksRootPresent"
-  },
-  {
     "file": "apps/desktop-host/src/main/greeting-schedule.ts",
     "name": "TIME_SLOTS"
-  },
-  {
-    "file": "apps/desktop-host/src/main/pet-packs.ts",
-    "name": "bundledManifestOf"
-  },
-  {
-    "file": "apps/desktop-host/src/main/pixel-sprite-pipeline.ts",
-    "name": "LEGACY_SPRITE_SHEET_W"
-  },
-  {
-    "file": "apps/desktop-host/src/main/singing-materials.ts",
-    "name": "defaultSingingMaterialsDir"
-  },
-  {
-    "file": "apps/desktop-host/src/main/stardew-launcher.ts",
-    "name": "STARDEW_LAUNCH_STATE_LABEL"
-  },
-  {
-    "file": "apps/desktop-host/src/main/video-frame-measurer.ts",
-    "name": "createFfmpegFrameMeasurer"
-  },
-  {
-    "file": "apps/desktop-host/src/main/video-frame-measurer.ts",
-    "name": "createChromiumFrameMeasurer"
   },
   {
     "file": "apps/desktop-host/src/main/voice-workshop.ts",

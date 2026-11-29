@@ -26,8 +26,6 @@ export const SPRITE_CELL_H = 32;
 // 列序：0 待机 · 1-3 行走 · 4 动作（挥工具/抛竿/吃）· 5 表情（开心/生气/惊讶）
 export const SPRITE_SHEET_W = SPRITE_COLS * SPRITE_CELL_W; // 192
 export const SPRITE_SHEET_H = SPRITE_ROWS * SPRITE_CELL_H; // 128
-/** 兼容早期 1:2（64×128 / 96×128 / 192×256 / 384×512）细长画格及 4 列旧图 */
-export const LEGACY_SPRITE_SHEET_W = 64;
 
 /** 人物在单格内的目标占高比例（89%~90% 对齐星露谷原版农夫/村民身高，顶部留 10% 给帽子与呆毛） */
 const TARGET_FILL_HEIGHT_RATIO = 0.9;
