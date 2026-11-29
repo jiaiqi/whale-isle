@@ -1013,4 +1013,4 @@
 | V2-P2-11V `ambient_pool` 被 persona-brain 触发 | `[REAL-DEVICE]` | ⏳ 未做——空闲链是**独立于模型决策**的宿主侧行为；persona-brain 仍只发既有 11 个语义状态 → 「桌宠自己会做某个特定花活」需另立工单（触发规则或 category → 槽位映射） |
 | V2-P2-11V 构建纪律固化 | `[REAL-DEVICE]` | ⏳ 未做——「改完 `pet-renderer` 必须单独重建再重建 `desktop-host`」目前**靠人记**，**未固化成脚本**；本轮因此让修复后的 E2E 多失败一次 |
 | V2-P2-11V 权利边界 | `[REAL-DEVICE]` | ⏳ 未做且**按设计如此**——随包小鲸是 CC BY-NC-SA 4.0 → 三开关恒 **false**，**不得进入商业发行包** |
-| V2-P2-11V 复评的回退方案 | `[REAL-DEVICE]` | ⏳ 待 Owner 决定——本刀**推翻了 ECO-15 的一条既有否决**，已按 §2.4 在 [ECO-15 证据](./v2/evidence/ECO-15-ambient-gate.md) 留档「复评记录」；**Owner 若认为该保留否决，回退成本 = 恢复 1 处 `if`** |
+| V2-P2-11V 复评的 Owner 追认 | `[REAL-DEVICE]` | ✅ **Owner 已于 2026-11-29 追认**（原话「认可推翻，保持现状」）——本刀**推翻了 ECO-15 的一条既有否决**（省电不再一票否决氛围链），已按 §2.4 在 [ECO-15 证据](./v2/evidence/ECO-15-ambient-gate.md) 留档「复评记录」并补「Owner 追认」小节；**回退通道保留**（恢复 1 处 `if`），但**当前无回退计划** |
