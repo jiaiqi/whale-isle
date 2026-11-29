@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  AudioLines, Blocks, Brain, Cpu, Fish, Flame, MessageSquare, MonitorPlay, Package, Play, RefreshCw, ShieldCheck, Sprout, Swords, Terminal,
+  AudioLines, Blocks, Brain, Cpu, FileText, Fish, Flame, MessageSquare, MonitorPlay, Package, Play, RefreshCw, ShieldCheck, Sprout, Swords, Terminal,
   type LucideIcon,
 } from 'lucide-react';
 import { PageHead } from './shell/page-head';
@@ -64,6 +64,19 @@ interface PluginToolEntry {
   policy: 'allow' | 'ask' | 'deny';
   description: string;
 }
+/** ECO-05：Skill 是说明文档（不授予权限、不执行代码）；安全扫描 blocked 不可启用/读取 */
+interface SkillItem {
+  id: string;
+  name: string;
+  description: string;
+  version: string;
+  source: string;
+  license: string;
+  scope: string;
+  enabled: boolean;
+  safetyStatus: 'clean' | 'warn' | 'blocked';
+  safetyFindings: string[];
+}
 
 export function PluginsPanel({ enabled, onToggle }: PluginsPanelProps): React.JSX.Element {
   const activeCount = PLUGIN_CATALOG.filter((p) => enabled.has(p.id)).length;
@@ -71,6 +84,20 @@ export function PluginsPanel({ enabled, onToggle }: PluginsPanelProps): React.JS
   const [tools, setTools] = useState<PluginToolEntry[]>([]);
   const [errors, setErrors] = useState<Array<{ id: string; error: string; phase: string }>>([]);
   const [busy, setBusy] = useState<string | null>(null);
+  const [skills, setSkills] = useState<SkillItem[]>([]);
+  const [skillIndexChars, setSkillIndexChars] = useState(0);
+  const [skillBusy, setSkillBusy] = useState<string | null>(null);
+  const [skillBodies, setSkillBodies] = useState<Record<string, string>>({});
+
+  const refreshSkills = useCallback((): void => {
+    void Promise.all([window.directorBridge.v2SkillList(), window.directorBridge.v2SkillIndex()])
+      .then(([list, index]) => {
+        setSkills(list as SkillItem[]);
+        setSkillIndexChars(String(index).length);
+      })
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => { refreshSkills(); }, [refreshSkills]);
 
   const refresh = useCallback((): void => {
     void Promise.all([
@@ -107,6 +134,27 @@ export function PluginsPanel({ enabled, onToggle }: PluginsPanelProps): React.JS
     const res = await window.directorBridge.pluginInvoke(tool.name, {});
     toast(res.ok ? `${tool.name} → ${JSON.stringify(res.result ?? null).slice(0, 80)}` : `${tool.name}：${res.error ?? '调用失败'}`);
     setBusy(null);
+  };
+  const toggleSkill = (skill: SkillItem, next: boolean): void => {
+    setSkillBusy(skill.id);
+    const action = next ? window.directorBridge.v2SkillEnable(skill.id) : window.directorBridge.v2SkillDisable(skill.id);
+    void action.then((res) => {
+      const result = res as { ok: boolean; error?: string };
+      if (!result.ok) toast.error(result.error ?? '技能操作失败');
+      else toast.success(`${skill.name} 已${next ? '启用' : '停用'}（规划器索引即时更新）`);
+    }).finally(() => { setSkillBusy(null); refreshSkills(); });
+  };
+  const readSkill = (skill: SkillItem): void => {
+    if (skillBodies[skill.id] !== undefined) {
+      setSkillBodies((prev) => { const next = { ...prev }; delete next[skill.id]; return next; });
+      return;
+    }
+    setSkillBusy(skill.id);
+    void window.directorBridge.v2SkillRead(skill.id).then((res) => {
+      const result = res as { ok: boolean; body?: string; error?: string };
+      if (result.ok && typeof result.body === 'string') setSkillBodies((prev) => ({ ...prev, [skill.id]: result.body! }));
+      else toast.error(result.error ?? '读取失败');
+    }).finally(() => setSkillBusy(null));
   };
   return (
     <div className="wb-page">
@@ -150,6 +198,58 @@ export function PluginsPanel({ enabled, onToggle }: PluginsPanelProps): React.JS
           );
         })}
       </div>
+
+      <section className="card mb-4 overflow-hidden" data-skills>
+        <div className="flex items-center gap-2 px-4 py-3" style={{ borderBottom: '1px solid var(--stroke)' }}>
+          <FileText size={14} />
+          <h3 className="text-xs font-semibold">技能（Skills）</h3>
+          <span className="pill" style={{ fontSize: 9 }}>{skills.length} 个</span>
+          <span className="pill" data-skill-index-chars={skillIndexChars} style={{ fontSize: 9 }} title="规划器提示里的索引字数">索引 {skillIndexChars} 字</span>
+          <div className="flex-1" />
+          <span className="hidden text-[10px] md:block" style={{ color: 'var(--text-3)' }}>说明文档 · 不授予权限、不执行代码</span>
+          <button className="pill" onClick={refreshSkills} title="重新扫描技能目录"><RefreshCw size={11} />刷新</button>
+        </div>
+        {skills.length === 0 && (
+          <p className="px-4 py-3 text-[11px]" style={{ color: 'var(--text-3)' }}>
+            尚未发现 Skill。发现根：<span className="mono">userData/skills/</span> 与随包 <span className="mono">Resources/skills/</span>。
+          </p>
+        )}
+        {skills.map((skill) => {
+          const blocked = skill.safetyStatus === 'blocked';
+          const body = skillBodies[skill.id];
+          return (
+            <div key={skill.id} data-skill={skill.id} data-skill-enabled={skill.enabled} className="px-4 py-3" style={{ borderBottom: '1px solid var(--stroke)', opacity: skill.enabled ? 1 : 0.7 }}>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[12.5px] font-semibold">{skill.name}</span>
+                <span className="mono text-[10px]" style={{ color: 'var(--text-3)' }}>{skill.id}</span>
+                <span className={`pill pill-${blocked ? 'red' : skill.safetyStatus === 'warn' ? 'amber' : 'green'}`} style={{ fontSize: 9, padding: '1px 8px' }}>
+                  {blocked ? '安全阻断' : skill.safetyStatus === 'warn' ? '有告警' : '安全'}
+                </span>
+                <span className="pill" style={{ fontSize: 9 }}>{skill.scope}</span>
+                <span className="pill" style={{ fontSize: 9 }}>{skill.license}</span>
+                <div className="flex-1" />
+                <button className="pill" disabled={blocked || skillBusy === skill.id} onClick={() => readSkill(skill)} title={blocked ? '安全扫描阻断，不可读取' : '读取 SKILL.md 正文'}>
+                  {body === undefined ? '读正文' : '收起'}
+                </button>
+                <button
+                  className={`sw${skill.enabled ? ' on' : ''}`}
+                  aria-pressed={skill.enabled}
+                  aria-label={`${skill.enabled ? '停用' : '启用'}${skill.name}`}
+                  disabled={blocked || skillBusy === skill.id}
+                  onClick={() => toggleSkill(skill, !skill.enabled)}
+                />
+              </div>
+              {skill.description !== '' && <p className="mt-0.5 text-[11px]" style={{ color: 'var(--text-3)' }}>{skill.description}</p>}
+              {blocked && skill.safetyFindings.length > 0 && (
+                <p className="mt-1 text-[11px]" style={{ color: 'var(--red)' }}>{skill.safetyFindings.join('；')}</p>
+              )}
+              {body !== undefined && (
+                <pre data-skill-body={skill.id} className="inset mono mt-2 max-h-56 overflow-auto whitespace-pre-wrap px-3 py-2 text-[10.5px]" style={{ color: 'var(--text-2)' }}>{body}</pre>
+              )}
+            </div>
+          );
+        })}
+      </section>
 
       <div className="grid grid-cols-2 gap-4">
         <section className="card px-4 py-3.5">

@@ -1135,6 +1135,16 @@ export interface DirectorBridge {
   v2EcosystemPendingOps(): Promise<{ ok: boolean; operations: string[] }>;
   v2EcosystemUninstallPack(input: { packId: string; userData?: 'keep' | 'purge' }): Promise<EcosystemInstallResultView>;
   v2EcosystemRecoverOp(input: { operationId: string; choice: 'rollback' }): Promise<EcosystemInstallResultView & { manualSteps: Array<{ componentId: string; detail: string }> }>;
+  /** ECO-05：Skill 管理（说明文档，不授予权限）；安全 blocked 的技能不可启用/读取 */
+  v2SkillList(filter?: unknown): Promise<Array<{
+    id: string; name: string; description: string; version: string; source: string; license: string;
+    scope: string; enabled: boolean; safetyStatus: 'clean' | 'warn' | 'blocked'; safetyFindings: string[];
+  }>>;
+  v2SkillEnable(id: string): Promise<{ ok: boolean; error?: string }>;
+  v2SkillDisable(id: string): Promise<{ ok: boolean; error?: string }>;
+  v2SkillRead(id: string): Promise<{ ok: true; id: string; name: string; body: string } | { ok: false; error: string }>;
+  /** 规划器提示里的技能索引（空串=没有已启用技能） */
+  v2SkillIndex(): Promise<string>;
   v2AssetGet(assetId: string): Promise<AssetRegistryEntry | null>;
   v2AssetRegister(input: {
     assetId: string;
