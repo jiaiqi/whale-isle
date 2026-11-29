@@ -681,6 +681,28 @@ describe('extractEnvironmentHints', () => {
     expect(hints).toContain('不在背包');
   });
 
+  it('同一家店连撞「还没开门」→ 蹲点不免费（春14 HaleyHouse 06:10 + 07:00）', () => {
+    // 真机 2026-11-29 第2年春14：travel_to(HaleyHouse) 连撞两次，第二次的 intent 是
+    // 「先去海莉家门口蹲着，边攒树枝边等开门」——但回执已算清代价：
+    // 「走过去大约 60 分钟，到了还得在门口干等 60 分钟」。
+    const state = '时间：第2年春14日 07:00\n金钱：148g  体力：224/270  生命：130/130\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 木材 x12\n2: 石头 x50\n背包空位：11 个（共 24 格）';
+    const hints = extractEnvironmentHints(state, 7 * 60, [
+      'FAILED travel_to: 失败：艾米丽和海莉的家（HaleyHouse）还没开门（营业 09:00-20:00，现在 06:10），还要 170 分钟才开，走过去大约 50 分钟，到了还得在门口干等 120 分钟，没有出发。先干别的，08:00 左右再出发',
+      'COMPLETED use_tool: 成功：对 (45,10) 使用 斧头 10 次，目标从“树”变为“树桩”',
+      'FAILED travel_to: 失败：艾米丽和海莉的家（HaleyHouse）还没开门（营业 09:00-20:00，现在 07:00），还要 120 分钟才开，走过去大约 60 分钟，到了还得在门口干等 60 分钟，没有出发。先干别的，07:50 左右再出发',
+    ]);
+    expect(hints).toContain('又撞了一次');
+    expect(hints).toContain('蹲点并不免费');
+    expect(hints).toContain('HaleyHouse');
+    // 不同的店连撞 → 走另一条既有提示，不与本条混说
+    const diffShops = extractEnvironmentHints(state, 7 * 60, [
+      'FAILED travel_to: 失败：铁匠（Blacksmith）还没开门（营业 09:00-16:00，现在 06:30），还要 150 分钟才开，走过去大约 30 分钟，到了还得在门口干等 120 分钟，没有出发。先干别的，08:20 左右再出发',
+      'FAILED travel_to: 失败：皮埃尔杂货店（SeedShop）还没开门（营业 09:00-21:00，现在 06:40），还要 140 分钟才开，走过去大约 40 分钟，到了还得在门口干等 100 分钟，没有出发。先干别的，08:30 左右再出发',
+    ]);
+    expect(diffShops).toContain('连着 2 家还没开门');
+    expect(diffShops).not.toContain('蹲点并不免费');
+  });
+
   it('合成材料缺口必须排在 mustFacts 最前（春8 又撞「还差 17」：提示被预算挤掉）', () => {
     const state = '时间：第2年春8日 06:10\n金钱：82g  体力：270/270  生命：130/130\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 木材 x33\n2: 石头 x50\n3: 铜十字镐\n4: 土豆种子 x8\n5: 花椰菜种子 x2\n背包空位：8 个（共 24 格）';
     const hints = extractEnvironmentHints(state, 6 * 60 + 10, [

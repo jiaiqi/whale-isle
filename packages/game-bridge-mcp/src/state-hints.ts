@@ -349,10 +349,45 @@ export function extractEnvironmentHints(
   // 时间型提示（<09:00 说明店铺没开）已在，但同一轮里逐个试店仍会烧掉一早上。
   // 这里按**回执次数**再做一道：最近 6 条里 ≥2 次未开门就当场叫停逐个试店。
   // 窗口取最近 10 条：真机同一轮里 5 家店 + 其它动作混排，取 6 条会把店名挤出窗口
-  const closedHits = recentReceipts.slice(-10)
-    .filter((r) => /还没开门[（(]营业\s*\d{1,2}:\d{2}/.test(r)).length;
+  // 按**店名去重**统计：同一家店撞两次不该被算成「两家店」
+  // （真机春14 06:10 + 07:00 连撞 HaleyHouse 就是被这里误算成「连着 2 家」的）。
+  const closedShops = new Set<string>();
+  for (const r of recentReceipts.slice(-10)) {
+    if (!/还没开门[（(]营业\s*\d{1,2}:\d{2}/.test(r)) continue;
+    // 店名优先取括号里的英文/地点名（「（HaleyHouse）」「（Blacksmith）」），
+    // 没有括号时退回到「还没开门」前最近的一段中文。
+    const paren = /[（(]([A-Za-z][A-Za-z0-9]{2,20})[）)]/.exec(r);
+    if (paren?.[1] !== undefined) {
+      closedShops.add(paren[1]);
+      continue;
+    }
+    const cn = /([^\s，。：（()]{2,12})还没开门/.exec(r);
+    if (cn?.[1] !== undefined) closedShops.add(cn[1]);
+  }
+  const closedHits = closedShops.size;
   if (closedHits >= 2) {
     mustFacts.push(`连着 ${closedHits} 家还没开门：别逐个试，先做不需要店铺的事`);
+  }
+
+  // ── **同一家店**连撞「还没开门」= 想蹲点，但回执已把代价算清了 ──────────
+  // 真机 2026-11-29 第2年春14 06:10 / 07:00：连续两次 travel_to(HaleyHouse)
+  //   06:10 → 「还没开门（营业 09:00-20:00，现在 06:10），还要 170 分钟才开，
+  //            走过去大约 50 分钟，到了还得在门口干等 120 分钟，没有出发」
+  //   07:00 → 「…还要 120 分钟才开，走过去大约 60 分钟，到了还得在门口干等 60 分钟」
+  // 模型第一次失败后**改道去砍树**（做对了），但 07:00 又想去「蹲着等开门」
+  // （intent 原话「先去海莉家门口蹲着，边攒树枝边等开门」）。
+  // 上面那条「连着 N 家还没开门」只统计**不同店**（closedHits >= 2），
+  // 同一家店撞两次不触发 —— 这是判据的缺口。
+  //
+  // 关键：**回执已经把「走过去多少分钟 + 到门口干等多少分钟」都算好了**，
+  // 蹲点不是免费的（在门口干等的那段游戏时间一样在走）。
+  // 这里把「蹲点不划算」这件事按回执原文摆出来，不替模型决定改去哪。
+  for (const shop of closedShops) {
+    if (shop === '') continue;
+    const shopHits = recentReceipts.slice(-10)
+      .filter((r) => r.includes(shop) && /还没开门[（(]营业\s*\d{1,2}:\d{2}/.test(r)).length;
+    if (shopHits < 2) continue;
+    mustFacts.push(`「${shop}」又撞了一次「还没开门」（共 ${shopHits} 次）：回执已把代价算清——走过去要花掉几十到几十分钟游戏时间，到了还得在门口干等同样久，蹲点并不免费。等到回执说的开门时间再来`);
   }
 
   // 真机 2026-11-29 冬25：festival leave 的回执是
