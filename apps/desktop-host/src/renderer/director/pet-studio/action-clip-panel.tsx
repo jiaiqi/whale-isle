@@ -15,7 +15,7 @@
  * ④ 「回滚」只回滚**单个片段**的资产版本，角色级批量回滚未做。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Copy, FileVideo2, History, RotateCcw, Trash2, Upload } from 'lucide-react';
+import { AlertTriangle, Copy, FileVideo2, History, Play, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import type { PetActionState } from '@workbench/shared-protocol';
 import type {
@@ -177,6 +177,22 @@ export function ActionClipPanel(props: {
     }
     toast.success(`「${clipId}」已回滚到 ${res.versionId ?? '上一版'}`);
     await reloadClips();
+  };
+
+  /**
+   * V2-P2-11U：预览某一条片段。
+   *
+   * ★ 走**精确**通道（`pet:preview-clip`）而不是既有的 `petsPreview`（全窗广播）：
+   *   预览必须只让**这个角色**的桌宠播，而且播的是**Owner 点的那一条**——
+   *   槽位内多片段时按权重随机挑会「点 A 播 B」，那等于预览无效。
+   */
+  const previewClip = async (clipId: string): Promise<void> => {
+    const res = await window.directorBridge.petPreviewClip({ characterId, clipId });
+    if (!res.ok) {
+      toast.error(res.error ?? '预览失败');
+      return;
+    }
+    toast.success(`已请求播放「${clipId}」`);
   };
 
   const unregister = async (clipId: string): Promise<void> => {
@@ -474,6 +490,15 @@ export function ActionClipPanel(props: {
                           {clip.versionCount} 版{clip.activeVersionId === undefined ? '' : ` · 当前 ${clip.activeVersionId}`}
                         </span>
                         <span className="ml-auto flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            data-action-clip-preview={clip.clipId}
+                            className="btn-pill ghost"
+                            title="让该角色的桌宠播这一条（播完约 6 秒回待机）"
+                            onClick={() => { void previewClip(clip.clipId); }}
+                          >
+                            <Play size={11} />预览
+                          </button>
                           <button
                             type="button"
                             data-action-clip-rollback={clip.clipId}

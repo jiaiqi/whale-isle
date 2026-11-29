@@ -597,6 +597,108 @@ describe.skipIf(!HAS_FFMPEG)('[E2E-HOST] V2-P2-11K/L 工坊视频动作注册（
     expect(bundled.length).toBeGreaterThanOrEqual(113);
   });
 
+  // ─────────────────────── V2-P2-11U：手动播放某一条片段 ───────────────────────
+  //
+  // ★ 为什么必须验「指定的那一条」：既有 `pets:preview` 是**全窗广播**，且槽位命中时走
+  //   `renderer.play(slot)` → 槽位内多片段按权重**随机挑** → 「Owner 点 A、桌宠播 B」。
+  //   预览必须精确：只发给那个角色的窗口，且播 Owner 点的那一条。
+  //   本例连续预览**两条不同片段**，断言第二次的 src 变成第二条 → 反证不是随机挑。
+
+  it('手动预览：点哪条播哪条（连续两条，第二条必须替换第一条）', { timeout: 240_000 }, async () => {
+    const electronApp = app;
+    if (electronApp === null) throw new Error('Electron 未启动');
+    const page = await waitForWindow(electronApp, 'director');
+
+    // 从副本角色的真实清单里取两条氛围片段（不硬编码中文名）
+    const picked = await page.evaluate(async (id: string) => {
+      const bridge = (window as unknown as {
+        directorBridge: {
+          characterManifest(i: string): Promise<{
+            ok: boolean;
+            manifest?: { ambientPool: Array<{ clipId: string; webmPath: string }> };
+          }>;
+        };
+      }).directorBridge;
+      const res = await bridge.characterManifest(id);
+      const pool = res.ok ? res.manifest?.ambientPool ?? [] : [];
+      return pool.slice(0, 2).map((clip) => ({ clipId: clip.clipId, webmPath: clip.webmPath }));
+    }, FORK_CHARACTER_ID);
+    expect(picked.length).toBe(2);
+    const [first, second] = picked;
+
+    // 选中副本角色（工坊角色条）
+    await page.click('[data-tab="pet"]');
+    await page.waitForSelector('[data-pet-studio]', { timeout: 15_000 });
+    await page.click('[data-pet-studio-tab="video"]');
+    await page.waitForSelector(`[data-character-chip="${FORK_CHARACTER_ID}"]`, { timeout: 20_000 });
+    await page.click(`[data-character-chip="${FORK_CHARACTER_ID}"]`);
+    await page.waitForSelector('[data-action-clip-preview]', { timeout: 20_000 });
+
+    const stage = await waitForWindow(electronApp, 'pet-stage', 60_000);
+    /** 桌宠舞台上**所有** video 的 src（预览与待机可能同时存在，取集合更稳） */
+    /**
+     * 桌宠舞台上**所有** video 的 src + currentSrc（预览与待机可能同时存在）。
+     *
+     * ★ 两种编码都要查：`src` 属性是**未编码**的中文路径（相对路径拼接），
+     *   `currentSrc` 才是浏览器解析后的**百分号编码**绝对 URL —— 只查一种会误判。
+     */
+    const stageSources = async (): Promise<string[]> =>
+      await stage.evaluate(() =>
+        Array.from(document.querySelectorAll('video')).flatMap((v) => [v.getAttribute('src') ?? '', v.currentSrc ?? '']),
+      );
+    /** 目标片段是否真的出现在舞台上 */
+    const playing = (srcs: string[], clipId: string): boolean =>
+      srcs.some((src) => src.includes(clipId) || src.includes(encodeURIComponent(clipId)));
+
+    // ① 预览第一条 → 先确认 IPC 真派发（失败会直接暴露原因），再断言舞台上出现这一条
+    const dispatched = await page.evaluate(async (input: { characterId: string; clipId: string }) => {
+      const bridge = (window as unknown as {
+        directorBridge: {
+          petPreviewClip(i: { characterId: string; clipId: string }): Promise<{ ok: boolean; error?: string; dispatched?: boolean }>;
+        };
+      }).directorBridge;
+      return await bridge.petPreviewClip(input);
+    }, { characterId: FORK_CHARACTER_ID, clipId: first.clipId });
+    expect(dispatched.ok).toBe(true);
+    expect(dispatched.dispatched).toBe(true);
+    await page.click(`[data-action-clip-preview="${first.clipId}"]`);
+    await expect
+      .poll(async () => playing(await stageSources(), first.clipId), { timeout: 30_000 })
+      .toBe(true);
+    const afterFirst = await stageSources();
+    expect(playing(afterFirst, first.clipId)).toBe(true);
+    // 反证：此刻**不应**出现第二条（还没点它）
+    expect(playing(afterFirst, second.clipId)).toBe(false);
+
+    // ② 预览第二条 → **第二条**出现（反证：不是槽位内随机挑，也不是永远播第一条）
+    await page.click(`[data-action-clip-preview="${second.clipId}"]`);
+    await expect
+      .poll(async () => playing(await stageSources(), second.clipId), { timeout: 30_000 })
+      .toBe(true);
+    const afterSecond = await stageSources();
+    expect(playing(afterSecond, second.clipId)).toBe(true);
+    // 预览走的是**精确通道**：只发给该角色的窗口，不该把别的桌宠也拽进来
+    expect(afterSecond.length).toBe(afterFirst.length);
+  });
+
+  it('预览找不到该角色的窗口时如实报错，不静默', { timeout: 180_000 }, async () => {
+    const electronApp = app;
+    if (electronApp === null) throw new Error('Electron 未启动');
+    const page = await waitForWindow(electronApp, 'director');
+    const res = await page.evaluate(async () => {
+      const bridge = (window as unknown as {
+        directorBridge: {
+          petPreviewClip(input: { characterId: string; clipId: string }): Promise<{ ok: boolean; error?: string; dispatched?: boolean }>;
+        };
+      }).directorBridge;
+      // 故意用一个没有桌宠窗口的角色
+      return await bridge.petPreviewClip({ characterId: 'never-opened-role', clipId: '待机呼吸休闲' });
+    });
+    expect(res.ok).toBe(false);
+    expect(res.dispatched).toBe(false);
+    expect(res.error ?? '').toContain('未打开');
+  });
+
   it('按文件名反查动作：约定文件名自动匹配动作，匹配不上就如实说不猜', { timeout: 180_000 }, async () => {
     const electronApp = app;
     if (electronApp === null) throw new Error('Electron 未启动');

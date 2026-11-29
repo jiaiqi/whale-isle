@@ -123,6 +123,8 @@ contextBridge.exposeInMainWorld('directorBridge', {
   petActionPickVideo: (): Promise<{ ok: boolean; path?: string }> => ipcRenderer.invoke('pet:action-pick-video'),
   // V2-P2-11T：把内置角色 fork 成 userData 下的可写副本（清单可写 → 能注册新动作）
   petCharacterFork: (input: unknown): Promise<unknown> => ipcRenderer.invoke('pet:character-fork', input),
+  // V2-P2-11U：精确预览「某个角色的某一条片段」（只发给那个角色的桌宠窗口）
+  petPreviewClip: (input: unknown): Promise<unknown> => ipcRenderer.invoke('pet:preview-clip', input),
   // V2-P2-11N：按动作取提示词包（主提示词 / 负面词 / 生成规格 / 适用参考图）
   petActionPrompt: (actionId: string): Promise<unknown> => ipcRenderer.invoke('pet:action-prompt', actionId),
   // V2-P2-11P：批量生成预检（预算闸门 + 生产计划；**不调用任何平台、不产生费用**）
@@ -686,6 +688,10 @@ contextBridge.exposeInMainWorld('petStage', {
   // T-M5-16：动作库预览中继（main → pet-stage 窗）
   onPetPreview: (handler: (detail: { action: string; clipId: string | null }) => void) => {
     ipcRenderer.on('pet:preview', (_e, detail: { action: string; clipId: string | null }) => handler(detail));
+  },
+  // V2-P2-11U：精确预览中继（main → 目标角色的 pet-stage 窗）
+  onPreviewClip: (handler: (detail: { characterId: string; clipId: string }) => void) => {
+    ipcRenderer.on('pet:preview-clip', (_e, detail: { characterId: string; clipId: string }) => handler(detail));
   },
   onPetRice: (handler: (detail: { level: string; balance: number }) => void) => {
     ipcRenderer.on('pet:rice', (_e, detail: { level: string; balance: number }) => handler(detail));

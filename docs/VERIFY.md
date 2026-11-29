@@ -967,3 +967,24 @@
 | V2-P2-11T 副本素材快照语义 | `[REAL-DEVICE]` | ⏳ **按设计如此**——副本清单指向随包 assets，**不是快照**：随包素材升级后副本会跟着变。这是取舍（零复制）不是缺陷，但 Owner 若要做长期可改副本需另立工单 |
 | V2-P2-11T `ambient_pool` 手动触发 | `[REAL-DEVICE]` | ⏳ 未做——提升后的 75 个片段**现在可寻址但不会被自动触发**（persona-brain 只发既有 11 状态）；「手动播放某个 clip」的入口属下一刀，**空闲随机播照常** |
 | V2-P2-11T 权利边界 | `[REAL-DEVICE]` | ⏳ 未做且**按设计如此**——随包小鲸是 CC BY-NC-SA 4.0 → 副本继承 `DEV_ONLY_NON_COMMERCIAL`，商用/直播/再分发三开关恒 **false**，**不得进入商业发行包** |
+## 2026-11-29 批次（V2-P2-11U 手动预览某一条片段）
+
+### Mock/沙盒/宿主 E2E 已通过项
+
+| 项 | 等级 | 证据 | 日期 |
+| --- | --- | --- | --- |
+| V2-P2-11U 按角色找窗口 | `[SIMULATION]` | `apps/desktop-host/src/main/pet-window-manager.spec.ts` **18/18**（11U 新增 1 例：`findByCharacterId` **只返回该角色的窗口**、没打开返回 **null**、**窗口已销毁不得返回死窗口**） | 2026-11-29 |
+| V2-P2-11U IPC 宿主 | `[SIMULATION]` | `apps/desktop-host/src/main/pet-action-host.spec.ts` **4/4**（通道数断言随本切片更新为 **8** 条，含 `pet:preview-clip`）；注册模块 **18/18**、11 系列其它 **53/53** 未回归 | 2026-11-29 |
+| V2-P2-11U 真实 app 点哪条播哪条 | `[E2E-HOST]` | `apps/desktop-host/e2e/pet-action-studio.e2e.spec.ts` **11/11 全绿**（真实 Electron）：从**副本角色的真实清单**取前两条 `ambientPool` 片段（**不硬编码中文名**）→ 断言 IPC **真派发**（`ok=true` 且 `dispatched=true`）→ 点第一条「预览」→ 桌宠舞台**真实 `<video>`** 的 `src`+`currentSrc` **必须出现第一条**、且**此时不得出现第二条** → 点第二条 → **必须出现第二条**（**反证「不是槽位内随机挑、也不是永远播第一条」**）→ 预览走精确通道 → **桌宠窗口数量不变** | 2026-11-29 |
+| V2-P2-11U 找不到窗口如实报错 | `[E2E-HOST]` | 同上文件第 11 例：对**没打开窗口**的角色调预览 → `ok=false`、`dispatched=false`、错误信息含「**未打开**」→ **不静默、不误播别的角色** | 2026-11-29 |
+| V2-P2-11U 类型与边界 | `[SIMULATION]` | `pnpm typecheck` 零错误（`tsc -b`）；`pnpm lint:deps` 零违规；`pnpm --filter @workbench/desktop-host build` 四入口打包通过；**`pnpm verify:gate` 8 过 / 0 跳过 / 0 待接线** | 2026-11-29 |
+
+### 待人类宿主真机验收项
+
+| 项 | 等级 | 说明 |
+| --- | --- | --- |
+| V2-P2-11U 预览按钮人眼验收 | `[REAL-DEVICE]` | ⏳ 未做——只验功能与状态，**没人眼看**这屏好不好用（新增的「预览」按钮、错误提示文案） |
+| V2-P2-11U 动画观感 | `[REAL-DEVICE]` | ⏳ 未做——E2E 证明的是**真实 `<video>` 在播指定的那一条**（`readyState=4` = 真实解码完成），**不是**「看起来好不好看」 |
+| V2-P2-11U 窗口角色与清单同步 | `[REAL-DEVICE]` | ⏳ 未做且**属既有边缘缺陷**——`patch(agentId,{characterId})` **不重载窗口**，窗口 URL 的 characterId 保持旧值（清单会随 `pet:character-changed` 重载 ✓）；切角色到重载完成之间两者短暂不同步，**本刀未扩大范围去改** |
+| V2-P2-11U 多桌宠场景 | `[REAL-DEVICE]` | ⏳ 未做——E2E 只有**一个**桌宠窗口；多桌宠下「只发给目标角色的窗口」由 `findByCharacterId` 保证（单测覆盖），但**真机多窗未验** |
+| V2-P2-11U 权利边界 | `[REAL-DEVICE]` | ⏳ 未做且**按设计如此**——随包小鲸是 CC BY-NC-SA 4.0 → 三开关恒 **false**，**不得进入商业发行包** |

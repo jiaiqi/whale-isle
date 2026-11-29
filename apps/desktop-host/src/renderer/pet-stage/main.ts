@@ -729,6 +729,7 @@ const AMBIENT_PLAY_MS = 6_000;    // 播 6s 回 idle
 const petStageBridge = (window as unknown as {
   petStage?: {
     onPetPreview?: (h: (d: { action: string; clipId: string | null }) => void) => void;
+    onPreviewClip?: (h: (d: { characterId: string; clipId: string }) => void) => void;
     onPetRice?: (h: (d: { level: string; balance: number }) => void) => void;
     riceStatus?: () => Promise<{ balance: number; budget: number; consumedToday: number; level: string }>;
   };
@@ -828,6 +829,56 @@ if (petStageBridge?.onPetPreview) {
     } else {
       void renderer.play(detail.action as PetActionState).catch(() => undefined);
     }
+    if (previewTimer) clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => {
+      previewTimer = null;
+      safePlayAction('idle');
+    }, AMBIENT_PLAY_MS);
+  });
+}
+// ── V2-P2-11U：精确预览「指定角色的指定片段」 ──
+// 既有 `pet:preview` 走的是「槽位命中就播整个槽位」——槽位内多片段时按权重**随机挑**，
+// 会出现「Owner 点 A、桌宠播 B」。预览必须**播指定的那一条**：
+//   ① 先在动作槽位里找（V2-P2-11T 提升的 ambient_pool 75 条在这里）；
+//   ② 再到氛围池里找（不在任何槽位的氛围片段）；
+//   ③ 两处都没有 → 本窗角色的清单里没有这条 → **不播也不假装**。
+if (petStageBridge?.onPreviewClip) {
+  petStageBridge.onPreviewClip((detail) => {
+    const manifest = renderer.manifest;
+    if (manifest === null) return;
+    let target: { clip: PetAvatarClip; action?: PetActionState } | null = null;
+    for (const action of manifest.actions) {
+      const clip = action.clips.find((candidate) => candidate.clipId === detail.clipId);
+      if (clip !== undefined) {
+        target = { clip, action: action.actionState };
+        break;
+      }
+    }
+    if (target === null) {
+      const ambient = manifest.ambientPool.find((candidate) => candidate.clipId === detail.clipId);
+      if (ambient !== undefined) {
+        // 氛围片段的契约字段比槽位片段少（没有 loop/fps/playbackRate/kind）→ 补齐缺省值
+        target = {
+          clip: {
+            ...ambient,
+            loop: false,
+            playbackRate: 1,
+            fps: 24,
+            // 氛围权重 0..100 → 槽位权重 0..1（线性换算）
+            weight: Math.min(1, Math.max(0, ambient.weight / 100)),
+          } as PetAvatarClip,
+        };
+      }
+    }
+    if (target === null) return;
+    if (renderer instanceof PoseSkinRenderer) {
+      void renderer.playPose(detail.clipId).catch(() => undefined);
+    } else if (renderer instanceof WebmVideoRenderer) {
+      void renderer.playClip(target.clip, target.action).catch(() => undefined);
+    } else {
+      void renderer.playClip(target.clip).catch(() => undefined);
+    }
+    // 预览完回待机（与既有 preview 同一节奏）
     if (previewTimer) clearTimeout(previewTimer);
     previewTimer = setTimeout(() => {
       previewTimer = null;

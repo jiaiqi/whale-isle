@@ -595,6 +595,25 @@ export class PetWindowManager {
    * 刻意不提供 `send(channel, agentId, payload)` 重载——两个 string 参数无法靠类型区分，
    * 之前 6 处调用就是把二者写反后事件被静默丢弃（T-M6-51）。
    */
+  /**
+   * 按**角色 id** 找已打开的桌宠窗口（V2-P2-11U）。
+   *
+   * ★ 为什么需要：既有的 `pets:preview` 是**全窗广播**——用来做「所有桌宠都做同一个动作」。
+   *   但「预览某个角色的某一条片段」必须**精确发给那个角色的窗口**：
+   *   否则多桌宠时全部都会播，而播的还是各自的同名片段（多数根本不是这一条）。
+   *
+   * @returns 命中的窗口；该角色的窗口没开时返回 null（调用方要如实报错，不要静默）。
+   */
+  findByCharacterId(characterId: string): ManagedPetWindow | null {
+    if (characterId === '') return null;
+    for (const entry of this.entries.values()) {
+      if (entry.preference.characterId === characterId && !entry.window.isDestroyed()) {
+        return entry.window;
+      }
+    }
+    return null;
+  }
+
   sendAgent(agentId: string, channel: string, payload: Record<string, unknown> = {}): void {
     const body = { agentId, ...payload };
     if (agentId === '*') {

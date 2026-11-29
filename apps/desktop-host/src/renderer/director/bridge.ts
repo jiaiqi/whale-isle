@@ -627,6 +627,11 @@ export interface DirectorBridge {
    */
   petCharacterFork(input: import('../../main/pet-action-host').PetCharacterForkRequest): Promise<import('../../main/pet-action-host').PetCharacterForkResponse>;
   /**
+   * V2-P2-11U：精确预览某角色的某一条片段。
+   * 与既有 `petsPreview`（全窗广播）的区别：只发给**那个角色**的桌宠窗口，且播的是**指定的那一条**。
+   */
+  petPreviewClip(input: import('../../main/pet-action-host').PetPreviewClipRequest): Promise<import('../../main/pet-action-host').PetPreviewClipResponse>;
+  /**
    * V2-P2-11N：按动作取提示词包——主提示词 / 负面词 / 生成规格 / 适用参考图（**只含已批准的**）。
    * 主进程复用 11I 的既有纯函数编译，**不发起任何生成调用**。
    */

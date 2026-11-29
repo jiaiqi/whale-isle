@@ -517,6 +517,8 @@ if (gotSingleInstanceLock) app.whenReady().then(async () => {
     actionListPath: join(here, '../renderer/pet-stage/assets/gemini-astral/action-list-v2.json'),
     // 随包 assets 根（与上面 character-registry 的 builtinAssetsDir 同源）→ fork 内置角色时读它的清单
     builtinAssetsDir: join(here, '../renderer/pet-stage/assets'),
+    // 桌宠窗口管理器（此时还没建好 → 传取值函数，IPC 调用时才求值）→ 精确预览要按角色找到那个窗口
+    petWindows: () => petWindowManager,
   });
 
   // 动作提示词宿主（V2-P2-11N）：把 11I 的提示词编译搬进软件——**同一份纯函数**，零平台调用、零费用。

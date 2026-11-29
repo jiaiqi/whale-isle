@@ -81,7 +81,7 @@ describe('动作清单目录', () => {
 });
 
 describe('IPC 通道装配', () => {
-  it('七个通道一个不少', () => {
+  it('八个通道一个不少', () => {
     registerPetActionIpc({
       userDataDir: dir,
       actionListPath: join(dir, 'action-list-v2.json'),
@@ -96,6 +96,7 @@ describe('IPC 通道装配', () => {
       'pet:action-clips',
       'pet:action-pick-video',
       'pet:character-fork',
+      'pet:preview-clip',
     ]);
   });
 });

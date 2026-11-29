@@ -24,6 +24,7 @@ import { PetActionKindSchema, PetActionStateSchema, type PetActionState } from '
 import { AssetRegistryV2 } from './asset-registry-v2';
 import { BUILTIN_CHARACTERS } from './character-registry';
 import { forkBuiltinCharacter } from './pet-action-registration';
+import type { PetWindowManager } from './pet-window-manager';
 import {
   actionAssetId,
   listRegisteredActionClips,
@@ -88,6 +89,30 @@ export const PetCharacterForkResponseSchema = z.object({
   assetsShared: z.boolean().default(true),
 });
 export type PetCharacterForkResponse = z.infer<typeof PetCharacterForkResponseSchema>;
+
+/* ── V2-P2-11U：精确预览某角色的某一条片段（本地 Zod 视图契约）── */
+/**
+ * 预览请求（渲染层 → 主进程）。
+ *
+ * ★ 与既有 `pets:preview` 的区别：那条是**全窗广播**（让所有桌宠做同一个动作），
+ *   本条**精确指向某个角色**：只有那个角色的桌宠窗口会播，且播的是**指定的那一条**片段。
+ */
+export const PetPreviewClipRequestSchema = z.object({
+  /** 要预览的角色 id（副本角色用它自己的 id） */
+  characterId: z.string().min(1),
+  /** 要预览的片段 id（清单里的 clipId） */
+  clipId: z.string().min(1),
+});
+export type PetPreviewClipRequest = z.infer<typeof PetPreviewClipRequestSchema>;
+
+/** 预览响应（主进程 → 渲染层）。 */
+export const PetPreviewClipResponseSchema = z.object({
+  ok: z.boolean(),
+  error: z.string().default(''),
+  /** 是否精确命中了该角色的窗口（false = 该角色的桌宠窗口没开，如实告知，不静默） */
+  dispatched: z.boolean().default(false),
+});
+export type PetPreviewClipResponse = z.infer<typeof PetPreviewClipResponseSchema>;
 
 /** 注册入参（渲染层 → 主进程）。 */
 export const PetActionClipImportRequestSchema = z.object({
@@ -219,6 +244,13 @@ export function registerPetActionIpc(options: {
   actionListPath: string;
   /** 随包 assets 根目录（.../pet-stage/assets）；fork 内置角色时读它的清单 */
   builtinAssetsDir: string;
+  /**
+   * 桌宠窗口管理器（V2-P2-11U：精确预览要用它找到「那个角色」的窗口）。
+   *
+   * ★ 传**取值函数**而不是实例：注册本宿主时窗口管理器还没建好（`new PetWindowManager` 在其后），
+   *   取值函数让 IPC 在**调用时**才求值，避开初始化顺序。
+   */
+  petWindows?: () => PetWindowManager | null;
 }): void {
   const registry = (): AssetRegistryV2 => new AssetRegistryV2({ userDataDir: options.userDataDir });
 
@@ -365,5 +397,32 @@ export function registerPetActionIpc(options: {
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error), characterId: '', manifestPath: '', actionCount: 0, clipCount: 0, promotedAmbientCount: 0, assetsShared: true };
     }
+  });
+
+  // ── V2-P2-11U：精确预览「某个角色的某一条片段」 ──
+  // 既有 `pets:preview` 是全窗广播（所有桌宠做同一个动作）；预览某条片段必须精确：
+  // 只发给那个角色的窗口，且由窗口侧**播指定的那一条**（不是槽位内随机挑）。
+  ipcMain.handle('pet:preview-clip', (_event, raw: unknown): PetPreviewClipResponse => {
+    const parsed = PetPreviewClipRequestSchema.safeParse(raw);
+    if (!parsed.success) {
+      return { ok: false, error: `参数不合法：${parsed.error.issues[0]?.message ?? '未知'}`, dispatched: false };
+    }
+    const manager = options.petWindows?.() ?? null;
+    if (manager === null) {
+      return { ok: false, error: '桌宠窗口管理器未就绪', dispatched: false };
+    }
+    const window = manager.findByCharacterId(parsed.data.characterId);
+    if (window === null) {
+      return {
+        ok: false,
+        error: `角色「${parsed.data.characterId}」的桌宠窗口未打开——请先在角色列表选中它再预览`,
+        dispatched: false,
+      };
+    }
+    window.send('pet:preview-clip', {
+      characterId: parsed.data.characterId,
+      clipId: parsed.data.clipId,
+    });
+    return { ok: true, error: '', dispatched: true };
   });
 }

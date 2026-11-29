@@ -119,6 +119,22 @@ describe('PetWindowManager', () => {
     expect(persisted.windows['agent-2']?.locked).toBe(true);
   });
 
+  // ── V2-P2-11U：按角色 id 找窗口（精确预览用）──
+  it('findByCharacterId：只返回该角色的窗口，没打开就如实返回 null', async () => {
+    const { manager, windows } = makeManager();
+    await manager.open('default', 'blue-whale-maid');
+    await manager.open('agent-2', 'e2e-whale-fork');
+    // 两个角色各一个窗口 → 精确命中
+    expect(manager.findByCharacterId('blue-whale-maid')).toBe(windows.get('default'));
+    expect(manager.findByCharacterId('e2e-whale-fork')).toBe(windows.get('agent-2'));
+    // 该角色的窗口没开 → null（调用方要如实报错，不静默）
+    expect(manager.findByCharacterId('never-opened')).toBeNull();
+    expect(manager.findByCharacterId('')).toBeNull();
+    // 窗口已销毁 → 不得返回死窗口
+    windows.get('agent-2')!.close();
+    expect(manager.findByCharacterId('e2e-whale-fork')).toBeNull();
+  });
+
   it('关闭只移除目标窗口并保留其坐标，重新打开原位恢复', async () => {
     const { manager, windows } = makeManager();
     await manager.open('default', 'blue-whale-maid');
