@@ -1,5 +1,7 @@
 # Whale Isle V2 需求追踪矩阵（Requirements Traceability Matrix）
 
+> 2026-11-29 13:1x V2-P2-11W（`IMPLEMENTED_UNVERIFIED`，V2-P2-11 子切片）：**修「点 A 播 B」**落地 —— 预览必须播 Owner 点的那一条（既有 `pet:preview` 拿到 `clipId` 却只反查槽位 → 播整个槽位 → 槽位内按权重随机挑）。**本表 `REQ-*` 行未变** —— 11W 不新增产品面；验收以 ROADMAP `V2-P2-11W` 条目与 [证据](./evidence/V2-P2-11W-preview-exact-clip.md) 为准。**★ 未验面**：aboutme 精灵图路径（随包精灵图素材未入库，真机无从验）；`pet:preview` 的**全窗广播语义未改**；播槽位语义逐位未变；**权利边界不变**（CC BY-NC-SA 4.0，三开关恒 false）；**Gemini 娘线仍冻结**（19 项动作清单仍全部未决）。
+
 > 2026-11-29 12:30 V2-P2-11V（`IMPLEMENTED_UNVERIFIED`，V2-P2-11 子切片）：**空闲链真的播氛围片段**落地 —— 修掉「这 75 条从来没被播过」（**两个根因**：① 挑中一条却播槽位 → 回落播 idle；② **门被「省电模式」永久挡死** → 空闲链在真实使用中根本走不到挑选逻辑）。**本表 `REQ-*` 行未变**——11V 不新增产品面；验收以 ROADMAP `V2-P2-11V` 条目与 [证据](./evidence/V2-P2-11-ambient-idle-trigger.md) 为准；**★ 本刀对 ECO-15 的既有否决做了一次复评**（省电不再一票否决氛围链），复评记录见 [ECO-15 证据](./evidence/ECO-15-ambient-gate.md)。
 
 > 2026-11-29 11:40 V2-P2-11U（`IMPLEMENTED_UNVERIFIED`，V2-P2-11 子切片）：**手动预览某一条片段**落地——让 11T 提升的 **75 个 `ambient_pool` 片段可被中控台明确触发**（新增精确通道 `pet:preview-clip`：只发给那个角色的桌宠窗口、播**指定的那一条**，不是槽位内随机挑）。**本表 `REQ-*` 行未变**——11U 不新增产品面；验收以 ROADMAP `V2-P2-11U` 条目与 [证据](./evidence/V2-P2-11-clip-preview.md) 为准。**该角色的桌宠窗口没开就预览不了**（如实报错，不自动开窗/切角色）；**权利边界不变**（CC BY-NC-SA 4.0，三开关恒 false）；**Gemini 娘线仍冻结**（19 项动作清单仍全部未决）。

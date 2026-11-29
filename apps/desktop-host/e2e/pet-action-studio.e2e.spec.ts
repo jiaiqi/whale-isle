@@ -806,4 +806,98 @@ describe.skipIf(!HAS_FFMPEG)('[E2E-HOST] V2-P2-11K/L 工坊视频动作注册（
     expect(missNote).toContain('不猜');
     expect(await page.locator('[data-media-action]').inputValue()).toBe('螃蟹走路');
   });
+  // ─────────────────────── V2-P2-11W：修「点 A 播 B」 ───────────────────────
+  //
+  // ★ 既有 `pet:preview`（中控台「推到桌面桌宠试播」走的就是它）拿到 clipId 后走的是
+  //   `renderer.play(槽位)` → 渲染器**在槽位内按权重随机挑** → Owner 点 A、桌宠播 B。
+  //   本例用**内置小鲸**验「点哪条播哪条」（真实 webm 素材、随包入库）。
+  //
+  // ★ 为什么这个反证是**确定性**的（不是概率）：
+  //   `play(action)` 有「同动作短路」（`action === activeAction` → 直接 return，什么都不播）。
+  //   旧行为连续预览**同一槽位**的两条时，第二步会因短路**根本不播** →
+  //   「第二条必须出现、第一条必须消失」的断言**必失败**（无论第一步随机挑中哪一条）。
+  //   修复后走 `playClip(clip, action)`，**不受同动作短路影响** → 第二步照播。
+
+  it('动作试播：点哪条播哪条（同槽位连续两条，第二条必须替换第一条）', { timeout: 240_000 }, async () => {
+    const electronApp = app;
+    if (electronApp === null) throw new Error('Electron 未启动');
+    const page = await waitForWindow(electronApp, 'director');
+
+    // 切回内置小鲸（真实 webm 素材）
+    const selected = await page.evaluate(async () => {
+      const bridge = (window as unknown as {
+        directorBridge: { characterSelect(id: string): Promise<{ ok: boolean }> };
+      }).directorBridge;
+      return await bridge.characterSelect('blue-whale-maid');
+    });
+    expect(selected.ok).toBe(true);
+
+    // 从真实清单里挑一个「槽位内有多条 clip」的槽位，取前两条（不硬编码中文名）
+    const shape = await page.evaluate(async () => {
+      const bridge = (window as unknown as {
+        directorBridge: { characterManifest(i: string): Promise<{ ok: boolean; manifest?: unknown }> };
+      }).directorBridge;
+      const res = await bridge.characterManifest('blue-whale-maid');
+      if (!res.ok || res.manifest === undefined) return null;
+      const m = res.manifest as {
+        actions: Array<{ actionState: string; clips: Array<{ clipId: string; webmPath: string }> }>;
+      };
+      const multi = m.actions
+        .filter((action) => action.clips.length >= 2)
+        .sort((a, b) => b.clips.length - a.clips.length);
+      const slot = multi[0];
+      if (slot === undefined) return null;
+      return {
+        slot: slot.actionState,
+        clips: slot.clips.slice(0, 2).map((clip) => ({
+          clipId: clip.clipId,
+          fileName: clip.webmPath.split('/').pop() ?? clip.webmPath,
+        })),
+      };
+    });
+    expect(shape).not.toBeNull();
+    expect(shape!.clips.length).toBe(2);
+    expect(shape!.clips[0]!.fileName).not.toBe(shape!.clips[1]!.fileName);
+
+    const stage = await waitForWindow(electronApp, 'pet-stage', 60_000);
+    /** 桌宠舞台上所有 video 的 src + currentSrc（未编码 / 百分号编码两种都要查） */
+    const stageSources = async (): Promise<string[]> =>
+      await stage.evaluate(() =>
+        Array.from(document.querySelectorAll('video')).flatMap((v) => [v.getAttribute('src') ?? '', v.currentSrc ?? '']),
+      );
+    const has = (srcs: string[], fileName: string): boolean =>
+      srcs.some((src) => src.includes(fileName) || src.includes(encodeURIComponent(fileName)));
+
+    /** 走既有 `pet:preview` 通道（与中控台「推到桌面桌宠试播」同一条路） */
+    const preview = async (slot: string, clipId: string): Promise<boolean> =>
+      await page.evaluate(async (input: { slot: string; clipId: string }) => {
+        const bridge = (window as unknown as {
+          directorBridge: { petsPreview(a: string, c: string | null): Promise<{ ok: boolean }> };
+        }).directorBridge;
+        const res = await bridge.petsPreview(input.slot, input.clipId);
+        return res.ok;
+      }, { slot, clipId });
+
+    // ① 预览第一条 → 断言舞台出现的是**这一条**
+    const first = shape!.clips[0]!;
+    expect(await preview(shape!.slot, first.clipId)).toBe(true);
+    await expect
+      .poll(async () => has(await stageSources(), first.fileName), { timeout: 30_000, intervals: [300] })
+      .toBe(true);
+
+    // ② 同一槽位的第二条 → 必须**替换**第一条
+    //    ★ 反证：旧行为走 `renderer.play(槽位)` → 「同动作短路」→ 第二步根本不播 → 断言必失败
+    const second = shape!.clips[1]!;
+    expect(await preview(shape!.slot, second.clipId)).toBe(true);
+    await expect
+      .poll(
+        async () => {
+          const srcs = await stageSources();
+          return has(srcs, second.fileName) && !has(srcs, first.fileName);
+        },
+        { timeout: 30_000, intervals: [300] },
+      )
+      .toBe(true);
+  });
+
 });

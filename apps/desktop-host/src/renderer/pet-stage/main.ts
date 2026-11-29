@@ -2,7 +2,7 @@
  * pet-stage 渲染层装配（T-M1-02）：WebmVideoRenderer + alpha 穿透探针 + 拖拽甩抛。
  * 注意：webm 资产不入库（DEV_ONLY_NON_COMMERCIAL），未放置资产时舞台为透明空窗——属预期。
  */
-import { createActionCooldownTable, createScriptPlayer, handleScriptEnded, mergePoseEffects, normalizePoseEffect, pickWeightedDistinct, PoseSkinRenderer, resolveMirrorAllowed, SpritesheetRenderer, toPlayableAmbientClip, WebmVideoRenderer, pickAmbient, poseEffectOffsets, poseEffectSvg, spriteFrameIndex, spriteFrameRect, type RendererHost, type ScriptPlayer, type SpriteAudioController, type VideoHandle } from '@workbench/pet-renderer';
+import { findManifestClip, createActionCooldownTable, createScriptPlayer, handleScriptEnded, mergePoseEffects, normalizePoseEffect, pickWeightedDistinct, PoseSkinRenderer, resolveMirrorAllowed, SpritesheetRenderer, toPlayableAmbientClip, WebmVideoRenderer, pickAmbient, poseEffectOffsets, poseEffectSvg, spriteFrameIndex, spriteFrameRect, type ManifestClipHit, type RendererHost, type ScriptPlayer, type SpriteAudioController, type VideoHandle } from '@workbench/pet-renderer';
 import { classifyAutodriveReceipt, GAME_EVENT_ACTION_MAP, RICE_LEVEL_ACTION_MAP } from '@workbench/pet-renderer/emotion-map';
 import { PetActionStateSchema, type PetActionState, type PetAvatarClip, type PetBubbleKind, type PetBubbleMood } from '@workbench/shared-protocol';
 import { ALPHA_THRESHOLD, createAlphaProbe } from './alpha-probe';
@@ -803,6 +803,23 @@ if (petStageBridge?.onPetRice) {
     }).catch(() => undefined);
   });
 }
+/**
+ * 播「清单里的这一条」（V2-P2-11W）——按渲染器类型分派。
+ *
+ * ★ 三种渲染器的 `playClip` 签名不同（webm / sprite 带 `action`，pose-skin 不带且只认 pose 名），
+ *   故必须分派；**不跨层调 `play(action)`** —— 那是「播整个槽位」语义，
+ *   槽位内多片段时按权重随机挑，**正是「点 A 播 B」的根源**。
+ */
+function playManifestClipHit(hit: ManifestClipHit): void {
+  if (renderer instanceof PoseSkinRenderer) {
+    void renderer.playPose(hit.clip.clipId).catch(() => undefined);
+  } else if (renderer instanceof WebmVideoRenderer) {
+    void renderer.playClip(hit.clip, hit.action).catch(() => undefined);
+  } else {
+    void renderer.playClip(hit.clip).catch(() => undefined);
+  }
+}
+
 if (petStageBridge?.onPetPreview) {
   petStageBridge.onPetPreview((detail) => {
     const manifest = renderer.manifest;
@@ -812,18 +829,17 @@ if (petStageBridge?.onPetPreview) {
       if (renderer instanceof PoseSkinRenderer) {
         void renderer.playPose(picked.clipId).then(() => { lastPoseName = picked.clipId; }).catch(() => undefined);
       } else if (ambientEntry !== undefined) {
-        void renderer.playClip({ ...ambientEntry, loop: false, playbackRate: 1, fps: 24, weight: ambientEntry.weight }).catch(() => undefined);
+        // ★ V2-P2-11W：复用共享补齐规则（与 11V 空闲链、11U 精确预览同一份 `toPlayableAmbientClip`）
+        void renderer.playClip(toPlayableAmbientClip(ambientEntry)).catch(() => undefined);
       }
     } else if (detail.clipId) {
-      // ambient 单条：先找槽位（语义命中播槽位）→ 不在槽位则直查 ambientPool 走 playClip
-      const slotAction = previewActionFor(detail.clipId);
-      const ambientEntry = manifest?.ambientPool.find((c) => c.clipId === detail.clipId);
-      const slotClip = manifest?.actions.flatMap((a) => a.clips).find((c) => c.clipId === detail.clipId);
-      if (slotAction && slotClip) {
-        void renderer.play(slotAction).catch(() => undefined);
-      } else if (ambientEntry) {
-        void renderer.playClip({ ...ambientEntry, loop: false, playbackRate: 1, fps: 24, weight: ambientEntry.weight }).catch(() => undefined);
+      // ★ V2-P2-11W：精确定位并播「Owner 点的那一条」。
+      //   旧行为：`renderer.play(slotAction)` → 渲染器在**槽位内按权重随机挑** → 「点 A 播 B」。
+      const hit = manifest === null ? null : findManifestClip(manifest, detail.clipId);
+      if (hit !== null) {
+        playManifestClipHit(hit);
       } else {
+        // 清单里没有这一条 → 回落既有语义（播槽位），不猜
         void renderer.play(detail.action as PetActionState).catch(() => undefined);
       }
     } else {
@@ -846,30 +862,10 @@ if (petStageBridge?.onPreviewClip) {
   petStageBridge.onPreviewClip((detail) => {
     const manifest = renderer.manifest;
     if (manifest === null) return;
-    let target: { clip: PetAvatarClip; action?: PetActionState } | null = null;
-    for (const action of manifest.actions) {
-      const clip = action.clips.find((candidate) => candidate.clipId === detail.clipId);
-      if (clip !== undefined) {
-        target = { clip, action: action.actionState };
-        break;
-      }
-    }
-    if (target === null) {
-      const ambient = manifest.ambientPool.find((candidate) => candidate.clipId === detail.clipId);
-      if (ambient !== undefined) {
-        // 氛围片段的契约字段比槽位片段少（没有 loop/fps/playbackRate/kind）→ 补齐缺省值
-        // ★ 与空闲链共用同一条补齐规则（V2-P2-11V 抽成纯函数，两处不再各写一遍）
-        target = { clip: toPlayableAmbientClip(ambient) };
-      }
-    }
-    if (target === null) return;
-    if (renderer instanceof PoseSkinRenderer) {
-      void renderer.playPose(detail.clipId).catch(() => undefined);
-    } else if (renderer instanceof WebmVideoRenderer) {
-      void renderer.playClip(target.clip, target.action).catch(() => undefined);
-    } else {
-      void renderer.playClip(target.clip).catch(() => undefined);
-    }
+    // ★ V2-P2-11W：与既有 `pet:preview` 共用同一条查找规则（不各写一遍，避免漂移）
+    const hit = findManifestClip(manifest, detail.clipId);
+    if (hit === null) return;
+    playManifestClipHit(hit);
     // 预览完回待机（与既有 preview 同一节奏）
     if (previewTimer) clearTimeout(previewTimer);
     previewTimer = setTimeout(() => {
@@ -2197,7 +2193,7 @@ const ambientLoop = setInterval(() => {
     if (!picked.item.webmPath) return;
     // ★ V2-P2-11V：播**挑中的那一条**，不再是 `renderer.play(槽位)`。
     //   旧行为的后果（两条都坏）：
-    //     ① 氛围片段不在任何语义槽位（内置小鲸）→ `previewActionFor` 返回 null → **回落播 idle**
+    //     ① 氛围片段不在任何语义槽位（内置小鲸）→ 旧实现**回落播 idle**
     //        → 这 75 条氛围片段**从来没被真正播过**，空闲链只是「触发了一次待机」；
     //     ② 就算在槽位里（V2-P2-11T 提升的 `ambient_pool`）→ `renderer.play(槽位)` 会**在槽位内
     //        按权重随机挑另一条** → 「挑 A 播 B」。
@@ -2216,12 +2212,5 @@ const ambientLoop = setInterval(() => {
 }, 5_000);
 void ambientLoop;
 
-// clipId → 尝试匹配语义槽位；匹配不到回落 detail.action（预览页给的槽位名）
-function previewActionFor(clipId: string): PetActionState | null {
-  const manifest = renderer.manifest;
-  if (!manifest) return null;
-  for (const action of manifest.actions) {
-    if (action.clips.some((c) => c.clipId === clipId)) return action.actionState;
-  }
-  return null;
-}
+// ★ V2-P2-11W：`previewActionFor`（clipId → 语义槽位）已删除 ——
+//   查找与「播指定那一条」统一走 `findManifestClip` + `playManifestClipHit`（同一份规则，不再两处各写一遍）。

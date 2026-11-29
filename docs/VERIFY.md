@@ -1014,3 +1014,27 @@
 | V2-P2-11V 构建纪律固化 | `[REAL-DEVICE]` | ⏳ 未做——「改完 `pet-renderer` 必须单独重建再重建 `desktop-host`」目前**靠人记**，**未固化成脚本**；本轮因此让修复后的 E2E 多失败一次 |
 | V2-P2-11V 权利边界 | `[REAL-DEVICE]` | ⏳ 未做且**按设计如此**——随包小鲸是 CC BY-NC-SA 4.0 → 三开关恒 **false**，**不得进入商业发行包** |
 | V2-P2-11V 复评的 Owner 追认 | `[REAL-DEVICE]` | ✅ **Owner 已于 2026-11-29 追认**（原话「认可推翻，保持现状」）——本刀**推翻了 ECO-15 的一条既有否决**（省电不再一票否决氛围链），已按 §2.4 在 [ECO-15 证据](./v2/evidence/ECO-15-ambient-gate.md) 留档「复评记录」并补「Owner 追认」小节；**回退通道保留**（恢复 1 处 `if`），但**当前无回退计划** |
+
+## 2026-11-29 批次（V2-P2-11W 修「点 A 播 B」）
+
+### Mock/沙盒/宿主 E2E 已通过项
+
+| 项 | 等级 | 证据 | 日期 |
+| --- | --- | --- | --- |
+| V2-P2-11W 清单片段精确定位 | `[SIMULATION]` | `packages/pet-renderer/src/manifest-clip-lookup.spec.ts` **7/7**（新建）：槽位命中带归属槽位 / **★ 槽位内有多条 clip → 精确返回被点的那一条** / 氛围池命中用共享补齐且**不带** action / 清单里没有 → `null`（不猜）/ 槽位优先于氛围池 / 氛围池为空边界 / **真实随包小鲸 39 条槽位片段 + 75 条氛围片段逐条核对** | 2026-11-29 |
+| V2-P2-11W 全包未回归 | `[SIMULATION]` | `packages/pet-renderer/src/` **202/202**（11V 的 195 + 本刀 7） | 2026-11-29 |
+| V2-P2-11W 真实 app 预览精确到条 | `[E2E-HOST]` | `apps/desktop-host/e2e/pet-action-studio.e2e.spec.ts` **13/13 全绿**（11W 新增 1）：内置小鲸 → 从**真实清单**取「槽位内有多条 clip」的槽位前两条 → 走既有 `pet:preview` 通路 → ① 断言第一条出现 → ② 预览第二条 → 断言**第二条出现且第一条已消失**（旧 video 已 `el.remove()`） | 2026-11-29 |
+| V2-P2-11W ★ 反向对照（断言非空） | `[E2E-HOST]` | 临时把修复**回退成旧行为**并重建 → 该用例**失败**（`expected false to be true` / `Matcher did not succeed in time`）→ 还原后复跑 **13/13 全绿** → **证明该用例确实能抓住这个缺陷**，不是空断言 | 2026-11-29 |
+| V2-P2-11W 类型与边界 | `[SIMULATION]` | `pnpm typecheck` 零错误；`pnpm lint:deps` 零违规；pet-renderer + desktop-host 各自重建通过（四入口）；**`pnpm verify:gate` 8 过 / 0 跳过 / 0 待接线** | 2026-11-29 |
+
+### 待人类宿主真机验收项
+
+| 项 | 等级 | 说明 |
+| --- | --- | --- |
+| V2-P2-11W **aboutme 精灵图路径** | `[REAL-DEVICE]` | ⏳ 未做——**本刀最大的未验面**：修复对 `SpritesheetRenderer` **同样生效**（`playManifestClipHit` 的 else 分支 → `playClip(clip)`），但**随包精灵图素材未入库**（干净 checkout 下 `packages/pet-renderer/assets/aboutme-pets/pets/` 为空）→ **真机无法验**精灵图角色的「点哪条播哪条」 |
+| V2-P2-11W UI 按钮可点性 | `[REAL-DEVICE]` | ⏳ 未做——E2E 走的是 `petsPreview` bridge 直接发起（与「推到桌面桌宠试播」按钮**同一条 IPC 通路**），**按钮本身没点过**：内置小鲸 `slugOf()` 返回空 → `hasOwnPack=false` → 该按钮对内置小鲸**恒灰**；aboutme 角色的按钮可点但素材未入库 |
+| V2-P2-11W 全窗广播语义 | `[REAL-DEVICE]` | ⏳ 未做且**按设计如此**——`pet:preview` 仍是**全窗广播**（让所有桌宠做同一个动作）；多桌宠时每个桌宠各播各角色清单里的同 clipId；**本刀未改广播语义** |
+| V2-P2-11W 播槽位语义 | `[REAL-DEVICE]` | ⏳ 未做且**按设计如此**——`clipId === null` 时仍 `renderer.play(槽位)` → 槽位内随机挑（播一个动作 = 该动作下随机挑一条，**正确语义**） |
+| V2-P2-11W 动画观感 | `[REAL-DEVICE]` | ⏳ 未做——E2E 证明的是「真实 `<video>` 在播被点的那一条」，**不是**「好不好看」；**人眼观感与动画观感均未评** |
+| V2-P2-11W 权利边界 | `[REAL-DEVICE]` | ⏳ 未做且**按设计如此**——随包小鲸是 CC BY-NC-SA 4.0 → 三开关恒 **false**，**不得进入商业发行包** |
+
