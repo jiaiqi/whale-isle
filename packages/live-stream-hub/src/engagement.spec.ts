@@ -195,3 +195,73 @@ describe('[SIMULATION] LiveRuntime 真实入口连接', () => {
     runtime.hub.dispose();
   });
 });
+
+describe('[SIMULATION] 累计赠礼里程碑（V2-P3-02A-2）', () => {
+  const milestoneRules = (minGiftValue: number) => [
+    { id: 'milestone', enabled: true, trigger: 'gift_cumulative' as const, minGiftValue, cooldownMs: 60_000, action: { type: 'bubble' as const, text: '累计感谢！' } },
+  ];
+
+  it('单笔达标即触发；分笔累计达标触发；达标后同观众不再重复触发', () => {
+    const e = engine({ rules: milestoneRules(100) });
+    expect(e.ingest(event('GIFT', 'a', { giftDiamondValue: 60 }), 1000)).toEqual([]); // 未达标
+    expect(e.ingest(event('GIFT', 'a', { giftDiamondValue: 40 }), 1200)).toHaveLength(1); // 累计 100 达标
+    expect(e.ingest(event('GIFT', 'a', { giftDiamondValue: 900 }), 1300)).toEqual([]); // 已触发过，绝不重复
+    expect(e.snapshot(1300).latestAction?.ruleId).toBe('milestone');
+  });
+
+  it('不同观众各自触发一次，互不挤占；已触发观众再次送礼不复发', () => {
+    const e = engine({ rules: milestoneRules(100) });
+    expect(e.ingest(event('GIFT', 'big', { giftDiamondValue: 500 }), 1000)).toHaveLength(1); // 单笔直接达标
+    expect(e.ingest(event('GIFT', 'b', { giftDiamondValue: 99 }), 2000)).toEqual([]);
+    expect(e.ingest(event('GIFT', 'b', { giftDiamondValue: 1 }), 2200)).toHaveLength(1); // b 累计达标
+    expect(e.ingest(event('GIFT', 'big', { giftDiamondValue: 1 }), 5000)).toEqual([]); // big 已触发过
+    expect(e.snapshot(5000).leaderboard).toHaveLength(2); // 两位观众都在榜
+  });
+
+  it('非礼物事件不触发累计规则；缺省币值不推进累计', () => {
+    const e = engine({ rules: milestoneRules(1) });
+    expect(e.ingest(event('FOLLOW', 'a'), 1000)).toEqual([]);
+    expect(e.ingest(event('LIKE', 'a', { likeCount: 100 }), 1100)).toEqual([]);
+    expect(e.ingest(event('GIFT', 'a'), 1200)).toEqual([]); // giftDiamondValue 缺省 0，累计仍为 0
+    expect(e.ingest(event('GIFT', 'a', { giftDiamondValue: 1 }), 1300)).toHaveLength(1);
+  });
+
+  it('首个达标动作被全局节流吞掉时，可在该观众下一笔礼物补发（与点赞彩蛋同语义）', () => {
+    const e = engine({
+      globalCooldownMs: 60_000,
+      rules: [
+        { id: 'welcome', enabled: true, trigger: 'follow', minGiftValue: 0, cooldownMs: 60_000, action: { type: 'bubble', text: '欢迎' } },
+        ...milestoneRules(100),
+      ],
+    });
+    expect(e.ingest(event('FOLLOW', 'w'), 1000)).toHaveLength(1); // welcome 占住全局节流窗口
+    expect(e.ingest(event('GIFT', 'a', { giftDiamondValue: 120 }), 1100)).toEqual([]); // 达标但被节流，里程碑不占用
+    expect(e.ingest(event('GIFT', 'a', { giftDiamondValue: 1 }), 1200)).toEqual([]); // 仍在节流窗内
+    expect(e.ingest(event('GIFT', 'a', { giftDiamondValue: 1 }), 62_000)).toHaveLength(1); // 窗口过后补发
+    expect(e.ingest(event('GIFT', 'a', { giftDiamondValue: 1 }), 63_000)).toEqual([]); // 只补发一次
+  });
+
+  it('点赞周期重置不清里程碑与榜单；开播重置清空后可重新触发', () => {
+    const e = engine({ rules: milestoneRules(100), resetAfterMs: 60_000 });
+    expect(e.ingest(event('GIFT', 'a', { giftDiamondValue: 100 }), 1000)).toHaveLength(1);
+    expect(e.ingest(event('GIFT', 'a', { giftDiamondValue: 1 }), 62_000)).toEqual([]); // 周期已重置，里程碑仍在
+    expect(e.snapshot(62_200).leaderboard[0]?.value).toBe(101); // 榜单按场保留
+    e.reset(70_000);
+    expect(e.ingest(event('GIFT', 'a', { giftDiamondValue: 60 }), 70_100)).toEqual([]);
+    expect(e.ingest(event('GIFT', 'a', { giftDiamondValue: 40 }), 70_200)).toHaveLength(1); // 累计从零重新达标
+  });
+
+  it('榜单容量耗尽后新观众不进榜也不触发里程碑', () => {
+    const e = engine({ rules: milestoneRules(1) });
+    for (let i = 0; i < 10_000; i++) e.ingest(event('GIFT', `u${i}`, { giftDiamondValue: 1 }), 1000 + i);
+    expect(e.ingest(event('GIFT', 'new', { giftDiamondValue: 1 }), 20_000)).toEqual([]); // 不给未入榜观众假装触发
+    expect(e.snapshot(20_100).leaderboardLimited).toBe(true);
+  });
+
+  it('规则卡如实描述累计触发', () => {
+    const e = engine({ rules: milestoneRules(100) });
+    const card = e.snapshot(1000).ruleCards.find((rule) => rule.id === 'milestone');
+    expect(card?.text).toContain('本场累计送出 ≥ 100 币');
+    expect(card?.text).toContain('感谢气泡');
+  });
+});

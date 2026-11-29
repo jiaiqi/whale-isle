@@ -96,6 +96,28 @@ it('[E2E-HOST][SIMULATION] 设置保存/重启恢复 → 事件去重 → OBS �
     await director.click('[data-engagement-save]');
     await expect.poll(() => overlay.locator('#engagement').isVisible(), { timeout: 5000 }).toBe(true);
     expect(await overlay.locator('#like-count').innerText()).toBe('12 / 10');
+
+    // V2-P3-02A-2 累计赠礼里程碑：UI 切换触发类型 → 跨阈值触发一次 → 不复发。
+    await director.locator('[data-live-engagement-settings] summary').click();
+    await director.locator('[data-engagement-rule-trigger="like-celebration"]').selectOption('gift_cumulative');
+    await director.locator('[data-engagement-cumulative-threshold="like-celebration"]').fill('100');
+    await director.click('[data-engagement-save]');
+    await expect.poll(() => director.locator('[data-live-engagement-settings]').innerText()).toContain('已保存');
+    const persistedMilestone = JSON.parse(readFileSync(join(profile, 'pet-desktop-prefs.json'), 'utf8')) as { liveEngagement: { rules: Array<{ id: string; trigger: string; minGiftValue: number }> } };
+    expect(persistedMilestone.liveEngagement.rules.find((rule) => rule.id === 'like-celebration')).toMatchObject({ trigger: 'gift_cumulative', minGiftValue: 100 });
+    await expect.poll(() => overlay.locator('#rule-list').innerText(), { timeout: 5000 }).toContain('本场累计送出 ≥ 100 币');
+    const giftTo = (uid: string, value: number) => director.evaluate((args) => window.directorBridge.v2LiveIngest({ event: { eventId: crypto.randomUUID(), platform: 'douyin', eventType: 'GIFT', sender: { uid: args.uid, nickname: `观众-${args.uid}` }, payload: { giftCount: 1, giftDiamondValue: args.value }, assignedPriority: 'P2_IDLE', timestamp: Date.now() } }), { uid, value });
+    const latestAt = () => director.evaluate(() => window.directorBridge.v2LiveSnapshot().then((s) => s.obsStage.engagement?.latestAction?.at ?? 0));
+    const atBefore = await latestAt();
+    await giftTo('d', 60);
+    expect(await latestAt()).toBe(atBefore); // 60 < 100：未达标不触发
+    await director.waitForTimeout(5200); // 越过全局最短间隔（5s），排除节流干扰
+    await giftTo('d', 60);
+    await expect.poll(latestAt, { timeout: 5000 }).toBeGreaterThan(atBefore); // 累计 120 达标，触发一次
+    const atFired = await latestAt();
+    await expect.poll(() => overlay.locator('#engagement-cue').innerText(), { timeout: 5000 }).toContain('点赞目标达成');
+    await giftTo('d', 20);
+    expect(await latestAt()).toBe(atFired); // 已达标的观众再送礼不复发
     await director.evaluate(() => window.directorBridge.v2LiveSessionEnd('e2e_done'));
     await expect.poll(() => overlay.locator('#engagement').isHidden(), { timeout: 5000 }).toBe(true);
     expect(errors).toEqual([]);

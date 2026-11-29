@@ -17,6 +17,8 @@ export class LiveEngagement {
   private reached = false;
   private cycleStartedAt = 0;
   private firedGoals = new Set<string>();
+  /** 累计赠礼里程碑（规则 × 观众），每场清一次；点赞周期重置不清，与榜单同口径。 */
+  private firedMilestones = new Set<string>();
   private donors = new Map<string, Donor>();
   private cooldowns = new Map<string, number>();
   private seen = new Set<string>();
@@ -34,6 +36,7 @@ export class LiveEngagement {
     this.reached = false;
     this.cycleStartedAt = now;
     this.firedGoals.clear();
+    this.firedMilestones.clear();
     this.donors.clear();
     this.cooldowns.clear();
     this.seen.clear();
@@ -65,7 +68,7 @@ export class LiveEngagement {
       if (this.likes >= this.config.likeGoal) this.reached = true;
     }
     if (event.eventType === 'GIFT') {
-      const uid = JSON.stringify([event.platform, event.sender.uid]);
+      const uid = this.donorKey(event.platform, event.sender.uid);
       const previous = this.donors.get(uid);
       if (previous || this.donors.size < CAPACITY) {
         this.donors.set(uid, {
@@ -88,6 +91,7 @@ export class LiveEngagement {
       this.cooldowns.set(key, now + rule.cooldownMs);
       this.nextActionAt = now + this.config.globalCooldownMs;
       if (rule.trigger === 'like_goal') this.firedGoals.add(rule.id);
+      if (rule.trigger === 'gift_cumulative') this.firedMilestones.add(this.milestoneKey(rule.id, event));
       const action = { eventId: event.eventId, ruleId: rule.id, at: now, action: rule.action };
       this.latestAction = action;
       actions.push(action);
@@ -98,7 +102,21 @@ export class LiveEngagement {
   private matches(rule: LiveEngagementRule, event: NormalizedLiveEvent): boolean {
     if (rule.trigger === 'follow') return event.eventType === 'FOLLOW';
     if (rule.trigger === 'gift') return event.eventType === 'GIFT' && (event.payload.giftDiamondValue ?? 0) >= rule.minGiftValue;
+    if (rule.trigger === 'gift_cumulative') {
+      if (event.eventType !== 'GIFT') return false;
+      // 达到阈值且本场未触发过即满足；受全局节流时，可在该观众下一笔礼物补发（与点赞彩蛋同语义）。
+      const donor = this.donors.get(this.donorKey(event.platform, event.sender.uid));
+      return donor !== undefined && donor.value >= rule.minGiftValue && !this.firedMilestones.has(this.milestoneKey(rule.id, event));
+    }
     return event.eventType === 'LIKE' && this.reached && !this.firedGoals.has(rule.id);
+  }
+
+  private donorKey(platform: string, uid: string): string {
+    return JSON.stringify([platform, uid]);
+  }
+
+  private milestoneKey(ruleId: string, event: NormalizedLiveEvent): string {
+    return JSON.stringify([ruleId, this.donorKey(event.platform, event.sender.uid)]);
   }
 
   /** 同分同名次；同分的展示次序按稳定 uid，不因最后到达时间跳动。 */
@@ -114,7 +132,7 @@ export class LiveEngagement {
 
   /** 合并感谢按同一榜单口径排序，礼物先于关注；不会把点赞归入感谢。 */
   thanksScore(platform: string, uid: string): number {
-    const donor = this.donors.get(JSON.stringify([platform, uid]));
+    const donor = this.donors.get(this.donorKey(platform, uid));
     return donor?.[this.config.leaderboardMetric] ?? 0;
   }
 
@@ -126,7 +144,9 @@ export class LiveEngagement {
       ruleCards: config.rules.filter((rule) => rule.enabled).map((rule) => {
         const trigger = rule.trigger === 'follow' ? '关注' : rule.trigger === 'gift'
           ? rule.minGiftValue > 0 ? `单次礼物合计 ≥ ${rule.minGiftValue} 币` : '任意礼物'
-          : `本周期点赞达到 ${config.likeGoal.toLocaleString('zh-CN')}`;
+          : rule.trigger === 'gift_cumulative'
+            ? `本场累计送出 ≥ ${rule.minGiftValue} 币`
+            : `本周期点赞达到 ${config.likeGoal.toLocaleString('zh-CN')}`;
         const action = rule.action.type === 'bubble' ? '感谢气泡' : `提交点歌「${rule.action.title}」（须授权）`;
         return { id: rule.id, text: `${trigger} → ${action} · 同人冷却 ${rule.cooldownMs / 1000} 秒` };
       }),

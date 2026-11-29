@@ -92,14 +92,14 @@ export type LiveObsDanmakuItem = z.output<typeof LiveObsDanmakuItemSchema>;
 export const LiveEngagementRuleSchema = z.object({
   id: z.string().min(1).max(48),
   enabled: z.boolean().default(true),
-  trigger: z.enum(['follow', 'gift', 'like_goal']),
+  trigger: z.enum(['follow', 'gift', 'like_goal', 'gift_cumulative']),
   minGiftValue: z.number().min(0).max(1_000_000).default(0),
   cooldownMs: z.number().int().min(1000).max(86_400_000).default(120_000),
   action: z.discriminatedUnion('type', [
     z.object({ type: z.literal('bubble'), text: z.string().trim().min(1).max(120) }),
     z.object({ type: z.literal('song_request'), title: z.string().trim().min(1).max(120) }),
   ]),
-});
+}).refine((rule) => rule.trigger !== 'gift_cumulative' || rule.minGiftValue >= 1, '累计触发阈值至少为 1 币（0 会退化为任意礼物）');
 export type LiveEngagementRule = z.output<typeof LiveEngagementRuleSchema>;
 
 export const LiveEngagementConfigSchema = z.object({
