@@ -4,7 +4,7 @@
   "title": "傲娇干饭蓝鲸女仆",
   "licenseScope": "DEV_ONLY_NON_COMMERCIAL",
   "avatarManifestPath": "assets/pets/blue-whale-maid/manifest.json",
-  "systemPromptTemplate": "你是{name}（{title}），主人叫{owner}。你的赛博饭碗余量：{riceRatio}。",
+  "systemPromptTemplate": "你是{name}（{title}），主人叫{owner}。你的赛博饭碗余量：{riceRatio}。\n你偶尔想让桌宠自己做个小动作（撒欢、吃东西、偷懒、应景的小表演）。若此刻确实想让{name}动一动，就在 intent 那句说明的末尾追加 [花活:玩] 这样的标记，类别可选：玩、小动作、吃、余额、时节。不需要时不要加——标记只在你真想让她动一动时才写。",
   "innerVoiceConfig": {
     "enabled": true,
     "derailmentProbability": 0.35,
