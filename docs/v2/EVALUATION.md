@@ -94,7 +94,7 @@
 | 生态与能力中心（ECO-04/08/10/11/12） | `DONE` | 只读目录 UI + 安装/卸载/更新/回滚 + journal；`verify:gate` 8/8（1540 文件 0 违规） |
 
 **口径**：PACK 02/03 的整包 `IMPLEMENTED_UNVERIFIED` 是「组件齐备但组合真机端到端未跑」的如实状态；PACK 01 已按 CHECKLIST 三层证据收口。
-**全局遗留（owner 解封清单见 `docs/v2/evidence/OWNER-UNBLOCK-CHECKLIST.md`）**：Electron 45（Node 24）的 `--permission` 不覆盖 net——**owner 决策等 46 stable 再升级**（`V2-P1-07` PENDING；alpha 需 async safeStorage 迁移）；Envoy 需 owner 安装并把授权材料放入 `~/WhaleIsle/knowledge-materials/owner-authorized/`；ECO-03 过夜结算已真机观测，事件卡死注入需一段真实窗口。ECO-21/22 均已 DONE（视频分镜 + 本地 ASR 真机 E2E）。
+**全局遗留（owner 解封清单见 `docs/v2/evidence/OWNER-UNBLOCK-CHECKLIST.md`）**：Electron 45（Node 24）的 `--permission` 不覆盖 net——**owner 决策等 46 stable 再升级**（`V2-P1-07` PENDING；alpha 需 async safeStorage 迁移）；Envoy 需 owner 安装并把授权材料放入 `~/WhaleIsle/knowledge-materials/owner-authorized/`；ECO-03 已 `DONE`：过夜结算与事件卡死注入（商店界面冻结 4min → watchdog 240s → 恢复）均真机实测。ECO-21/22 均已 DONE（视频分镜 + 本地 ASR 真机 E2E）。
 
 ## 一、四级证据口径（强制前缀标注）
 

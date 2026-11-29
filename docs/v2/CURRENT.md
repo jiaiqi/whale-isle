@@ -1,3 +1,5 @@
+> 2026-11-29 12:2x **ECO-03 DONE（卡死注入真机 PASS）**：SeedShop 商店界面冻结 → watchdog 240s → 恢复 09:50→10:00；方法改用只读 `list_chests` 占位（`wait` 会推进时钟）。三项外部遗留至此：Electron（等 46 stable，`V2-P1-07` PENDING）、Envoy（本地解析器已替代，降为可选）；`verify:gate` 8/8。
+
 > 2026-11-29 12:05 **Electron 决策 A（等 46 stable）**：不升 alpha、不做 async 迁移；`V2-P1-07` 登记为 PENDING（触发=46 stable 发布），清单见 `docs/v2/evidence/ELECTRON-46-ASYNC-MIGRATION.md`，spike 分支保留不合并；net 继续 PolicyBroker。**PACK 02 已不依赖 Envoy**（本地解析器 .md/.txt/.pdf，真机 E2E PASS）；`verify:gate` 8/8（1549 文件）。ECO-03 卡死注入仍等对方 soak 释放 ~10 分钟窗口（等待器在 `artifacts/eco-verify/`）。
 
 > 2026-11-29 11:55 **本地材料解析器落地（PACK 02 可不用 Envoy）**：`local-material-source.ts` 自研实现 `.md/.txt`（段落+原文定位）与 `.pdf`（pdftotext 真实页号）；`createFallbackKnowledgeSource` 在 Envoy 缺失时自动回退并如实标注。真机 E2E：自写 MD/PDF 无 Envoy 导入成功（3 块/2 块、pdf page 定位），单测 7/7 + 宿主 12/12。Envoy 降为可选（仅更多格式/OCR）。
