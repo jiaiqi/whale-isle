@@ -5618,6 +5618,7 @@ class MediaBatchPlanItem(BaseModel):
     negativePrompt: Annotated[str, Field(min_length=1)]
     references: list[Reference]
     spec: dict[str, Any]
+    suggestedFileName: Annotated[str, Field(min_length=1)]
 
 
 class Item2(BaseModel):
@@ -5636,6 +5637,7 @@ class Item2(BaseModel):
     negativePrompt: Annotated[str, Field(min_length=1)]
     references: list[Reference]
     spec: dict[str, Any]
+    suggestedFileName: Annotated[str, Field(min_length=1)]
 
 
 class Gate(BaseModel):
@@ -6259,6 +6261,132 @@ class CapabilityPackManifest(BaseModel):
     )
 
 
+class AsrSegment(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    startMs: Annotated[float, Field(ge=0.0)]
+    endMs: Annotated[float, Field(ge=0.0)]
+    text: str
+
+
+class Segment(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    startMs: Annotated[float, Field(ge=0.0)]
+    endMs: Annotated[float, Field(ge=0.0)]
+    text: str
+
+
+class AsrTranscript(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    ok: bool
+    engine: Annotated[str, Field(min_length=1)]
+    modelPath: Annotated[str, Field(min_length=1)]
+    modelSha256: str | None = None
+    language: str | None = None
+    text: str
+    segments: Annotated[list[Segment] | None, Field(validate_default=True)] = []
+    error: str | None = None
+
+
+class VideoProbe(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    filePath: Annotated[str, Field(min_length=1)]
+    ok: bool
+    durationMs: Annotated[float, Field(ge=0.0)]
+    width: Annotated[int, Field(ge=0)]
+    height: Annotated[int, Field(ge=0)]
+    fps: Annotated[float, Field(ge=0.0)]
+    videoCodec: str
+    hasAudio: bool
+    error: str | None = None
+
+
+class VideoFrame(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    index: Annotated[int, Field(ge=0)]
+    atMs: Annotated[float, Field(ge=0.0)]
+    path: Annotated[str, Field(min_length=1)]
+    bytes: Annotated[int, Field(ge=0)]
+    sha256: Annotated[str, Field(min_length=1)]
+
+
+class VideoStoryboardShot(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    index: Annotated[int, Field(ge=0)]
+    atMs: Annotated[float, Field(ge=0.0)]
+    framePath: Annotated[str, Field(min_length=1)]
+    description: Annotated[str, Field(min_length=1)]
+    modelId: Annotated[str, Field(min_length=1)]
+
+
+class Stage1(StrEnum):
+    probe = 'probe'
+    extract = 'extract'
+    describe = 'describe'
+    done = 'done'
+
+
+class Probe(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    filePath: Annotated[str, Field(min_length=1)]
+    ok: bool
+    durationMs: Annotated[float, Field(ge=0.0)]
+    width: Annotated[int, Field(ge=0)]
+    height: Annotated[int, Field(ge=0)]
+    fps: Annotated[float, Field(ge=0.0)]
+    videoCodec: str
+    hasAudio: bool
+    error: str | None = None
+
+
+class Frame(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    index: Annotated[int, Field(ge=0)]
+    atMs: Annotated[float, Field(ge=0.0)]
+    path: Annotated[str, Field(min_length=1)]
+    bytes: Annotated[int, Field(ge=0)]
+    sha256: Annotated[str, Field(min_length=1)]
+
+
+class Shot(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    index: Annotated[int, Field(ge=0)]
+    atMs: Annotated[float, Field(ge=0.0)]
+    framePath: Annotated[str, Field(min_length=1)]
+    description: Annotated[str, Field(min_length=1)]
+    modelId: Annotated[str, Field(min_length=1)]
+
+
+class VideoStoryboardResult(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    ok: bool
+    stage: Stage1
+    probe: Probe | None = None
+    frames: Annotated[list[Frame] | None, Field(validate_default=True)] = []
+    shots: Annotated[list[Shot] | None, Field(validate_default=True)] = []
+    modelIds: list[str] | None = []
+    error: str | None = None
+
+
 class StardewKnowledgeQuery1(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -6654,6 +6782,16 @@ class AIWorkbenchContracts(BaseModel):
     ]
     CapabilityPackManifest_1: Annotated[
         CapabilityPackManifest, Field(alias='CapabilityPackManifest')
+    ]
+    AsrSegment_1: Annotated[AsrSegment, Field(alias='AsrSegment')]
+    AsrTranscript_1: Annotated[AsrTranscript, Field(alias='AsrTranscript')]
+    VideoProbe_1: Annotated[VideoProbe, Field(alias='VideoProbe')]
+    VideoFrame_1: Annotated[VideoFrame, Field(alias='VideoFrame')]
+    VideoStoryboardShot_1: Annotated[
+        VideoStoryboardShot, Field(alias='VideoStoryboardShot')
+    ]
+    VideoStoryboardResult_1: Annotated[
+        VideoStoryboardResult, Field(alias='VideoStoryboardResult')
     ]
     StardewKnowledgeQuery_1: Annotated[
         StardewKnowledgeQuery, Field(alias='StardewKnowledgeQuery')

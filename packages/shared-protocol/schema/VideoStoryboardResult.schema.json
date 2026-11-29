@@ -1,0 +1,162 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "VideoStoryboardResult",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/VideoStoryboardResult",
+  "$defs": {
+    "VideoStoryboardResult": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "probe",
+            "extract",
+            "describe",
+            "done"
+          ]
+        },
+        "probe": {
+          "type": "object",
+          "properties": {
+            "filePath": {
+              "type": "string",
+              "minLength": 1
+            },
+            "ok": {
+              "type": "boolean"
+            },
+            "durationMs": {
+              "type": "number",
+              "minimum": 0
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "fps": {
+              "type": "number",
+              "minimum": 0
+            },
+            "videoCodec": {
+              "type": "string"
+            },
+            "hasAudio": {
+              "type": "boolean"
+            },
+            "error": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "filePath",
+            "ok",
+            "durationMs",
+            "width",
+            "height",
+            "fps",
+            "videoCodec",
+            "hasAudio"
+          ],
+          "additionalProperties": false
+        },
+        "frames": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "atMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sha256": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "index",
+              "atMs",
+              "path",
+              "bytes",
+              "sha256"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "shots": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "atMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "framePath": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "modelId": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "index",
+              "atMs",
+              "framePath",
+              "description",
+              "modelId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "modelIds": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ok",
+        "stage"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,5 +1,8 @@
 # Whale Isle V2 需求追踪矩阵（Requirements Traceability Matrix）
 
+> 2026-11-29 10:05 V2-P2-11R（`IMPLEMENTED_UNVERIFIED`，V2-P2-11 子切片）：产物回流**按约定文件名自动匹配动作**落地（掐掉「114 项下拉手工挑动作」这个批量生产最易错的一步；反查只认序号 + 显示名，**绝不模糊猜**，匹配不上如实提示不猜）。**本表 `REQ-*` 行未变**——11R 不新增产品面；验收以 ROADMAP `V2-P2-11R` 条目与 [证据](./evidence/V2-P2-11-action-file-match.md) 为准。**依赖 Owner 主动改名**（平台下载名不受控）；19 项动作清单仍待 Owner 逐项确认。
+
+
 > 2026-11-29 03:15 V2-P2-11S（`IMPLEMENTED_UNVERIFIED`，V2-P2-11 子切片）：台账**累计消耗回填**落地——让预算闸门算出的「剩余预算」有真值来源（不再是 Owner 手填的易忘数字）。**本表 `REQ-*` 行未变**——11S 不新增产品面；验收以 ROADMAP `V2-P2-11S` 条目与 [证据](./evidence/V2-P2-11-usage-ledger.md) 为准。**回填的是预估成本不是平台账单真值**；19 项动作清单仍待 Owner 逐项确认。
 
 > 2026-11-29 03:05 V2-P2-11Q（`IMPLEMENTED_UNVERIFIED`，V2-P2-11 子切片）：生产计划升级为**完整生成作业单**（每条自带提示词 / 负面词 / 参考图 / 规格；提示词复用 11I 编译纯函数，与 11N 面板同一份输出）。**本表 `REQ-*` 行未变**——11Q 不新增产品面；验收以 ROADMAP `V2-P2-11Q` 条目与 [证据](./evidence/V2-P2-11-generation-work-order.md) 为准。**生产计划不是任何平台的请求体**（零 Provider 适配器，各平台私有字段与鉴权参数要等 Provider 指定）；19 项动作清单仍待 Owner 逐项确认。

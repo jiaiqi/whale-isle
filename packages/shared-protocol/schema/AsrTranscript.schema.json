@@ -1,0 +1,69 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AsrTranscript",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/AsrTranscript",
+  "$defs": {
+    "AsrTranscript": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "engine": {
+          "type": "string",
+          "minLength": 1
+        },
+        "modelPath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "modelSha256": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "segments": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "startMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "endMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "startMs",
+              "endMs",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ok",
+        "engine",
+        "modelPath",
+        "text"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

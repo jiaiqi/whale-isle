@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "VideoProbe",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/VideoProbe",
+  "$defs": {
+    "VideoProbe": {
+      "type": "object",
+      "properties": {
+        "filePath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "durationMs": {
+          "type": "number",
+          "minimum": 0
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fps": {
+          "type": "number",
+          "minimum": 0
+        },
+        "videoCodec": {
+          "type": "string"
+        },
+        "hasAudio": {
+          "type": "boolean"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "filePath",
+        "ok",
+        "durationMs",
+        "width",
+        "height",
+        "fps",
+        "videoCodec",
+        "hasAudio"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AsrSegment",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/AsrSegment",
+  "$defs": {
+    "AsrSegment": {
+      "type": "object",
+      "properties": {
+        "startMs": {
+          "type": "number",
+          "minimum": 0
+        },
+        "endMs": {
+          "type": "number",
+          "minimum": 0
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "startMs",
+        "endMs",
+        "text"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
