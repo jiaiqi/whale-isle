@@ -460,6 +460,7 @@ contextBridge.exposeInMainWorld('directorBridge', {
   v2PixelExportStardew: (input: unknown): Promise<unknown> => ipcRenderer.invoke('v2:pixel-export-stardew', input),
   v2PixelVerifyStardew: (modsDir?: string): Promise<unknown> => ipcRenderer.invoke('v2:pixel-verify-stardew', modsDir),
   v2AssetList: (filter?: unknown): Promise<unknown[]> => ipcRenderer.invoke('v2:asset-list', filter),
+  v2AssetBundledReport: (): Promise<unknown> => ipcRenderer.invoke('v2:asset-bundled-report'),
   v2AssetGet: (assetId: string): Promise<unknown> => ipcRenderer.invoke('v2:asset-get', assetId),
   v2AssetRegister: (input: unknown): Promise<unknown> => ipcRenderer.invoke('v2:asset-register', input),
   v2AssetTransition: (input: unknown): Promise<unknown> => ipcRenderer.invoke('v2:asset-transition', input),

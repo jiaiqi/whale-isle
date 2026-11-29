@@ -1146,6 +1146,15 @@ export interface DirectorBridge {
   /** 规划器提示里的技能索引（空串=没有已启用技能） */
   v2SkillIndex(): Promise<string>;
   v2AssetGet(assetId: string): Promise<AssetRegistryEntry | null>;
+  /** ECO-06：随包资产台账（许可/文件数/包级哈希/篡改检测）；只读，校验按需重算 */
+  v2AssetBundledReport(): Promise<{
+    ok: boolean;
+    error?: string;
+    packs: Array<{
+      assetId: string; displayName: string; present: boolean; license: string; allowCommercial: boolean;
+      path: string; fileCount: number; bytes: number; sha256: string | null; intact: boolean; reason: string;
+    }>;
+  }>;
   v2AssetRegister(input: {
     assetId: string;
     characterId: string;

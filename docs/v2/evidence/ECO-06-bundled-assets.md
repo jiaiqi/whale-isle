@@ -72,11 +72,28 @@ pnpm verify:gate                                                            → 
 | ④ NOTICES 数字与实盘一致 | **实盘验证通过**：aboutme 2624 文件、crosspet 946 文件、1.9GB 量级 |
 | ⑤ Gate 2 不再跳过 `assets/pet-packs` 且通过 | 扫描数 379 → 1507，0 违规 |
 
-**`[REAL-DEVICE]` 待人工验收**：在真实客户端打开「资产」页，确认 5 个包可见、许可标记正确、篡改检测能报错。
+**`[REAL-DEVICE]` 2026-11-29 真机收口（PASS，ECO-06 DONE）**：
+
+资产页 UI 已落地——`v2:asset-bundled-report` 合并「登记元数据 + 实时哈希校验 + 注册表活跃版本」，`assets-panel.tsx` 只读渲染。真实 Electron（`WHALE_USER_DATA_DIR` 隔离）经 CDP 切到「资产与许可」页，实际读到：
+
+| 包 | 文件 / 体积 | 许可 | 完整性 |
+| --- | --- | --- | --- |
+| bundled-aboutme-pets | 2624 个 · 1.85 GiB | CC-BY-NC-SA-4.0 · 不可商用（仅开发） | 哈希一致 |
+| bundled-crosspet | 946 个 · 87.1 MiB | CC-BY-NC-SA-4.0 · 不可商用（仅开发） | 哈希一致 |
+| bundled-notebook-fonts | 1 个 · 3.9 MiB | CC-BY-NC-SA-4.0 · 不可商用（仅开发） | 哈希一致 |
+| bundled-blue-whale-maid-webm | 115 个 · 55.2 MiB | CC-BY-NC-SA-4.0 · 不可商用（仅开发） | 哈希一致 |
+| bundled-voice-xiaojing | 2 个 · 244 KiB | original-owned · 可商用 | 哈希一致 |
+
+5 张卡全部 `data-asset-intact="true"`，包级 SHA-256 前缀与登记一致。证据：`artifacts/eco-assets-page.json`、`artifacts/eco-assets-page.png`；可重跑 `artifacts/eco-verify/assets-page-e2e.mjs`（需先 `pnpm --filter @workbench/desktop-host build`）。
+
+**边界（如实）**：
+- 真机未做「篡改注入后点重新校验」的负向验收；该项由 `bundled-assets.spec` 的改 1 字节用例覆盖。
+- 资产页只读：上传/替换/导出在桌宠工坊与生态页，不在本页。
+- `fileCount` 来自版本记录 `fileName` 的「（N 个文件）」文本，`bytes` 取 `sizeBytes`；这是登记快照，不是实时目录统计（实时内容哈希仍由 `verifyBundledAssets` 重算）。
 
 ## 遗留与后续
 
-- **资产页 UI 未做**。`listAssets` 已能返回 5 个包，但中控台还没有资产页——属 ECO-08。
+- **资产页 UI 已随 2026-11-29 收口完成**（上表）；`listAssets` 的 5 条登记 + 实时校验在页面上直接可见。
 - **包级条目不能回滚**。这是引用式登记的固有限制，已在注释与本文档写明。如果将来需要「素材包版本回滚」，得走 `registerVersion`（复制快照）那条路。
 - **`SYNC-MANIFEST.json` 仍只有 `branch` 没有 `commit`**。I 文档要求升级为 `commit` + 每包 `contentHash`，但 `contentHash` 现在由 `hashPackDirectory` 运行时算（更准，因为它反映实盘），`commit` 需要 `sync-pet-packs` 改脚本并重跑 2GB 下载——留作后续，当前用包级哈希已能支撑篡改检测。
 - **NOTICES 的数字是快照**。上游更新会改变文件数，届时这条测试会失败——这是设计意图（台账漂移必须被看见），不是缺陷。

@@ -113,7 +113,7 @@ import {
   type StageSceneTheme,
 } from './asset-registry-v2';
 import { resolvePetPacksDir } from './pet-packs';
-import { registerBundledAssets } from './bundled-assets';
+import { registerBundledAssets, describeBundledPacks, verifyBundledAssets } from './bundled-assets';
 import { EcosystemHost } from './ecosystem-host';
 import { SkillHost } from './skill-host';
 import { CoopRuntimeV1, evaluateCoopModsCompatibility } from '@workbench/game-bridge-mcp';
@@ -2232,6 +2232,31 @@ export async function createV2KernelHost(options: {
   ipcMain.handle('v2:ecosystem-recover-op', (_e, input: { operationId: string; choice: 'rollback' }) =>
     ecosystemHost.recoverOperation(String(input?.operationId ?? ''), 'rollback'),
   );
+  // ECO-06：随包资产台账（许可/文件数/包级哈希/篡改检测）。只读；校验每次按需重算。
+  ipcMain.handle('v2:asset-bundled-report', () => {
+    if (options.petPacksRoot === undefined || options.repoRoot === undefined) {
+      return { ok: false, packs: [], error: '随包素材根未配置（petPacksRoot/repoRoot）' };
+    }
+    const roots = { petPacksRoot: options.petPacksRoot, repoRoot: options.repoRoot };
+    const described = describeBundledPacks(roots);
+    const verified = verifyBundledAssets(assetRegistry, roots);
+    const packs = described.map((pack) => {
+      const entry = assetRegistry.getAsset(pack.assetId);
+      const active = entry === null ? undefined : entry.versions.find((v) => v.versionId === entry.activeVersionId);
+      const check = verified.find((v) => v.assetId === pack.assetId);
+      // 包级条目把文件数写在 fileName（`目录/（N 个文件）`），版本记录本身只有 sizeBytes/sha256
+      const fileCount = active === undefined ? 0 : Number(/（(\d+)\s*个文件）/.exec(active.fileName)?.[1] ?? 0);
+      return {
+        ...pack,
+        fileCount,
+        bytes: active?.sizeBytes ?? 0,
+        sha256: active?.sha256 ?? null,
+        intact: check?.ok ?? false,
+        reason: check?.reason ?? '未校验',
+      };
+    });
+    return { ok: true, packs };
+  });
   ipcMain.handle('v2:asset-list', (_e, filter?: { characterId?: string; category?: Parameters<AssetRegistryV2['listAssets']>[0] extends infer T ? T extends { category?: infer C } ? C : never : never }) =>
     assetRegistry.listAssets(filter),
   );

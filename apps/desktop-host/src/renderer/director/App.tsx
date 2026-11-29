@@ -38,6 +38,7 @@ import { SongConsolePanel } from './song-console-panel';
 import { SingingMaterialsPanel } from './singing-materials-panel';
 import { PluginsPanel } from './plugins-panel';
 import { EcosystemPanel } from './ecosystem-panel';
+import { AssetsPanel } from './assets-panel';
 import { PetStudioPanel } from './pet-studio';
 import { CoopPanel } from './coop-panel';
 import { toolLabel, useGameHealth, type ReceiptFilter } from './game-panel';
@@ -100,7 +101,8 @@ function isGameId(value: string | null): value is GameId {
 function isTabEnabled(tab: Tab, enabledPlugins: Set<string>): boolean {
   // 点歌台与协作/生命中枢同属常驻页：老用户本地已存的插件开关集合里没有 'song'，
   // 若按插件集合过滤会让点歌台对已存在的用户凭空消失。
-  if (tab === 'coop' || tab === 'life' || tab === 'song') return true;
+  // 资产与许可（ECO-06）是常驻只读台账，不属于可插拔插件：不受插件开关过滤
+  if (tab === 'coop' || tab === 'life' || tab === 'song' || tab === 'assets') return true;
   if (tab === 'stardew') return GAME_OPTIONS.some((game) => enabledPlugins.has(game.id)) || enabledPlugins.has('mods');
   return enabledPlugins.has(tab);
 }
@@ -1134,6 +1136,7 @@ export function App({ profiles, slotLabels, providers, store, storeKey }: AppPro
         )}
         {tab === 'harness' && <div className="h-full overflow-y-auto"><HarnessPanel /></div>}
         {tab === 'ecosystem' && <div className="h-full overflow-y-auto"><EcosystemPanel /></div>}
+        {tab === 'assets' && <div className="h-full overflow-y-auto"><AssetsPanel /></div>}
         {tab === 'providers' && (
           <div className="h-full overflow-y-auto">
             <ProvidersPanel profiles={profiles} slotLabels={slotLabels} providers={providers} store={store} />
