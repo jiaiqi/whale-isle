@@ -949,6 +949,27 @@ export function buildStateContext(raw: string, budget = 12_000): string {
   return out.join('\n');
 }
 
+/**
+ * 人设落进 system prompt 的**唯一出口**（晨间计划与自主决策共用）。
+ *
+ * ★ 为什么不能「静默回落」（V2-P2-11AF 的实测结论）：
+ *   `personaPrompt` 不只是人设文本 —— **角色专属引导就拼在它后面**
+ *   （V2-P2-11Y 的花活引导 `[花活:类别]` 正是如此）。一旦它为空却被静默替换成
+ *   默认人设，**模型会彻底看不到那些引导，而且没有任何报错、没有日志** ——
+ *   这就是 11X「引导接在死字段上」的**同类陷阱的第四个实例**。
+ *   因此回落时**必须在 prompt 里留痕**：让「这次人设没配置」变成模型看得见的事实，
+ *   而不是悄无声息地换成一句别的人设。
+ *
+ * ★ 默认人设本身也照抄了「小鲸」——这与 `character-persona.ts` 里
+ *   「未登记的第三方角色绝不借用小鲸的大肥鱼雷区身份」是**相反的口径**；
+ *   本函数**只标注、不改写身份**（回退成本 = 1 行），彻底对齐留给另立工单。
+ */
+function resolvePersonaPrompt(personaPrompt: string | undefined): string {
+  const persona = personaPrompt?.trim() ?? '';
+  if (persona !== '') return persona;
+  return '你是「小鲸」——一条住在主人桌面上的傲娇干饭蓝鲸女仆（★ 人设未配置：本次用的是系统默认兜底人设，角色专属引导不在其中）';
+}
+
 export function buildAdapterDecisionMessages(params: {
   systemPrompt: string;
   stateRaw: string;
@@ -988,7 +1009,7 @@ export function buildMorningPlanMessages(params: {
    */
   unreachableBrief?: string;
 }): Array<{ role: 'system' | 'user'; content: string }> {
-  const persona = params.personaPrompt?.trim() || '你是「小鲸」——一条住在主人桌面上的傲娇干饭蓝鲸女仆';
+  const persona = resolvePersonaPrompt(params.personaPrompt);
   const extraParts = [
     params.guidesHint.trim(),
     params.insightsText?.trim() ?? '',
@@ -1059,7 +1080,7 @@ export function buildAutonomousDecisionMessages(
   const displayedAllowedTools = [...params.allowedTools].filter(
     (t) => isMultiplayer || (t !== 'say' && t !== 'set_mode'),
   );
-  const persona = params.personaPrompt?.trim() || '你是「小鲸」——一条住在主人桌面上的傲娇干饭蓝鲸女仆';
+  const persona = resolvePersonaPrompt(params.personaPrompt);
   const system = `${persona}，此刻你正在替主人全自动游玩《星露谷物语》。
 你拥有完全的自主决策权：每天干什么、先做什么后做什么、要不要采纳攻略或主人的普通建议，全部由你结合当前游戏状态、性格与经验自己决定。
 ${params.unreachableBrief !== undefined && params.unreachableBrief.trim() !== ''
