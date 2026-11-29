@@ -1107,3 +1107,26 @@
 | V2-P2-11Z **挂起队列的连续切换** | `[REAL-DEVICE]` | ⏳ 未做——「角色在挂起期间又切走、再切回来」的连续切换场景**未做 E2E**；队列上限 4 + 剪枝已由单测覆盖 |
 | V2-P2-11Z **动画观感** | `[REAL-DEVICE]` | ⏳ 未做——E2E 证明的是「真实 `<video>` 在播正确的 src」，**不是**「好不好看」；**人眼观感与动画观感均未评** |
 | V2-P2-11Z **权利边界** | `[REAL-DEVICE]` | ⏳ 未做且**按设计如此**——随包小鲸是 CC BY-NC-SA 4.0 → 三开关恒 **false**，**不得进入商业发行包** |
+
+## 2026-11-29 批次（V2-P2-11AA / 11AB / 11AC / 11AD 死代码检查接线 + 全仓 20 处死导出清理）
+
+### Mock/沙盒/宿主 E2E 已通过项
+
+| 项 | 等级 | 证据 | 日期 |
+| --- | --- | --- | --- |
+| V2-P2-11AA 死代码扫描器口径 | `[SIMULATION]` | `tools/scripts/dead-code-scan.mjs`（零新依赖、纯 node）：首扫 **674 个源文件 / 2048 个运行时导出定义 / 20 处**疑似死导出 → 清理后 **672 文件 / 2030 导出 / 0 处**。口径：只看运行时导出（function/const/class/enum）、**排除 type/interface**（编译期契约，运行时无引用是正常的）、全仓标识符计数 ≤1、**测试文件里的导出不算死代码** | 2026-11-29 |
+| V2-P2-11AA ★ 门禁接线（阻断新增） | `[SIMULATION]` | `tools/scripts/verify-gate.mjs` 新增第 4 项 Gate 1「**Gate 1 死代码检查**」；**★ 反向对照**：注入 `export const __DEAD_PROBE_11AA__ = 1;` → 扫描报「新增 1 处」→ **exit 1** → 还原后 **exit 0** → **断言非空**；`pnpm verify:gate` **9 过 / 0 跳过 / 0 待接线**（此前 8 过） | 2026-11-29 |
+| V2-P2-11AA 20 处候选的核实 | `[SIMULATION]` | 逐处过三道核实：① **全仓全文件类型**（含 `.md` / `.json` / `.mjs` / `.py`）标识符检索 —— 命中次数 ≤1 = 连文档都没引用；② **`export *` re-export 链**逐个核对（如 `packages/voice-runtime/src/index.ts:5`）；③ **`package.json` 的 `private` 核对** → 全仓 **16 个包全部 `private: true`** → **不存在 npm 发布面** → 20 处**全部确为真死导出，无一例外误判** | 2026-11-29 |
+| V2-P2-11AB 主进程 9 处纯删除 | `[SIMULATION]` | 8 个业务源码文件；**★ 连带发现二阶死代码**：删掉公开读出口 `currentPersonaConfig()` 后 `let currentPersona` 变成「只写不读」，且与 `personaFor(currentCharacterId)` 是**同一份状态的两份存法** → 一并删（**读取结果逐位相同**，改为惰性构建）；`pnpm typecheck` 零错误（**一次 `TS2304` 报错并修正** —— `VideoFrameMeasurer` 是 `ChromiumFrameMeasurer` 的 `implements` 目标，删工厂时差点连 import 一起删） | 2026-11-29 |
+| V2-P2-11AC 渲染层 / 协议 / 运行时 9 处纯删除 | `[SIMULATION]` | 8 个业务源码文件、**−711 行**：`voice-design-lab.tsx`（344 行）与 `voice-workshop-panel.tsx`（367 行）**整文件删除**（已被 `voice-center-panel.tsx` 的 `voice-design-tab` / `voice-workshop-tab` 取代，两者**全仓无任何调用方**）；`PageShell` 删导出但**保留同文件的 `PageHead`**（6 个面板在用）；`MATERIAL_LICENSE_LABELS_ZH` / `MIMO_TTS_STREAMING_FORMAT` / `SONG_CONSOLE_*` 等删除 → 复扫全仓剩 2 处 | 2026-11-29 |
+| V2-P2-11AD 两处接线收口（等价性实证） | `[SIMULATION]` | ① 时段边界：旧 if 链 vs 新「从 `TIME_SLOTS` 推导」**并排跑 130 个输入**（`-48…72` 全部整数 + `NaN` / `±Infinity` / `-0.5` / `2.9` / `22.999` / `23.0` / `0` / `-0`）→ **不一致 = 0**；② 离线档代价文案：原手抄字符串 vs **由 `OFFLINE_TIER_COST` 推导** → **逐字节相同 = true（38 vs 38）** → 全仓疑似死导出 **0 处** | 2026-11-29 |
+| V2-P2-11AA~AD 单测与门禁 | `[SIMULATION]` | 受影响模块单测 **22 个测试文件 / 271 例全绿**（时段边界、shared-protocol、voice-runtime）；`pnpm typecheck` 零错误；`pnpm lint:deps` 零违规；desktop-host build 四入口通过；**`pnpm verify:gate` 9 过 / 0 跳过 / 0 待接线** | 2026-11-29 |
+
+### 待人类宿主真机验收项
+
+| 项 | 等级 | 说明 |
+| --- | --- | --- |
+| V2-P2-11AA~AD **运行时行为** | `[REAL-DEVICE]` | ⏳ 未做且**按设计如此** —— 本批次**只删无消费方的导出**（无消费方 = 无运行时路径）+ **两处接线收口逐位等价**（130 点 0 不一致 / 文案逐字节相同）→ **不改任何运行时行为**，因此无真机回归面；**唯一的等价性改动**（`currentPersona` → `personaFor` 惰性构建）读取结果逐位相同、仅构建时机推后，**未做真机人工验收** |
+| V2-P2-11AC **旧语音面板 → 新标签页功能等价** | `[REAL-DEVICE]` | ⏳ 未做 —— 两个旧面板（`voice-design-lab.tsx` / `voice-workshop-panel.tsx`）**本就无任何调用方**（无用户可达路径 → 无行为差异面）；新标签页的 `voice-design-tab` / `voice-workshop-tab` 已在 11Y/11Z 的 `[E2E-HOST]` E2E 中跑过，但**「逐项功能等价」未做专项 E2E**，也**未做真机人工验收** |
+| V2-P2-11AA **死代码检查的长期有效性** | `[REAL-DEVICE]` | ⏳ 未做 —— 扫描口径**刻意保守**（**会漏报**：注释 / 字符串里的同名字符串会被计为「有引用」；`export *` 链本身不可见）；**可能误报**：**CLI 入口文件**的导出若只被进程自身使用会被判成死导出（当前 0 处、**未触发**）。「新增即阻断」只在 CI 与本地 `pnpm verify:gate` 生效（pre-commit hook 已自动复跑），**长期误报率未验证** |
+| V2-P2-11AA~AD **未触及的死代码形态** | `[REAL-DEVICE]` | ⏳ 未做 —— 本批次只清「**导出但无消费方**」；**没有**触及「**有消费方、但消费方本身是死路**」的情形（那要靠覆盖率与调用图，另议）。扫描也只覆盖 `.ts` / `.tsx`（`.py` / `.cs` / `.lua` 不在范围） |
