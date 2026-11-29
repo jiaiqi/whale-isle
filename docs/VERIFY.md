@@ -1130,3 +1130,25 @@
 | V2-P2-11AC **旧语音面板 → 新标签页功能等价** | `[REAL-DEVICE]` | ⏳ 未做 —— 两个旧面板（`voice-design-lab.tsx` / `voice-workshop-panel.tsx`）**本就无任何调用方**（无用户可达路径 → 无行为差异面）；新标签页的 `voice-design-tab` / `voice-workshop-tab` 已在 11Y/11Z 的 `[E2E-HOST]` E2E 中跑过，但**「逐项功能等价」未做专项 E2E**，也**未做真机人工验收** |
 | V2-P2-11AA **死代码检查的长期有效性** | `[REAL-DEVICE]` | ⏳ 未做 —— 扫描口径**刻意保守**（**会漏报**：注释 / 字符串里的同名字符串会被计为「有引用」；`export *` 链本身不可见）；**可能误报**：**CLI 入口文件**的导出若只被进程自身使用会被判成死导出（当前 0 处、**未触发**）。「新增即阻断」只在 CI 与本地 `pnpm verify:gate` 生效（pre-commit hook 已自动复跑），**长期误报率未验证** |
 | V2-P2-11AA~AD **未触及的死代码形态** | `[REAL-DEVICE]` | ⏳ 未做 —— 本批次只清「**导出但无消费方**」；**没有**触及「**有消费方、但消费方本身是死路**」的情形（那要靠覆盖率与调用图，另议）。扫描也只覆盖 `.ts` / `.tsx`（`.py` / `.cs` / `.lua` 不在范围） |
+
+## 2026-11-29 批次（V2-P2-11AF / 11AG 花活引导进 system message 的契约门禁 + 构建纪律脚本化）
+
+### Mock/沙盒/宿主 E2E 已通过项
+
+| 项 | 等级 | 证据 | 日期 |
+| --- | --- | --- | --- |
+| V2-P2-11AF 引导进 system 的跨包契约 | `[SIMULATION]` | 新建 `packages/game-bridge-mcp/src/llm-prompt.spec.ts` **5 / 5**（**该模块此前没有独立 spec**）：① 引导进 **system**（`startsWith(persona)`）、**不在 user**；② 晨间计划的 system 同样带 persona；③ **静默回落被堵住**（persona 缺失/空串/纯空白 → system 含「人设未配置」；有 persona 时**不含**该标注）；④ **端到端**：真实 `LlmPlanner` → 捕获 `chat` 实际收到的 messages → 决策那条 system 含引导、**所有** user 消息不含引导；⑤ **已知边界**：适配器路径（设 `deps.systemPrompt`）的 system **就是** `Adapter prompt`、**不含**引导 → **记录这个缺口** | 2026-11-29 |
+| V2-P2-11AF ★ 反向对照（断言非空） | `[SIMULATION]` | 把 `resolvePersonaPrompt` 临时改回**静默回落** → 用例 ③ **失败**（`AssertionError: expected '你是「小鲸」——一条住在主人桌面上的傲娇干饭蓝鲸女仆，此刻你正在替主人全自…' to contain '人设未配置'`）→ 还原后 **5 / 5** → **证明断言非空** | 2026-11-29 |
+| V2-P2-11AF 整包未回归 | `[SIMULATION]` | `packages/game-bridge-mcp` 全包 **35 个测试文件 / 598 例全绿**（改前 597 —— 新增 5 例、旧用例零回归）；`pnpm typecheck` 零错误 | 2026-11-29 |
+| V2-P2-11AG 构建纪律脚本 | `[SIMULATION]` | 新建 `tools/scripts/rebuild-affected.mjs`（零新依赖、纯 node）：改 `packages/game-bridge-mcp` → 自动带出下游 `apps/desktop-host` ✓；`--pkg @workbench/pet-renderer` → 带出 `@workbench/desktop-host` ✓；**实跑** 2 个包 → `tsc -b --force` 通过 + `pnpm --filter … build` 通过 → 「✅ 强制重建完成」；支持 `--since <ref>` / `--pkg` / `--dry-run` | 2026-11-29 |
+| V2-P2-11AF / 11AG 门禁 | `[SIMULATION]` | `pnpm typecheck` 零错误；`pnpm lint:deps` 零违规；desktop-host build 四入口通过；**`pnpm verify:gate` 9 过 / 0 跳过 / 0 待接线** | 2026-11-29 |
+
+### 待人类宿主真机验收项
+
+| 项 | 等级 | 说明 |
+| --- | --- | --- |
+| V2-P2-11AF ★ **模型是否真的会写标记** | `[REAL-DEVICE]` | ⏳ 未做 —— **本刀只证明「引导确实到了 system message」，没有证明「模型会照做」**。真实 LLM + 真实游戏回合才能观察；提示词组装改动会影响模型输出分布，实机行为变化需真机观察。**这仍是 11X/11Y 以来同一条最大的未验面** |
+| V2-P2-11AF **适配器路径缺 persona 槽位** | `[REAL-DEVICE]` | ⏳ **只被记录、没有被修** —— `decideForAdapter` 走的 `buildAdapterDecisionMessages` **没有 personaPrompt 参数**；当前**全仓无人设置 `deps.systemPrompt`** → 该路**不可达**（**巧合不是保证**）。用例 ⑤ 会在有人补上槽位时失败提醒，但那**不是修复** |
+| V2-P2-11AF **默认人设身份口径** | `[REAL-DEVICE]` | ⏳ 未做 —— `llm-prompt.ts` 的回落人设**照抄小鲸**，与 `character-persona.ts` 的 `GENERIC_PRESET`（「未登记的第三方角色绝不借用小鲸的大肥鱼雷区身份」）**口径相反**；本刀只**标注**不换身份（回退成本 = 1 行），**彻底对齐留给另立工单** |
+| V2-P2-11AF **运行时行为** | `[REAL-DEVICE]` | ⏳ 未做且**按设计如此** —— 生产路径 persona 由 `composePersonaPrompt` 保证**非空** → 新增的「人设未配置」标注**不会出现** → **实际运行时行为逐位不变**；**未做真机人工验收** |
+| V2-P2-11AG **长期有效性** | `[REAL-DEVICE]` | ⏳ 未做 —— 脚本保证「重建命令跑了且成功」，**不校验产物语义**；`--since` 模式只算 `<ref>...HEAD`（三点）+ 工作区、**不含** `<ref>` 本身；**没有**接进 `pnpm verify:gate`（门禁要判对错，不是每次全量重建）。**长期使用效果未观察** |
