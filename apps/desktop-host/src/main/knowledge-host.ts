@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EnvoyKnowledgeSource } from '@workbench/agent-harness';
+import { createFallbackKnowledgeSource, createLocalMaterialSource, type MaterialSource } from './local-material-source';
 import { SqliteStore } from '@workbench/local-store';
 import {
   applyPlayReceipt, assessKnowledge, buildEvidencePack, candidatesFromEvidence, GuideLibrary,
@@ -26,7 +27,7 @@ export interface KnowledgeGamePort {
 }
 
 export class KnowledgeHost {
-  private readonly source: EnvoyKnowledgeSource;
+  private readonly source: MaterialSource;
   private readonly store: SqliteStore;
   private readonly localGuides: GuideLibrary;
   private executing = false;
@@ -36,7 +37,7 @@ export class KnowledgeHost {
     userDataDir: string; materialsRoot: string; game: () => KnowledgeGamePort | null;
     guides?: Record<string, string>; guidesDir?: string; simulation?: boolean;
     /** 只由测试/CLI 构造，生产 IPC 无注入能力。 */
-    source?: EnvoyKnowledgeSource;
+    source?: MaterialSource;
   }) {
     let enabled = true;
     const configPath = join(options.userDataDir, 'v2-knowledge.json');
@@ -44,9 +45,14 @@ export class KnowledgeHost {
       try { enabled = KnowledgeSourceConfigSchema.parse(JSON.parse(readFileSync(configPath, 'utf8'))).envoy.enabled; }
       catch { enabled = false; } // 坏配置拒绝开启外部源，旧攻略继续可读。
     }
-    this.source = options.source ?? new EnvoyKnowledgeSource({
-      materialsRoot: options.materialsRoot, stateDir: join(options.userDataDir, 'envoy-knowledge'), enabled,
-    });
+    // Envoy 是可选外部引擎；未安装/停用时回退到本地解析器（.md/.txt/.pdf），
+    // 状态如实标注当前生效的是哪一个，不把本地解析冒充 Envoy。
+    this.source = options.source ?? createFallbackKnowledgeSource(
+      new EnvoyKnowledgeSource({
+        materialsRoot: options.materialsRoot, stateDir: join(options.userDataDir, 'envoy-knowledge'), enabled,
+      }),
+      createLocalMaterialSource({ materialsRoot: options.materialsRoot }),
+    );
     // 不使用「损坏即重建」路径：迁移失败不能悄悄替换既有权威数据库。
     this.store = new SqliteStore(join(options.userDataDir, 'workbench.db'));
     const guides: Record<string, string> = { ...options.guides };
