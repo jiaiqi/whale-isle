@@ -339,6 +339,28 @@ n> 2026-11-28 14:19 V2-P4-01：参考复评确认本仓晨间计划未吃「今�
   **本单明确不做的事**：不同时强制集成所有歌声模型；不把重型模型捆绑进主安装包；不在阶段一之前就宣称角色演唱风格已实现。
 
 
+- **`V2-P3-10`（`PENDING`，owner 2026-11-29 任务书新增 · ADR-007 提案 · 实时二维角色 / 自动建模 / 直播表现专项）：实时二维网格渲染后端（LivLiv SDK 优先 PoC）+ 实时表演契约 + OBS 投影 + 游戏伴随 + PSD2Live MCP + 动画烘焙 + 三张 Skill + 资产治理**
+
+  > 路线提案见 [ADR-007](./adr/ADR-007-realtime-2d-mesh-backend-route.md)（**Proposed，待 owner 拍板**）；差距审计 [RT2D-A1](./evidence/RT2D-A1-whale-gap-audit-render-motion-voice.md) / [RT2D-A2](./evidence/RT2D-A2-whale-gap-audit-live-game-assets-eco.md)；许可证与格式矩阵 [RT2D-F](./evidence/RT2D-F-license-format-matrix.md)（含 **D1–D11 Owner / 法务决策清单**）；PoC 设计与工单拆分 [RT2D-G](./evidence/RT2D-G-poc-design-and-tickets.md)；四仓逐文件档案 [REFERENCE-livliv-player](../REFERENCE-livliv-player.md) / [REFERENCE-ruic-2d](../REFERENCE-ruic-2d.md) / [REFERENCE-live2d-halfbody-skill](../REFERENCE-live2d-halfbody-skill.md) / [REFERENCE-psd2live](../REFERENCE-psd2live.md)。
+  > **与既有工单的关系**：`V2-P3-08C`（Cubism Live2D）**保留不并入**——不同渲染后端，验收独立；在途 `08b2a31`（`V2-P2-12A` pose-live，未合入）定位为 LivLiv 不可用时的零依赖回落 + 标定数据容器；ADR-005 的 **VRM 1.0 优先不变**，`V2-P3-07C/07D` 照常推进。**不抢 `V2-P4-01` 的唯一 NEXT**。
+  > **★ 开工决策声明**（AGENTS.md §2.1）：**采用**——`@livliv-dev/player@0.6.1` 锁版 SDK 接 pet-stage 管线、契约先行、RuiC 导入三件套 + Halfbody 方法 MIT 移植、psd2live 仅进程外候选；**不采用**——fork LivLiv、param-only StageAdapter、LivLive SpeechPlayer 双播、`/tracking` 面捕、RuiC `--approve-for-me` 与无 token 端点、BroadcastChannel 主线、任何 GPL vendor、任何样本素材入库；**验证**——每单 `verify:gate` + Electron 真实像素 E2E + Mac/Win 真机分栏；**回退**——`PetRendererTypeSchema` 增量枚举，删除分支即零遗留。
+
+  - `V2-P3-10A`（`IMPLEMENTED_UNVERIFIED`，2026-11-30，**文档类，0 业务源码文件**）：源码差距审计 + 许可证审查 + PoC 设计。六个并行子任务逐文件深读 → 六份档案 + 两份综合矩阵 + ADR-007 提案。**未验 = owner 未审阅 ADR-007 与 D1–D11**。
+  - `V2-P3-10B`（`PENDING`）**实时表演契约（契约先行）**：`RealtimePerformance*`（§10 十九字段补 `generation / motionChannel / parameterRange / gaze / fadeIn-fadeOut` + `capabilities` 枚举 + 八通道枚举）、`PetRendererTypeSchema += 'livliv'`、`PetAvatarManifest.meshModel / assetVersion`、`PerformanceStateSnapshot`；`'live2d'` 改显式拒绝。≤6 文件。依赖 10A + D10。
+  - `V2-P3-10C`（`PENDING`）**`LivLiveRenderer` PoC**：pet-renderer 新渲染器 + `MeshRendererHost` + pet-stage 分支 + 锁版依赖 + THIRD_PARTY_NOTICES + E2E §9 #1–#9 真实像素。≤8 文件。依赖 10B + D2。
+  - `V2-P3-10D`（`PENDING`）生命周期硬化：旧模型在新 `renderReady` 前不拆（修 `main.ts:668→:679`）、快速切换、context lost、资源释放、暂停恢复。依赖 10C。
+  - `V2-P3-10E`（`PENDING`）VoiceRuntime → LivLive 口型驱动（viseme 真消费、取消归零、不双播、`lipSyncSource: wav | text-synth` 诚实标注）。依赖 10C。
+  - `V2-P3-10F`（`PENDING`）动作编排八通道 + 六场景（`PerformanceDirector` 层下加权混合；闲时呼吸/眨眼不计花活）。依赖 10B/10C。
+  - `V2-P3-10G`（`PENDING`）OBS 实时角色投影：`PerformanceStateSnapshot` 经鉴权 `/ws`，`/obs` 页 `renderPose` 重绘，seq / 单调时钟 / 陈旧失效 / 重连 / 三类实例分离，NC 开播门禁。依赖 10B/10C。
+  - `V2-P3-10H`（`PENDING`）游戏伴随表现：`ActionReceipt.effect` → 表演；`COMPLETED + no-effect` 不庆祝；超时 / 失败降级；P0 独占；不抢焦点。依赖 10B/10C。
+  - `V2-P3-10I`（**`BLOCKED`** 直至法务 D5/D6/D7 回执）PSD2Live MCP 能力包：五操作经既有 MCP Bridge、dry-run 强制、批准门在鲸屿、token safeStorage、游戏/直播中拒绝 apply。
+  - `V2-P3-10J`（`PENDING`）动画烘焙流水线：固定步长 `renderPose` → PNG 序列 → FFmpeg VP9 alpha → `BakedAnimationManifest` + QA 复用。依赖 10C + D8。
+  - `V2-P3-10K`（`PENDING`）三张 Skill（Character Layer / Expression Variant / Halfbody Rig）+ 导入三件套本地化（PSD 读取、锚点 rig、配准 + 蒙版守恒）；每个外部上传步骤过授权门；不宣称全身。依赖 10A + D9。
+  - `V2-P3-10L`（`PENDING`）资产治理：`EcosystemComponentType += renderer`、十一类逻辑资产契约位、LivLive / NC-SA 许可映射、`startSession` 读 `licenseScope`、Gate 2 依赖对应校验。依赖 10B + D1。
+  - `V2-P3-10M`（**`BLOCKED`**）小星生产路线比较——**§17 冻结未解除，不自动恢复**。
+
+  **本系列明确不做的事**：不自研 `.livliv` 导出器；不把 LivLive 接成 param-only Adapter；不改 `PerformanceChannel` 语义；不改 120 s 花活阈值；不改 AGENTS.md（仅提修订建议，RT2D-G §15）；不在 10C 采购或生成素材；不在法务回执前启动 10I。
+
 ---
 
 ## P4：单角色全功能闭环、自主社区交互与 Evolution Engine Full
