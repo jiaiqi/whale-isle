@@ -1,11 +1,13 @@
 /**
  * [E2E-HOST] V2-P2-12A：pose-live 分层 2D 原型——真实 Electron 冷启动验证。
  *
- * 验证内容（第一刀）：
+ * 验证内容（第一刀 + owner 反馈修复）：
  *   ① 真实用户路径：中控台 characterSelect('gemini-astral-proto') → pet 窗自动换装；
- *   ② 分层真的上屏：root/base/head/lid×2/lash×2 存在，background 命中去底锚点图；
- *   ③ 程序动画真的在动：呼吸 transform 双采样不同、眨眼调度真实发生（lid opacity 1→0）、
- *      sleep_mute 常闭眼路径可用；
+ *   ② 分层真的上屏：root/base/head/lid×2/lash×2 存在；底图是真 <img>（alpha 探针可回读）、
+ *      头层在根容器内（随呼吸）、眼区是头层子元素（相对坐标）；
+ *   ③ 程序动画真的在动：呼吸 transform 双采样不同、眨眼调度真实发生（lid opacity 1 + 落满）、
+ *      sleep_mute 常闭眼路径可用（精确断言 + 截图）；
+ *   ③b 真实指针交互：悬停视差响应、拖动改窗口位置、右键触发 openContextMenu；
  *   ④ 性能对照（同窗顺序采样）：小鲸 WebM（webm-alpha）vs pose-live 的 rAF FPS /
  *      JS heap / Renderer 进程 CPU（ps 采样），数字写入 artifacts 留证。
  *
@@ -117,12 +119,37 @@ describe('[E2E-HOST] V2-P2-12A pose-live 分层 2D 原型', () => {
       expect(layerIds).toContain('head');
       expect(layerIds.filter((id) => id.startsWith('lid:')).length).toBe(2);
       expect(layerIds.filter((id) => id.startsWith('lash:')).length).toBe(2);
-      // 分层真的用了去底锚点图（background-image 命中资产）
-      const bgImage = await pet.evaluate(() => {
-        const el = document.querySelector('[data-live-layer="base"]') as HTMLElement | null;
-        return el?.style.backgroundImage ?? '';
+      // 分层真的用了去底锚点图：底图必须是真 <img>（★ 宿主 alpha 探针只认 video/canvas/img 像素；
+      //   首版底图是 div+background → sampleAlphaAtStage 恒 0 → 窗口永久穿透，拖动/右键全失灵）
+      await pet.waitForFunction(() => {
+        const el = document.querySelector('[data-live-layer="base"]');
+        return el instanceof HTMLImageElement && el.complete && el.naturalWidth > 0;
+      }, undefined, { timeout: 10_000 });
+      const baseInfo = await pet.evaluate(() => {
+        const el = document.querySelector('[data-live-layer="base"]') as HTMLImageElement;
+        return { tag: el.tagName, src: el.getAttribute('src') ?? '', natural: [el.naturalWidth, el.naturalHeight], objectFit: el.style.objectFit, parent: el.parentElement?.getAttribute('data-live-layer') };
       });
-      expect(bgImage).toContain('gemini-astral-anchor-live');
+      expect(baseInfo.tag).toBe('IMG');
+      expect(baseInfo.src).toContain('gemini-astral-anchor-live');
+      expect(baseInfo.natural).toEqual([1024, 1536]);
+      expect(baseInfo.objectFit).toBe('contain');
+      expect(baseInfo.parent).toBe('root'); // 底图在根容器内 → 随呼吸缩放
+      // 头层同样在根容器内（★ 首版头层直接挂舞台 → 呼吸只缩身体、头不动）
+      const headParent = await pet.evaluate(() => document.querySelector('[data-live-layer="head"]')?.parentElement?.getAttribute('data-live-layer'));
+      expect(headParent).toBe('root');
+      // 眼睑/睫线是头层子元素，且用相对头层坐标（★ 首版用舞台绝对坐标 → 被遮罩吃掉，眨眼不可见）
+      const eyeDom = await pet.evaluate(() => {
+        const q = (id: string) => document.querySelector(`[data-live-layer="${id}"]`) as HTMLElement;
+        return {
+          lidParent: q('lid:0').parentElement?.getAttribute('data-live-layer'),
+          lashParent: q('lash:0').parentElement?.getAttribute('data-live-layer'),
+          lidLeft: Number.parseFloat(q('lid:0').style.left),
+          headLeft: Number.parseFloat(q('head').style.left),
+        };
+      });
+      expect(eyeDom.lidParent).toBe('head');
+      expect(eyeDom.lashParent).toBe('head');
+      expect(eyeDom.lidLeft).toBeLessThan(eyeDom.headLeft); // 子元素坐标 < 头层舞台坐标 → 不是绝对坐标
 
       // ── ③ 程序动画在动 ─
       // 呼吸：wrapper transform 双采样不同
@@ -141,18 +168,99 @@ describe('[E2E-HOST] V2-P2-12A pose-live 分层 2D 原型', () => {
       const shotPath = join(artifactsDir, 'v2-p2-12a-pose-live-proto.png');
       await pet.screenshot({ path: shotPath, omitBackground: true });
       evidence.screenshot = shotPath;
-      // 睡眠常闭眼路径（真实语义槽位）
+      // 睡眠常闭眼路径（真实语义槽位）——精确断言（★ 首版 includes('0.1') 被普通眨眼帧蒙混）
       await pet.evaluate(() =>
         (window as unknown as { __petStageTest?: { playAction: (a: string) => void } }).__petStageTest!.playAction('sleep_mute'));
       await pet.waitForFunction(() => {
-        const el = document.querySelector('[data-live-layer="lash:0"]') as HTMLElement | null;
-        return el !== null && el.style.transform.includes('0.1');
-      }, { timeout: 5_000 });
-      evidence.sleepClosedEyes = true;
+        const lid = document.querySelector('[data-live-layer="lid:0"]') as HTMLElement | null;
+        const lash = document.querySelector('[data-live-layer="lash:0"]') as HTMLElement | null;
+        return lid !== null && lash !== null && lid.style.opacity === '1' && lash.style.transform === 'scaleY(0.1)';
+      }, undefined, { timeout: 5_000 });
+      // 稳定 300ms 后再采样：排除普通眨眼过渡帧恰好满足条件的瞬时态（常闭眼会一直保持）
+      await pet.waitForTimeout(300);
+      const closed = await pet.evaluate(() => {
+        const q = (id: string) => document.querySelector(`[data-live-layer="${id}"]`) as HTMLElement;
+        const r = (el: HTMLElement) => { const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
+        // lash 压扁前的布局盒（offset* 不受 transform 影响）= 眼盒真实几何
+        const lash = q('lash:0');
+        const lashBox = { w: lash.offsetWidth, h: lash.offsetHeight };
+        return { lid0: q('lid:0').style.transform, lidOpacity: q('lid:0').style.opacity, lash0: lash.style.transform, lashOpacity: lash.style.opacity, lidRect: r(q('lid:0')), lashRect: r(lash), lashBox };
+      });
+      expect(closed.lidOpacity).toBe('1');
+      expect(closed.lash0).toBe('scaleY(0.1)');
+      expect(closed.lashOpacity).toBe('1');
+      // 闭眼时眼睑贴片必须覆盖整个眼盒：顶边对齐眼盒顶、宽高 = 眼盒布局宽高（lash offset* 不受 transform 影响）
+      expect(Math.abs(closed.lidRect.w - closed.lashBox.w)).toBeLessThan(1.5);
+      expect(Math.abs(closed.lidRect.h - closed.lashBox.h)).toBeLessThan(1.5);
+      expect(Math.abs(closed.lidRect.y - (closed.lashRect.y + closed.lashRect.h - closed.lashBox.h))).toBeLessThan(1.5);
+      evidence.sleepClosedEyes = closed;
+      // 闭眼截图留证（透明通道）
+      const closedShot = join(artifactsDir, 'v2-p2-12a-pose-live-sleep.png');
+      await pet.screenshot({ path: closedShot, omitBackground: true });
+      evidence.screenshotSleep = closedShot;
       await pet.evaluate(() =>
         (window as unknown as { __petStageTest?: { playAction: (a: string) => void } }).__petStageTest!.playAction('idle'));
+      await pet.waitForFunction(() => {
+        const lid = document.querySelector('[data-live-layer="lid:0"]') as HTMLElement | null;
+        return lid !== null && lid.style.opacity === '0';
+      }, undefined, { timeout: 5_000 });
+
+      // ── ③b 真实指针交互（owner 反馈：右键与拖动都没反应）──
+      //   Playwright mouse 走 CDP 直达渲染层 → 与真机同一条 mousedown/contextmenu 路径（依赖 alpha 探针回读底图像素）
+      //   右键：经 __petStageTest.contextMenuCalls() 探针（alpha 判定通过 → openContextMenu 调用；线上无读者）
+      await pet.evaluate(() => (window as unknown as { __petStageTest?: { resetContextMenuCalls: () => void } }).__petStageTest!.resetContextMenuCalls());
+      // 底图实际矩形（胸口 = 图像中心偏下，alpha 必为 255）
+      const baseRect = await pet.evaluate(() => {
+        const el = document.querySelector('[data-live-layer="base"]') as HTMLImageElement;
+        return el.getBoundingClientRect().toJSON();
+      });
+      const chest = { x: baseRect.x + baseRect.width / 2, y: baseRect.y + baseRect.height * 0.55 };
+      const win0 = await pet.evaluate(() => (window as unknown as { petStage: { winPosition: () => Promise<[number, number] | null> } }).petStage.winPosition());
+      expect(win0).not.toBeNull();
+      // 指针悬停 → 头层视差真的响应（pointermove 在非穿透态才触发）；移到胸口上方偏左，归一化 ≈ (-0.3, -0.56)
+      const hover = { x: chest.x - 60, y: chest.y - 80 };
+      await pet.evaluate(() => {
+        const w = window as unknown as { __pmCount: number };
+        w.__pmCount = 0;
+        window.addEventListener('pointermove', () => { w.__pmCount += 1; }, { passive: true });
+      });
+      await pet.mouse.move(hover.x, hover.y, { steps: 3 });
+      await pet.waitForTimeout(900);
+      const headTf = await pet.evaluate(() => document.querySelector('[data-live-layer="head"]')?.style.transform ?? '');
+      evidence.pointermoveEvents = await pet.evaluate(() => (window as unknown as { __pmCount: number }).__pmCount);
+      evidence.parallaxOnHover = headTf;
+      expect(headTf).toMatch(/translate\(/);
+      const hoverTf = /translate\(([-0-9.]+)px, ([-0-9.]+)px\) rotate\(([-0-9.]+)deg\)/.exec(headTf);
+      expect(hoverTf).not.toBeNull();
+      // 视差上限 2px → 期望 x≈-0.6px：非零即证明 pointermove 在非穿透态触发并驱动头层
+      expect(Math.abs(Number(hoverTf?.[1] ?? '0'))).toBeGreaterThan(0.3);
+      expect(Math.abs(Number(hoverTf?.[3] ?? '0'))).toBeGreaterThan(0.05);
+      // 拖动：从胸口按下 → 移动 → 松开，窗口位置必须变化
+      await pet.mouse.move(chest.x, chest.y);
+      await pet.mouse.down();
+      await pet.mouse.move(chest.x + 60, chest.y + 50, { steps: 8 });
+      await pet.waitForTimeout(200);
+      await pet.mouse.up();
+      await pet.waitForTimeout(600);
+      const win1 = await pet.evaluate(() => (window as unknown as { petStage: { winPosition: () => Promise<[number, number] | null> } }).petStage.winPosition());
+      expect(win1).not.toBeNull();
+      const moved = win1 === null || win0 === null ? null : [win1[0] - win0[0], win1[1] - win0[1]];
+      evidence.drag = { before: win0, after: win1, moved };
+      expect(moved).not.toBeNull();
+      expect(Math.hypot(moved?.[0] ?? 0, moved?.[1] ?? 0)).toBeGreaterThan(20);
+      // 右键 → openContextMenu 必被调用（首版因 alpha 探针恒 0 而永远不触发）
+      const baseRect2 = await pet.evaluate(() => (document.querySelector('[data-live-layer="base"]') as HTMLImageElement).getBoundingClientRect().toJSON());
+      await pet.mouse.click(baseRect2.x + baseRect2.width / 2, baseRect2.y + baseRect2.height * 0.55, { button: 'right' });
+      await pet.waitForTimeout(800);
+      const ctxCalls = await pet.evaluate(() => (window as unknown as { __petStageTest?: { contextMenuCalls: () => Array<{ agentId: string; alpha: number }> } }).__petStageTest!.contextMenuCalls());
+      evidence.contextMenuCalls = ctxCalls;
+      expect(ctxCalls.length).toBeGreaterThanOrEqual(1);
+      expect(ctxCalls[0]?.alpha ?? 0).toBeGreaterThan(0); // 实心像素判定（首版探针恒 0 → 永远穿透）
 
       // ── ④ 性能对照：pose-live ─
+      //   交互/截图后静息 2.5s 再采样（与小鲸基线同为稳态；ps %cpu 为衰减均值，刚拖完窗口会把 Renderer CPU 拉高）
+      await pet.mouse.move(5, 5); // 指针移出角色 → 视差回中；呼吸/眨眼照常
+      await pet.waitForTimeout(2500);
       const protoPerf = await samplePerf(pet);
       const protoCpu = await rendererCpuPercent(app);
       evidence.proto = { fps: protoPerf.fps, heapMb: protoPerf.heapMb, cpuPercent: protoCpu };

@@ -429,12 +429,20 @@ window.addEventListener('pointermove', (event: PointerEvent) => {
   };
 });
 
-/** V2-P2-12A：pose-live 分层 DOM 工厂——div + background-image 裁切（生产实现）。 */
+/** V2-P2-12A：pose-live 分层 DOM 工厂——底图真 <img>（alpha 探针只认 video/canvas/img 像素）+ 裁切层 div。 */
 const poseLiveLayerFactory = (spec: LiveLayerSpec): LiveLayerHandle => {
-  const el = document.createElement('div');
+  const el = spec.imageSrc === undefined ? document.createElement('div') : document.createElement('img');
+  const imageSrc = spec.imageSrc;
+  if (el instanceof HTMLImageElement && imageSrc !== undefined) {
+    // ★ 不设 crossOrigin：底图是 file:// 相对路径，匿名 CORS 模式对 file:// 直接加载失败
+    //   （pose-skin 的 whale-pet:// 自定义协议才需要它）；file:// 页面读 file:// 图像的 canvas 回读在本宿主可用
+    el.draggable = false;
+    el.decoding = 'async';
+    el.src = imageSrc;
+  }
   Object.assign(el.style, spec.style);
   el.setAttribute('data-live-layer', spec.id);
-  const parentEl = spec.parent === 'root'
+  const parentEl = spec.parent === 'stage'
     ? stage
     : (stage.querySelector(`[data-live-layer="${spec.parent}"]`) as HTMLElement | null);
   if (parentEl === null) throw new Error(`pose-live 层挂载点不存在：${spec.parent}`);
@@ -702,7 +710,11 @@ async function loadCharacterManifest(id: string): Promise<void> {
       return;
     }
     renderer.dispose();
-    for (const media of stage.querySelectorAll('video, canvas, img')) media.remove();
+    for (const media of stage.querySelectorAll('video, canvas, img')) {
+      // V2-P2-12A：pose-live 自家的底图 <img> 不是旧渲染器残留（旧根容器已随 dispose 整体 detach）
+      if (media.closest('[data-live-layer]') !== null) continue;
+      media.remove();
+    }
     renderer = nextRenderer;
     // V2-P2-11D：渲染器实例换了 → 重新订阅「片段播完」（旧实例的订阅随 dispose 失效）
     subscribeRendererEnded();
@@ -2135,6 +2147,8 @@ bridge.onWindowPrefsChanged?.((prefs) => {
   petLocked = prefs.locked;
 });
 
+/** V2-P2-12A E2E 探针：右键实心区判定通过并调用 openContextMenu 的记录（仅 testMode 经 __petStageTest 暴露；线上无读者） */
+const contextMenuProbe: Array<{ t: number; agentId: string; alpha: number }> = [];
 // 原生系统右键菜单（参考 dsh-pet 并融合鲸屿全功能；仅实心像素区域弹出，突破小窗边界）
 stage.addEventListener('contextmenu', (event) => {
   event.preventDefault();
@@ -2145,6 +2159,7 @@ stage.addEventListener('contextmenu', (event) => {
   }
   const alpha = sampleAlphaAtStage(event.clientX / petScale - stageOffset.x, event.clientY / petScale - stageOffset.y);
   if (alpha <= ALPHA_THRESHOLD) return;
+  contextMenuProbe.push({ t: Date.now(), agentId: dockedAgentId, alpha });
   void bridge.openContextMenu?.(dockedAgentId);
 });
 // 初始米量水合 + hover 显隐（默认隐藏；<15% 饿态强制亮灯）
@@ -2163,6 +2178,11 @@ void bridge.appMeta().then((meta) => {
       playAction: (action: PetActionState) => safePlayAction(action),
       // V2-P2-11D REAL-DEVICE 验收探针：读回真实结束信号（DOM ended / 末帧到达）
       endedEvents: () => endedProbeLog.map((event) => ({ ...event })),
+      // V2-P2-12A：右键路径探针（alpha 判定通过 → openContextMenu 调用）
+      contextMenuCalls: () => contextMenuProbe.map((entry) => ({ ...entry })),
+      resetContextMenuCalls: () => {
+        contextMenuProbe.length = 0;
+      },
       resetEndedEvents: () => {
         endedProbeLog.length = 0;
       },

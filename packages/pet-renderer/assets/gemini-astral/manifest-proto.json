@@ -11,15 +11,30 @@
   "actions": [
     {
       "actionState": "idle",
-      "clips": [{ "clipId": "idle", "webmPath": "assets/gemini-astral/gemini-astral-anchor-live.png" }]
+      "clips": [
+        {
+          "clipId": "idle",
+          "webmPath": "assets/gemini-astral/gemini-astral-anchor-live.png"
+        }
+      ]
     },
     {
       "actionState": "happy_maid",
-      "clips": [{ "clipId": "happy_maid", "webmPath": "assets/gemini-astral/gemini-astral-anchor-live.png" }]
+      "clips": [
+        {
+          "clipId": "happy_maid",
+          "webmPath": "assets/gemini-astral/gemini-astral-anchor-live.png"
+        }
+      ]
     },
     {
       "actionState": "sleep_mute",
-      "clips": [{ "clipId": "sleep_mute", "webmPath": "assets/gemini-astral/gemini-astral-anchor-live.png" }]
+      "clips": [
+        {
+          "clipId": "sleep_mute",
+          "webmPath": "assets/gemini-astral/gemini-astral-anchor-live.png"
+        }
+      ]
     }
   ],
   "livePuppet": {
@@ -29,45 +44,79 @@
     "layers": [
       {
         "id": "head",
-        "region": { "x": 170, "y": 25, "width": 680, "height": 560 },
+        "region": {
+          "x": 170,
+          "y": 25,
+          "width": 680,
+          "height": 560
+        },
         "parallax": true,
-        "parallaxMaxPx": 3,
-        "tiltMaxDeg": 1.2,
+        "parallaxMaxPx": 2,
+        "tiltMaxDeg": 0.6,
         "featherBottomPx": 24
       }
     ],
     "blinkZones": [
       {
-        "region": { "x": 344, "y": 376, "width": 114, "height": 98 },
-        "lidRegion": { "x": 344, "y": 296, "width": 114, "height": 80 },
+        "region": {
+          "x": 296,
+          "y": 396,
+          "width": 128,
+          "height": 88
+        },
+        "lidRegion": {
+          "x": 398,
+          "y": 514,
+          "width": 72,
+          "height": 30
+        },
         "closedScale": 0.1
       },
       {
-        "region": { "x": 530, "y": 368, "width": 114, "height": 98 },
-        "lidRegion": { "x": 530, "y": 288, "width": 114, "height": 80 },
+        "region": {
+          "x": 448,
+          "y": 378,
+          "width": 140,
+          "height": 96
+        },
+        "lidRegion": {
+          "x": 515,
+          "y": 486,
+          "width": 80,
+          "height": 30
+        },
         "closedScale": 0.1
       }
     ],
     "states": {
       "idle": {
-        "breath": { "periodMs": 4200, "amplitude": 0.008 },
+        "breath": {
+          "periodMs": 4200,
+          "amplitude": 0.008
+        },
         "blink": true,
         "blinkIntervalMs": 4200,
         "blinkDurationMs": 150
       },
       "happy_maid": {
-        "breath": { "periodMs": 3400, "amplitude": 0.012 },
+        "breath": {
+          "periodMs": 3400,
+          "amplitude": 0.012
+        },
         "blink": true,
         "blinkIntervalMs": 3200,
         "blinkDurationMs": 130,
         "bounce": 0.3
       },
       "sleep_mute": {
-        "breath": { "periodMs": 6000, "amplitude": 0.005 },
+        "breath": {
+          "periodMs": 6000,
+          "amplitude": 0.005
+        },
         "blink": false,
         "eyesClosed": true
       }
     },
-    "calibrationNote": "单次目测标定 2026-11-29（V2-P2-12A 第一刀）：头层 bbox 与眼区由 651×976 显示图反推（缩放系数 1.5729），lid 取眼上方 80px 切片；第二刀以分层 rig 数据取代。E2E 截图后允许一次坐标修正。"
+    "calibrationNote": "标定 2026-11-29（V2-P2-12A）：第六版——眼盒按源图 20px 网格叠框读数：左眼 (296,396,128,88) / 右眼 (448,378,140,96)；眼睑皮肤由脚本在脸中部搜索最小方差纯肤色块（避开垂发/嘴角/腮红）：(386,514,78,30) / (515,486,80,30)，经 transform scale(kx≈1.6, ky≈3) 拉伸到眼盒；视差 2px/0.6°。第二刀以分层 rig 数据取代。"
   }
 }

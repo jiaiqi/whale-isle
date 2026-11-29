@@ -46,9 +46,12 @@ export interface LiveLayerSpec {
   /** 稳定 id（同时用作 DOM data-live-layer 属性）：'root' | 'base' | 'head' | 'lid:0' | 'lash:0' … */
   id: string;
   kind: 'root' | 'base' | 'head' | 'lid' | 'lash';
-  /** 挂载点：'root' 直接进舞台；'head' 挂进头层（随视差联动） */
-  parent: 'root' | string;
+  /** 挂载点：'stage' 仅根层（直接进舞台）；'root' = 根容器内（随呼吸缩放）；'head' = 头层内（随视差联动） */
+  parent: 'stage' | 'root' | string;
   style: Record<string, string>;
+  /** 底图专用：给出时工厂创建 <img src>（object-fit: contain）——宿主的 alpha 探针只认 video/canvas/img 像素，
+   *  底图必须是真 <img> 才能有鼠标穿透/拖拽/右键 */
+  imageSrc?: string;
 }
 
 export type LiveLayerFactory = (spec: LiveLayerSpec) => LiveLayerHandle;
@@ -111,6 +114,30 @@ function normalizeHref(imagePath: string): string {
   return `./${imagePath.replace(/^\.\//, '')}`;
 }
 
+/** 层坐标系：stage=true 为舞台顶层（含 contain 居中偏移）；false 为头层子元素（相对头层左上角） */
+interface Frame {
+  origin: LivePuppetRegion;
+  stage: boolean;
+}
+
+const STAGE_FRAME: Frame = { origin: { x: 0, y: 0, width: 0, height: 0 }, stage: true };
+
+/** 眼睑贴片：元素 = 皮肤切片（lidRegion）与整图 1:1 对齐（复用 cropStyle 这条已验证的对齐路径），
+ *  再用 transform 纵向拉伸 ky 倍并上移到眼盒——不用 background-size 放大（★ 实测：background-size 纵向放大
+ *  后 Chromium 的 background-position 偏移与手算不符，贴片内容跑到鼻梁；transform 走合成路径，精确）。
+ *  落下动画 = 同一 transform 里的 scaleY 系数（drop 0→1，origin 顶边）。 */
+function lidTransform(eye: LivePuppetRegion, lid: LivePuppetRegion, scale: number, drop: number): string {
+  const kx = eye.width / lid.width;
+  const ky = eye.height / lid.height;
+  // 切片以顶边中心为原点放大：横向对齐眼盒中心（dx），纵向顶边对齐眼盒顶（dy）
+  const dx = ((eye.x + eye.width / 2) - (lid.x + lid.width / 2)) * scale;
+  const dy = (eye.y - lid.y) * scale; // 皮肤切片在眼盒下方 → 负值上移（★ 首版符号写反，贴片被推到脸颊上）
+  const d = Math.max(0, Math.min(1, drop));
+  return `translate(${dx.toFixed(3)}px, ${dy.toFixed(3)}px) scale(${kx.toFixed(4)}, ${(ky * d).toFixed(4)})`;
+}
+/** 闭眼过渡：帧循环按 200ms 包络驱动，这里只做帧间平滑（40ms） */
+const LASH_TRANSITION = 'transform 40ms linear, opacity 40ms linear';
+
 export class PoseLiveRenderer implements PetAvatarRenderer {
   private readonly options: PoseLiveRendererOptions;
   private host: RendererHost;
@@ -121,7 +148,7 @@ export class PoseLiveRenderer implements PetAvatarRenderer {
   private rootHandle: LiveLayerHandle | null = null;
   private baseHandle: LiveLayerHandle | null = null;
   private headHandle: LiveLayerHandle | null = null;
-  private readonly blinkHandles: Array<{ lid: LiveLayerHandle; lash: LiveLayerHandle; zone: { region: LivePuppetRegion; closedScale: number } }> = [];
+  private readonly blinkHandles: Array<{ lid: LiveLayerHandle; lash: LiveLayerHandle; zone: { region: LivePuppetRegion; lidRegion?: LivePuppetRegion; closedScale: number } }> = [];
   private videoHandle: { src: string; el: unknown; play(): Promise<void>; pause(): void; detach(): void } | null = null;
   private frameId: number | null = null;
   private lastFrameT: number | null = null;
@@ -189,7 +216,7 @@ export class PoseLiveRenderer implements PetAvatarRenderer {
     const factory = this.options.layerFactory;
     const head = config.layers.find((layer) => layer.parallax) ?? null;
     if (this.rootHandle === null) {
-      this.rootHandle = factory({ id: 'root', kind: 'root', parent: 'root', style: this.rootStyle() });
+      this.rootHandle = factory({ id: 'root', kind: 'root', parent: 'stage', style: this.rootStyle() });
       this.videoHandle = {
         src: href,
         el: this.rootHandle.el,
@@ -201,7 +228,7 @@ export class PoseLiveRenderer implements PetAvatarRenderer {
       this.host.showVideo(this.videoHandle);
     }
     if (this.baseHandle === null) {
-      this.baseHandle = factory({ id: 'base', kind: 'base', parent: 'root', style: {} });
+      this.baseHandle = factory({ id: 'base', kind: 'base', parent: 'root', imageSrc: href, style: this.baseStyle() });
     }
     if (this.headHandle === null && head !== null) {
       this.headHandle = factory({ id: 'head', kind: 'head', parent: 'root', style: {} });
@@ -210,7 +237,7 @@ export class PoseLiveRenderer implements PetAvatarRenderer {
       for (const [index, zone] of (head !== null ? config.blinkZones : []).entries()) {
         const lid = factory({ id: `lid:${index}`, kind: 'lid', parent: 'head', style: {} });
         const lash = factory({ id: `lash:${index}`, kind: 'lash', parent: 'head', style: {} });
-        this.blinkHandles.push({ lid, lash, zone: { region: zone.region, closedScale: zone.closedScale } });
+        this.blinkHandles.push({ lid, lash, zone: { region: zone.region, lidRegion: zone.lidRegion, closedScale: zone.closedScale } });
       }
     }
     this.buildLayerStyles(href);
@@ -223,8 +250,12 @@ export class PoseLiveRenderer implements PetAvatarRenderer {
     const g = geometryOf(config, this.displayBox);
     const url = `url("${href}")`;
     const head = config.layers.find((layer) => layer.parallax) ?? null;
-    const headStyle = head === null ? null : this.cropStyle(g, url, head.region, {
+    const childFrame: Frame = head === null
+      ? STAGE_FRAME
+      : { origin: head.region, stage: false };
+    const headStyle = head === null ? null : this.cropStyle(g, url, head.region, STAGE_FRAME, {
       transformOrigin: '50% 100%',
+      maskRepeat: 'no-repeat',
       ...(head.featherBottomPx > 0
         ? {
             maskImage: `linear-gradient(to bottom, #000 calc(100% - ${head.featherBottomPx}px), transparent 100%)`,
@@ -232,12 +263,19 @@ export class PoseLiveRenderer implements PetAvatarRenderer {
           }
         : {}),
     });
-    this.baseHandle?.setStyle(this.cropStyle(g, url, { x: 0, y: 0, width: config.imageWidth, height: config.imageHeight }, {}));
+    this.baseHandle?.setStyle(this.baseStyle());
     this.headHandle?.setStyle(headStyle ?? { display: 'none' });
+    // 眼睑/睫线是头层的子元素：位置必须用**相对头层**的坐标（★ 首版误用舞台绝对坐标 → 被摆到头层框外
+    // 并被遮罩吃掉，眨眼/闭眼全不可见），background 仍按整图绝对像素对齐（元素左上角 = 源图 (x,y) 像素）。
     for (const { lid, lash, zone } of this.blinkHandles) {
-      lid.setStyle(this.lidStyle(g, url, zone.region, head));
-      lash.setStyle(this.cropStyle(g, url, zone.region, { transformOrigin: '50% 100%', opacity: '0' }));
+      lid.setStyle(this.lidStyle(g, url, zone.region, zone.lidRegion, childFrame));
+      lash.setStyle(this.cropStyle(g, url, zone.region, childFrame, { transformOrigin: '50% 100%', opacity: '0', transition: LASH_TRANSITION }));
     }
+  }
+
+  /** 底图：真 <img>（object-fit: contain 铺满舞台盒，与 pose-skin 同一命中几何），供 alpha 探针采样 */
+  private baseStyle(): Record<string, string> {
+    return { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', objectFit: 'contain', pointerEvents: 'none' };
   }
 
   /** 根层：铺满舞台盒（宿主 mount/show 管线控制 opacity） */
@@ -245,12 +283,14 @@ export class PoseLiveRenderer implements PetAvatarRenderer {
     return { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none', transformOrigin: '50% 100%' };
   }
 
-  /** 区域裁切层：与整图对齐的 background 裁切（像素级复用同一张源图） */
-  private cropStyle(g: Geometry, url: string, region: LivePuppetRegion, extra: Record<string, string>): Record<string, string> {
+  /** 区域裁切层：与整图对齐的 background 裁切（像素级复用同一张源图）；位置按 frame（舞台顶层 / 头层子元素） */
+  private cropStyle(g: Geometry, url: string, region: LivePuppetRegion, frame: Frame, extra: Record<string, string>): Record<string, string> {
+    const ox = frame.stage ? g.offsetX : 0;
+    const oy = frame.stage ? g.offsetY : 0;
     return {
       position: 'absolute',
-      left: `${g.offsetX + region.x * g.scale}px`,
-      top: `${g.offsetY + region.y * g.scale}px`,
+      left: `${ox + (region.x - frame.origin.x) * g.scale}px`,
+      top: `${oy + (region.y - frame.origin.y) * g.scale}px`,
       width: `${region.width * g.scale}px`,
       height: `${region.height * g.scale}px`,
       backgroundImage: url,
@@ -262,27 +302,19 @@ export class PoseLiveRenderer implements PetAvatarRenderer {
     };
   }
 
-  /** 眼睑切片层：皮肤切片拉伸铺满眼盒（眨眼时盖住睁眼） */
-  private lidStyle(g: Geometry, url: string, eye: LivePuppetRegion, head: LivePuppetConfig['layers'][number] | null): Record<string, string> {
-    const lid = head === null ? null : this.config?.blinkZones.find((zone) => zone.region.x === eye.x && zone.region.y === eye.y)?.lidRegion ?? null;
-    if (lid === null) {
+  /** 眼睑贴片层：见 lidTransform；无皮肤切片时退化为透明占位 */
+  private lidStyle(g: Geometry, url: string, eye: LivePuppetRegion, lidRegion: LivePuppetRegion | undefined, frame: Frame): Record<string, string> {
+    if (lidRegion === undefined) {
       // 无皮肤切片：退化为透明占位（睫毛压缩仍可见，观感降级；正式清单必须提供 lidRegion）
-      return this.cropStyle(g, url, eye, { opacity: '0' });
+      return this.cropStyle(g, url, eye, frame, { opacity: '0' });
     }
-    const kx = eye.width / lid.width;
-    const ky = eye.height / lid.height;
     return {
-      position: 'absolute',
-      left: `${g.offsetX + eye.x * g.scale}px`,
-      top: `${g.offsetY + eye.y * g.scale}px`,
-      width: `${eye.width * g.scale}px`,
-      height: `${eye.height * g.scale}px`,
-      backgroundImage: url,
-      backgroundSize: `${g.imgW * kx}px ${g.imgH * ky}px`,
-      backgroundPosition: `${-lid.x * g.scale * kx}px ${-lid.y * g.scale * ky}px`,
-      backgroundRepeat: 'no-repeat',
+      ...this.cropStyle(g, url, lidRegion, frame, {}),
+      borderRadius: '46% / 52%',
+      transformOrigin: '50% 0%', // 顶边中心：scale 不改变顶边落点
+      transition: LASH_TRANSITION,
+      transform: lidTransform(eye, lidRegion, g.scale, 0),
       opacity: '0',
-      pointerEvents: 'none',
     };
   }
 
@@ -409,13 +441,16 @@ export class PoseLiveRenderer implements PetAvatarRenderer {
 
   /** 眨眼：所有眼区同步（同一调度），lid 盖眼 + lash 压睫线；常闭眼时保持闭合。 */
   private stepBlink(t: number): void {
-    const state = this.activeState ?? DEFAULT_STATE as unknown as LivePuppetState;
+    const config = this.config;
+    const state = this.activeState;
+    if (config === null || state === null) return; // load 前不会进帧循环（tick 已保证），这里只做类型收窄
     const closed = state.eyesClosed === true;
     const zones = this.blinkHandles;
     if (zones.length === 0) return;
+    const g0 = geometryOf(config, this.displayBox);
     if (closed || !state.blink) {
       for (const { lid, lash, zone } of zones) {
-        lid.setStyle({ opacity: closed ? '1' : '0' });
+        lid.setStyle(this.lidFrameStyle(zone, g0, closed ? 1 : 0));
         lash.setStyle({ transform: `scaleY(${closed ? zone.closedScale : 1})`, opacity: closed ? '1' : '0' });
       }
       if (closed) this.blinkStart = null;
@@ -423,8 +458,8 @@ export class PoseLiveRenderer implements PetAvatarRenderer {
     }
     if (this.blinkStart === null && t >= this.blinkNextAt) this.blinkStart = t;
     if (this.blinkStart === null) {
-      for (const { lid, lash } of zones) {
-        lid.setStyle({ opacity: '0' });
+      for (const { lid, lash, zone } of zones) {
+        lid.setStyle(this.lidFrameStyle(zone, g0, 0));
         lash.setStyle({ transform: 'scaleY(1)', opacity: '0' });
       }
       return;
@@ -432,23 +467,35 @@ export class PoseLiveRenderer implements PetAvatarRenderer {
     const p = (t - this.blinkStart) / state.blinkDurationMs;
     if (p >= 1) {
       this.scheduleNextBlink(t, state);
-      for (const { lid, lash } of zones) {
-        lid.setStyle({ opacity: '0' });
+      for (const { lid, lash, zone } of zones) {
+        lid.setStyle(this.lidFrameStyle(zone, g0, 0));
         lash.setStyle({ transform: 'scaleY(1)', opacity: '0' });
       }
       return;
     }
-    const closedScale = zones[0]?.zone.closedScale ?? 0.1;
+    const firstZone = zones[0];
+    if (firstZone === undefined) return; // 上面已保证非空；noUncheckedIndexedAccess 收窄
+    const closedScale = firstZone.zone.closedScale;
     const scaleY = p < 0.45
       ? 1 - (1 - closedScale) * (p / 0.45)
       : p < 0.6
         ? closedScale
         : closedScale + (1 - closedScale) * ((p - 0.6) / 0.4);
+    // 眼睑落下进度 = 睫线压缩进度（闭合度 0→1）；闭合时 scaleY(1) 盖满眼盒，睁眼时 scaleY(0)
+    const lidDrop = 1 - (scaleY - closedScale) / (1 - closedScale);
     for (const { lid, lash, zone } of zones) {
-      lid.setStyle({ opacity: '1' });
+      lid.setStyle(this.lidFrameStyle(zone, g0, lidDrop));
       lash.setStyle({ transform: `scaleY(${scaleY.toFixed(4)})`, opacity: '1' });
       void zone;
     }
+  }
+
+  /** 眼睑帧样式：drop=0 完全睁眼（透明 + scaleY 0），drop=1 闭合（不透明 + 落满眼盒） */
+  private lidFrameStyle(zone: { region: LivePuppetRegion; lidRegion?: LivePuppetRegion }, g: Geometry, drop: number): Record<string, string> {
+    const opacity = drop > 0 ? '1' : '0';
+    if (zone.lidRegion === undefined) return { opacity }; // 无皮肤切片：只控透明度（退化路径）
+    const d = Math.max(0, Math.min(1, drop));
+    return { opacity, transform: lidTransform(zone.region, zone.lidRegion, g.scale, d) };
   }
 
   /** 一次性 Q 弹：复用 squashAt 阻尼振荡经宿主 applySquash（与 WebM/精灵同一手感接口） */

@@ -9,7 +9,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PetAvatarManifestSchema, type LivePuppetConfig } from '@workbench/shared-protocol';
 import { PoseLiveRenderer, type LiveLayerFactory, type LiveLayerHandle, type LiveLayerSpec } from './pose-live';
-import { PetRendererError, type RendererHost } from './types';
+import { PetRendererError, type RendererHost, type VideoHandle } from './types';
 
 const HREF = './assets/gemini-astral/gemini-astral-anchor-live.png';
 
@@ -55,6 +55,7 @@ interface LayerRecord {
   spec: LiveLayerSpec;
   style: Record<string, string>;
   writes: number;
+  detached: boolean;
 }
 
 /** noUncheckedIndexedAccess：样式索引访问统一走守卫 */
@@ -66,7 +67,7 @@ function makeFactory() {
   const layers = new Map<string, LayerRecord>();
   const order: string[] = [];
   const factory: LiveLayerFactory = (spec: LiveLayerSpec): LiveLayerHandle => {
-    const record: LayerRecord = { spec, style: { ...spec.style }, writes: 1 };
+    const record: LayerRecord = { spec, style: { ...spec.style }, writes: 1, detached: false };
     layers.set(spec.id, record);
     order.push(spec.id);
     return {
@@ -75,7 +76,7 @@ function makeFactory() {
         Object.assign(record.style, style);
         record.writes += 1;
       },
-      detach() { /* 宿主 dispose 走 detachVideo，这里无需动作 */ },
+      detach() { record.detached = true; },
     };
   };
   return { factory, layers, order };
@@ -84,8 +85,9 @@ function makeFactory() {
 function makeHost() {
   const calls: string[] = [];
   const poses: Array<{ scaleX: number; scaleY: number }> = [];
+  let mountedHandle: VideoHandle | null = null;
   const host: RendererHost = {
-    mountVideo: (handle) => calls.push(`mount:${handle.src}`),
+    mountVideo: (handle) => { calls.push(`mount:${handle.src}`); mountedHandle = handle; },
     showVideo: (handle) => calls.push(`show:${handle.src}`),
     hideVideo: (handle) => calls.push(`hide:${handle.src}`),
     detachVideo: (handle) => calls.push(`detach:${handle.src}`),
@@ -93,7 +95,7 @@ function makeHost() {
     applyLayout: () => calls.push('layout'),
     applySquash: (pose) => { calls.push('squash'); poses.push({ ...pose }); },
   };
-  return { host, calls, poses };
+  return { host, calls, poses, mountedHandle: () => mountedHandle };
 }
 
 function makeClock() {
@@ -157,22 +159,40 @@ describe('PoseLiveRenderer（V2-P2-12A 分层 2D 原型）', () => {
     expect(r.renderer.manifest).toBe(MANIFEST);
     expect(r.renderer.devWatermark).toBe(true);
     const base = r.layers.get('base');
-    expect(num(st(base, 'left'))).toBeCloseTo(OFFSET_X, 1);
-    expect(num(st(base, 'top'))).toBeCloseTo(0, 1);
-    expect(num(st(base, 'width'))).toBeCloseTo(IMG_W, 1);
-    expect(st(base, 'backgroundSize')).toBe(`${IMG_W}px 260px`);
+    // 底图必须是真 <img>（宿主 alpha 探针只认 video/canvas/img 像素 → 穿透/拖拽/右键全靠它）
+    expect(base?.spec.imageSrc).toBe(HREF);
+    expect(st(base, 'objectFit')).toBe('contain');
+    expect(st(base, 'width')).toBe('100%');
     const head = r.layers.get('head');
     expect(num(st(head, 'left'))).toBeCloseTo(OFFSET_X + 170 * SCALE, 1);
     expect(num(st(head, 'top'))).toBeCloseTo(25 * SCALE, 1);
     expect(st(head, 'maskImage')).toContain('calc(100% - 24px)');
+    expect(st(head, 'maskRepeat')).toBe('no-repeat');
     // 眼区：与整图同一坐标系对齐（同一 backgroundSize，位移 = -region*scale）
     const lash = r.layers.get('lash:0');
     expect(st(lash, 'backgroundSize')).toBe(`${IMG_W}px 260px`);
     expect(num(st(lash, 'backgroundPosition').split(' ')[0] ?? '0')).toBeCloseTo(-344 * SCALE, 1);
-    // 眼睑切片：拉伸铺满眼盒（backgroundSize 纵向 = 整图高 × ky）
+    // ★ 子元素相对头层定位（首版误用舞台绝对坐标 → 被摆到头层框外、被遮罩吃掉，眨眼/闭眼全不可见）
+    expect(num(st(lash, 'left'))).toBeCloseTo((344 - 170) * SCALE, 3);
+    expect(num(st(lash, 'top'))).toBeCloseTo((376 - 25) * SCALE, 3);
+    // 眼睑贴片：元素 = 皮肤切片（lidRegion (344,296,114,80)）与整图 1:1 对齐，再用 transform 拉伸 ky=98/80 并上移到眼盒
+    //（★ 不用 background-size 放大：实测纵向放大后 Chromium 的 background-position 偏移与手算不符，贴片跑到鼻梁）
     const lid = r.layers.get('lid:0');
     expect(st(lid, 'opacity')).toBe('0');
-    expect(num(st(lid, 'backgroundSize').split(' ')[1] ?? '0')).toBeCloseTo(260 * (98 / 80), 1);
+    expect(st(lid, 'backgroundSize')).toBe(`${IMG_W}px 260px`); // 与 lash 同一条 1:1 对齐路径
+    expect(num(st(lid, 'left'))).toBeCloseTo((344 - 170) * SCALE, 3);
+    expect(num(st(lid, 'top'))).toBeCloseTo((296 - 25) * SCALE, 3); // 元素本身落在皮肤切片处
+    expect(num(st(lid, 'width'))).toBeCloseTo(114 * SCALE, 2);
+    expect(num(st(lid, 'height'))).toBeCloseTo(80 * SCALE, 2);
+    expect(st(lid, 'transformOrigin')).toBe('50% 0%'); // 从上往下落下
+    expect(st(lid, 'borderRadius')).toBe('46% / 52%'); // 椭圆圆角去矩形感
+    // 睁眼：translateY(-(376-296)*SCALE) scaleY(0) → 贴片收在眼盒顶边
+    const lidTf = /translate\(([-0-9.]+)px, ([-0-9.]+)px\) scale\(([0-9.]+), ([0-9.]+)\)/.exec(st(lid, 'transform'));
+    expect(lidTf).not.toBeNull();
+    expect(num(lidTf?.[1] ?? '99')).toBeCloseTo(0, 3); // 切片与眼盒同心（测试清单 lid 与 eye 同宽）
+    expect(num(lidTf?.[2] ?? '0')).toBeCloseTo((376 - 296) * SCALE, 3); // 眼盒在切片上方 → 负值上移
+    expect(num(lidTf?.[3] ?? '0')).toBe(1); // kx = 114/114
+    expect(num(lidTf?.[4] ?? '1')).toBe(0); // 睁眼：scaleY 0
     // 宿主管线：根层经 mount/show 挂上舞台
     expect(r.calls).toContain(`mount:${HREF}`);
     expect(r.calls).toContain(`show:${HREF}`);
@@ -197,6 +217,7 @@ describe('PoseLiveRenderer（V2-P2-12A 分层 2D 原型）', () => {
     r.clock.advance(2765); // 越过首次调度点 2730（blinkStart 落在首个 ≥2730 的帧）
     let minScaleY = 1;
     let lidOpacityAtMin = '';
+    let lidDropAtMin = 0;
     for (let i = 0; i < 16; i += 1) {
       r.clock.advance(33);
       const m = /scaleY\(([-0-9.]+)\)/.exec(st(r.layers.get('lash:0'), 'transform'));
@@ -204,15 +225,18 @@ describe('PoseLiveRenderer（V2-P2-12A 分层 2D 原型）', () => {
       if (v < minScaleY) {
         minScaleY = v;
         lidOpacityAtMin = st(r.layers.get('lid:0'), 'opacity');
+        lidDropAtMin = Number(/scale\([0-9.]+, ([0-9.]+)\)/.exec(st(r.layers.get('lid:0'), 'transform'))?.[1] ?? '0');
       }
     }
     expect(minScaleY).toBeCloseTo(0.1, 2);
     expect(lidOpacityAtMin).toBe('1');
+    expect(lidDropAtMin).toBeCloseTo(98 / 80, 2); // 闭合最低点：眼睑落满（scaleY = ky = 98/80）
     // 两眼同步
     expect(st(r.layers.get('lash:1'), 'transform')).toBe(st(r.layers.get('lash:0'), 'transform'));
     r.clock.advance(300);
     expect(st(r.layers.get('lash:0'), 'transform')).toBe('scaleY(1)');
     expect(st(r.layers.get('lid:0'), 'opacity')).toBe('0');
+    expect(/scale\([0-9.]+, 0(\.0+)?\)/.test(st(r.layers.get('lid:0'), 'transform'))).toBe(true); // 睁眼：眼睑收回顶部
   });
 
   it('指针视差：指数缓动收敛到目标（translate/rotate），无指针时回中', async () => {
@@ -247,6 +271,7 @@ describe('PoseLiveRenderer（V2-P2-12A 分层 2D 原型）', () => {
     await r.renderer.play('sleep_mute');
     r.clock.advance(66);
     expect(st(r.layers.get('lid:0'), 'opacity')).toBe('1');
+    expect(/scale\(1\.0000, 1\.2250\)/.test(st(r.layers.get('lid:0'), 'transform'))).toBe(true); // 常闭眼：眼睑落满（kx=1, ky=98/80）
     expect(st(r.layers.get('lash:0'), 'transform')).toBe('scaleY(0.1)');
     r.clock.advance(1000); // 睡眠中不再眨眼调度
     expect(st(r.layers.get('lid:0'), 'opacity')).toBe('1');
@@ -275,8 +300,9 @@ describe('PoseLiveRenderer（V2-P2-12A 分层 2D 原型）', () => {
     r.renderer.applyDisplayBox({ width: 800, height: 520 });
     const scale2 = 520 / 1536;
     const imgW2 = 1024 * scale2;
-    expect(num(st(r.layers.get('base'), 'left'))).toBeCloseTo((800 - imgW2) / 2, 1);
     expect(num(st(r.layers.get('head'), 'left'))).toBeCloseTo((800 - imgW2) / 2 + 170 * scale2, 1);
+    expect(num(st(r.layers.get('lash:0'), 'left'))).toBeCloseTo((344 - 170) * scale2, 2);
+    expect(st(r.layers.get('base'), 'objectFit')).toBe('contain'); // 底图 <img> 永远铺满舞台盒
   });
 
   it('dispose：停帧 + 根层交还宿主 detach；重复 load 各自独立挂载', async () => {
@@ -366,6 +392,41 @@ describe('PoseLiveRenderer 分支补强（Gate 3 覆盖率）', () => {
     expect(r.renderer.squashPoseAt(10_000, 1)).toEqual({ scaleX: 1, scaleY: 1 });
     expect(() => r.renderer.applyDisplayBox({ width: 200, height: 130 })).not.toThrow();
     expect(r.calls.some((call) => call.startsWith('mount:'))).toBe(false);
+  });
+
+  it('交给宿主的 video handle：play/pause 为空操作，detach 转到根层句柄；缺 idle 状态时回落 DEFAULT_STATE', async () => {
+    const r = makeRenderer();
+    await r.renderer.load(MANIFEST);
+    const handle = r.mountedHandle();
+    expect(handle).not.toBeNull();
+    await expect(handle?.play(true, 1)).resolves.toBeUndefined(); // 静态分层无「播放」语义：空操作
+    expect(() => handle?.pause()).not.toThrow();
+    const rootRecord = r.layers.get('root');
+    expect(rootRecord?.detached).toBe(false);
+    handle?.detach();
+    expect(rootRecord?.detached).toBe(true); // detach 冒泡到根层句柄
+
+    // states 无 idle 且 defaultAction 未在 states 登记 → stateOf 走 `states.idle ?? null` 的 null 分支
+    //   → 呼吸/眨眼用 DEFAULT_STATE 不崩（契约注释承诺的缺省策略）
+    const noIdle = PetAvatarManifestSchema.parse({
+      ...structuredClone(MANIFEST),
+      livePuppet: {
+        ...structuredClone(LIVE),
+        states: {
+          happy_maid: { breath: { periodMs: 3000, amplitude: 0.02 }, blink: false, bounce: 0.3 },
+        },
+      },
+      defaultAction: 'rage_spray',
+    });
+    const r2 = makeRenderer();
+    await r2.renderer.load(noIdle);
+    r2.clock.advance(33);
+    const tfA = st(r2.layers.get('root'), 'transform');
+    r2.clock.advance(1050);
+    const tfB = st(r2.layers.get('root'), 'transform');
+    expect(tfA).toMatch(/^scale\(/);
+    expect(tfA).not.toBe(tfB); // DEFAULT_STATE 呼吸仍在跑，且不崩
+    expect(st(r2.layers.get('lid:0'), 'opacity')).toBe('0');
   });
 
   it('play：idle 无 bounce 不触发 Q 弹；force 重播同动作不重复触发已收敛的弹', async () => {

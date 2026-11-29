@@ -1,6 +1,6 @@
 # V2-P2-12A — 分层 2D 原型（第一刀）：单图程序动画验证 pose-live 渲染路线
 
-- **状态**：`IMPLEMENTED_UNVERIFIED`（代码/单测/E2E-HOST 完成；**观感与真机项待 owner 目视验收**，未达 DONE）
+- **状态**：`IMPLEMENTED_UNVERIFIED`（代码/单测/E2E-HOST 完成；**第一刀 owner 目视验收反馈「不自然 + 鼠标无反应」已定位修复并经 E2E 实证，待 owner 二次目视验收**，未达 DONE）
 - **开发位置**：独立 worktree `/Users/jiaqi/Documents/vibe/ai-vtuber-workbench-layered2d-p1`（分支 `feat/whale-isle-v2-12a-layered2d-proto`，基线 `fa38009`），验证通过等 owner 验收后合回
 - **日期**：2026-11-29
 - **上游**：Owner 批准的《仅依赖生图模型的实时二维桌宠动画技术研究》立项（「用独立 worktree 走第一刀最小原型」）
@@ -37,7 +37,7 @@
 | 7 | `apps/desktop-host/src/main/character-registry.ts` | BUILTIN_CHARACTERS 加 `gemini-astral-proto`（builtin 第二角色） |
 | 8 | `apps/desktop-host/src/main/character-persona.ts` | PERSONA_PRESETS 加同名「小星（双子星灵）」人设与鱼类雷区（与 aboutme-kimi 撞名系有意：同一角色两条渲染路线共用人设） |
 
-资产：`packages/pet-renderer/assets/gemini-astral/{gemini-astral-anchor-live.png, manifest-proto.json}`（随 build 拷入 pet-stage/assets）。测试：`pose-live.spec.ts`（15 例）、`e2e/pose-live-proto.e2e.spec.ts`（1 例）。
+资产：`packages/pet-renderer/assets/gemini-astral/{gemini-astral-anchor-live.png, manifest-proto.json}`（随 build 拷入 pet-stage/assets）。测试：`pose-live.spec.ts`（16 例）、`e2e/pose-live-proto.e2e.spec.ts`（1 例，含真实指针交互）。
 
 ## 5. 验证证据（全部真实执行）
 
@@ -45,22 +45,40 @@
 | --- | --- |
 | `pnpm gen:contracts` | 6 个新 JSON Schema + PetAvatarManifest/PetRendererType/PetDesktopPrefs/workbench.schema.json + `protocol_models.py` 重生成（153 契约） |
 | `pnpm typecheck` | tsc -b 零错误（strict + noUncheckedIndexedAccess） |
-| `pose-live.spec.ts` | **15/15**（分层顺序/contain-fit 几何/呼吸相位精确断言/眨眼调度与复原/双眼同步/视差收敛与回中/Q 弹起压与复位/睡眠常闭眼/未注册动作报错/ended 永不上报/applyDisplayBox 联动/dispose/幂等/契约 superRefine/COMMERCIAL_READY 分支/无 lidRegion 退化/blink=false/https 透传/路径归一化） |
-| E2E `[E2E-HOST]` `pose-live-proto.e2e.spec.ts` | **1/1（连跑 2 次通过；第 1 次失败为 userData 残留偏好导致基线角色错位，修为每次全新 userData）**。真实 Electron 冷启动 → 中控台 `characterSelect('gemini-astral-proto')` → pet 窗自动换装 → 分层 root/base/head/lid×2/lash×2 全部上屏 → background 命中锚点图 → 呼吸 transform 双采样不同 → 眨眼真实发生（lid opacity 1→0）→ sleep_mute 常闭眼路径可用 → 截图留证 |
+| `pose-live.spec.ts` | **16/16**（分层顺序/contain-fit 几何/**底图真 `<img>` + 头层/眼区挂载层级**/呼吸相位精确断言/眨眼调度与复原/**眼睑贴片 transform 拉伸几何 + 闭合落满 + 睁眼收回**/双眼同步/视差收敛与回中/Q 弹起压与复位/睡眠常闭眼/未注册动作报错/ended 永不上报/applyDisplayBox 联动/dispose/幂等/契约 superRefine/COMMERCIAL_READY 分支/无 lidRegion 退化/blink=false/https 透传/路径归一化/**宿主 video handle 空操作 + 缺 idle 回落**） |
+| E2E `[E2E-HOST]` `pose-live-proto.e2e.spec.ts` | **1/1**。真实 Electron 冷启动 → 中控台 `characterSelect('gemini-astral-proto')` → pet 窗自动换装 → 分层上屏且**底图是真 `<img>`（naturalWidth 1024、object-fit contain、挂 root）**、头层挂 root、眼区是头层子元素且坐标相对头层 → 呼吸双采样不同 → 眨眼真实发生 → **sleep_mute 精确断言**（lash `scaleY(0.1)`、lid opacity 1、lid 矩形覆盖整个眼盒）+ 闭眼截图 → **真实指针交互**：pointermove 到达渲染层 3 次、头层视差 `translate(-0.6px, -0.66px) rotate(-0.179deg)`、**拖动使窗口 (80,80)→(348,308)**、**右键经 alpha 判定（255）触发 `openContextMenu`** → 性能采样 |
 | 截图目检（几何校准） | `artifacts/v2-p2-12a-pose-live-proto.png`：小星完整清晰、无白边无裁切残缺；**异色瞳方向正确（左紫右金）**；睁眼无错位/重影；头身拼接处无硬缝、无双重轮廓 → **单次目测标定直接可用，未消耗修正预算** |
-| 性能对照（同窗顺序单采样） | 小鲸 WebM：FPS **60.8** / heap 19.6MB / Renderer CPU **18.2%**；pose-live：FPS **60.8** / heap 19.6MB / CPU **14.8%**（`artifacts/v2-p2-12a-perf-sample.json`；CPU 为 ps 瞬时采样衰减均值，只作路线对照参考） |
-| `pnpm verify:gate` | **9 过 / 0 跳过 / 0 待接线**（Gate 1 含死代码检查 + 打包护栏、Gate 2、Gate 3 分支覆盖 ≥90%（首跑 89.95% 被门槛真实拦下 → 补 6 例分支强化后 90%+）、Gate 4） |
+| 性能对照（同窗顺序单采样，交互后静息 2.5s） | 小鲸 WebM：FPS **60.8** / heap 19.6MB / Renderer CPU **18.5%**；pose-live：FPS **60.8** / heap 19.6MB / CPU **15.7%**（`artifacts/v2-p2-12a-perf-sample.json`；CPU 为 ps 瞬时采样衰减均值，只作路线对照参考；拖动/右键刚结束时采样会虚高至 ~29%，已改为静息后采样） |
+| `pnpm verify:gate` | **9 过 / 0 跳过 / 0 待接线**（修复轮：Gate 3 曾因工具残留副本 `packages/pet-renderer/src/.zwork/artifacts/<hash>/pose-live.ts` 被 coverage.include 当作源文件统计（0 覆盖）而报 89.2%，**清理残留后真实分支覆盖 90.11%**；另补 1 例覆盖宿主 video handle 空操作与缺 idle 回落） |
 
-**踩坑记录**：① 渲染器包无 DOM lib → rAF/页面尺寸必须注入（`scheduleFrame`/`displayBox`），不能像 pose-skin 那样直接用 `document`；② `Record<string,string>` 索引访问在 noUncheckedIndexedAccess 下返回 `string|undefined`，spec 断言需统一守卫；③ E2E 的临时 userData 目录跨运行残留偏好 → 第二次启动直接载入小星导致「等小鲸 video」超时——**隔离目录必须每次清空**；④ `app.evaluate()` 返回 Promise，忘了 await 使 pgrep 拿到 `[object Promise]` → CPU 采样 null；⑤ macOS `pgrep -P` 仍要求模式参数。
+**踩坑记录**：① 渲染器包无 DOM lib → rAF/页面尺寸必须注入（`scheduleFrame`/`displayBox`），不能像 pose-skin 那样直接用 `document`；② `Record<string,string>` 索引访问在 noUncheckedIndexedAccess 下返回 `string|undefined`，spec 断言需统一守卫；③ E2E 的临时 userData 目录跨运行残留偏好 → 第二次启动直接载入小星导致「等小鲸 video」超时——**隔离目录必须每次清空**；④ `app.evaluate()` 返回 Promise，忘了 await 使 pgrep 拿到 `[object Promise]` → CPU 采样 null；⑤ macOS `pgrep -P` 仍要求模式参数；⑥ **工具残留副本会被 coverage.include 误统计**（见 §5b 踩坑 ⑦）。
+
+### 5b. Owner 验收反馈与修复（第一刀 → 修复轮，2026-11-29）
+
+Owner 目视验收第一刀后反馈两点：**「感觉不太自然」**、**「小星这个角色不能用鼠标进行交互，右键跟拖动都没反应」**。取证（`artifacts/pose-live-diag*.mjs`，产物 `artifacts/pose-live-diag/`）定位出**四个真实 bug + 一个标定错误**，全部修复并经 E2E 实证：
+
+| # | 症状 | 根因（取证方式） | 修复 |
+| --- | --- | --- | --- |
+| 1 | 眨眼/睡眠闭眼**肉眼不可见**，主人看到的只是一张静态图在缓慢缩放 | 眼睑/睫线是头层子元素，却用**舞台绝对坐标**定位（`offsetX + eye.x*scale`）→ 被摆到头层框外、被头层遮罩吃掉。DOM 状态生效（opacity 1 / scaleY 0.1 持续 2s）但截图与静息**字节级相同** | 引入 `Frame{origin,stage}`：子元素用**相对头层**坐标；E2E 断言 `lid.left < head.left` |
+| 2 | 右键、拖动、悬停视差**全部无反应**（窗口永久穿透） | `sampleAlphaAtStage` 只认 video/canvas/img 像素；首版底图是 `div + background-image` → **无像素可探 → alpha 恒 0** | 底图改**真 `<img>`**（`object-fit: contain` 铺满舞台盒，与 pose-skin 同一命中几何），工厂 `spec.imageSrc` 时创建 `<img>`；**不设 `crossOrigin`**（file:// 下匿名 CORS 直接加载失败，与 pose-skin 的自定义协议不同）；宿主 `loadCharacterManifest` 的旧媒体清理跳过 `[data-live-layer]` 内元素（否则新底图被当旧残留删掉） |
+| 3 | 呼吸只缩身体、头不动（「不自然」的第二个来源） | 首版把 `parent:'root'` 实现成「直接进舞台」，头层没挂在根容器里 | `LiveLayerSpec.parent` 语义改为 `'stage'` 仅根层；`'root'` = 根容器内；头层挂 root → 随呼吸缩放 |
+| 4 | 闭眼贴片是一块**方形皮肤**盖住双眼 | 鼻梁 42px 窄条横拉 3.2× → 纹理条纹化；椭圆径向遮罩边缘半透明 → 眼睛从边缘透出；双线性 mask-composite 在 Chromium 行为不符预期（只剩倒三角） | 眼睑贴片 = **脸中央干净皮肤块 1:1 对齐**（复用 cropStyle 已验证路径）+ **CSS `transform: translate(dx,dy) scale(kx, ky·drop)`** 拉伸到眼盒（★ `background-size` 纵向放大后 Chromium 的 `background-position` 偏移与手算不符，贴片跑到鼻梁；transform 走合成路径精确）；椭圆圆角 `46% / 52%` 去矩形感；落下动画 = 同一 transform 的 scaleY 系数（origin 顶边） |
+| 5 | 眼盒标定偏移 | 目测网格读数累计偏差 ~60 源 px；皮肤切片一度切到垂发与嘴角（放大成竖纹/迷你嘴） | **直接在源图 20px 网格叠框读数**：左眼 (296,396,128,88) / 右眼 (448,378,140,96)；皮肤块由脚本搜索最小方差纯肤色区 (398,514,72,30) / (515,486,80,30)；视差 3px/1.2° → **2px/0.6°**（±2px 实测无重影，10px 夸张实验才露底） |
+
+**弱断言教训**：第一刀 E2E 的 `transform.includes('0.1')` 被普通眨眼过渡帧蒙混（闭眼根本不可见时仍「通过」）。修复后全部改为**精确断言**（`=== 'scaleY(0.1)'` + lid opacity `=== '1'` + 贴片矩形覆盖眼盒）并新增真实指针交互用例。
+
+**取证踩坑**：⑥ Chromium `mask-composite: intersect` 实际 computed 为 `source-in, source-in`，双线性渐变 mask 行为不符预期；⑦ `apply_patch` 失败时工具在 `src/.zwork/artifacts/<hash>/` 留下源文件副本，被 `coverage.include` 当作 0 覆盖源文件统计 → Gate 3 虚报 89.2%，清理后真实值 90.11%；⑧ 截图坐标不要手算（DPR/contain 偏移/窗口位置三重叠加极易错），一律从 DOM `getBoundingClientRect()` 取。
+
+**仍待 owner 目视验收**：闭眼观感（皮肤贴片是否自然、闭眼线位置）、视差幅度是否舒适、呼吸可感知度。
 
 ## 6. 诚实边界与待真机/人工验收项（IMPLEMENTED_UNVERIFIED 原因）
 
-1. **观感验收未做**：眨眼（皮肤切片盖眼 + 睫线压缩）在真实桌面观感是否自然、视差幅度是否舒适、呼吸是否可感知——全部待 owner 目视验收（本刀最大的未验面）。
-2. **E2E 是 `[E2E-HOST]` 不是 `[REAL-DEVICE]`**：真实 Electron 渲染链路已验，但非真机长跑；FPS/CPU 为本机单采样对照，非统计结论。
-3. **alpha 穿透探针未适配**：`createAlphaProbe` 消费 video/canvas/img 像素，pose-live 是 div + background-image → 点击穿透/拍头交互在本角色上未验证（第二刀把锚点图画到探针 canvas 或按层 bbox 判定）。
+1. **观感验收未做**：闭眼皮肤贴片是否自然、视差幅度是否舒适、呼吸是否可感知——待 owner 目视验收（修复轮后为**二次验收**）。
+2. **E2E 是 `[E2E-HOST]` 不是 `[REAL-DEVICE]`**：真实 Electron 渲染链路已验（含 CDP 真实指针拖动/右键），但非真机长跑；FPS/CPU 为本机单采样对照，非统计结论。
+3. ~~**alpha 穿透探针未适配**~~ → **已修复**（修复轮）：底图改真 `<img>` 后探针可回读（E2E 实证 alpha=255、拖动改窗口位置、右键触发 openContextMenu）；但**拍头（mousedown 命中头部区域）与甩抛**未单独验证。
 4. **12 态语义映射未做**：仅 3 态注册；雷区反射触发 rage_spray 时本角色无动作可播（保持 idle），气泡/记账不受影响。
 5. **未做窗口巡逻/拖拽甩抛下的分层表现验证**（squashPoseAt 手感接口已对齐，未实测）。
-6. **无 lidRegion 的眨眼是观感降级**（露出睁眼）；正式清单必须提供皮肤切片。
+6. **闭眼贴片是「皮肤拉伸」而非真眼形**：零素材约束下的折中，圆角贴片 + 睫线压缩；正式做法需分层 rig 自带眼睑图层（第二刀）。
 7. 权利边界：研究用途；三开关恒 false；不得进商业发行包。
 
 ## 7. 第二刀展望（待 owner 验收本刀后定）
