@@ -40,8 +40,25 @@ describe('逐条前置校验（首拒即返）', () => {
     expect(gateAmbientAction(base({ asleep: true })).reason).toContain('睡眠');
   });
 
-  it('省电模式拒绝', () => {
-    expect(gateAmbientAction(base({ powerSaver: true })).reason).toContain('省电');
+  it('省电模式**不再**否决氛围链（V2-P2-11V 复评）', () => {
+    // ★ 复评（2026-11-29）：省电的宿主时钟（鼠标/窗口活动）与空闲窗的事件时钟
+    //   （弹幕/游戏/语音）**不是同一个**，两者却同为 30s 阈值，且省电排在空闲窗**之前**
+    //   → 无人碰鼠标的场景下省电先到期，氛围链被**永久**挡死（实测门判定停在「省电模式」）。
+    //   省电的真实语义是「降帧省电」，不该掐掉内容 → 省电不再一票否决。
+    const decision = gateAmbientAction(base({ powerSaver: true }));
+    expect(decision.allowed).toBe(true);
+    expect(decision.reason).not.toContain('省电');
+  });
+
+  it('省电不再否决时，空闲窗判定仍然逐位生效（不能被顺带放行）', () => {
+    // 反证：删掉省电否决**不等于**放行一切 —— 空闲窗/冷却/池空/安静窗仍各自拒。
+    const powerSaver = { powerSaver: true };
+    expect(gateAmbientAction(base({ ...powerSaver, msSinceLastEvent: 10_000 })).reason).toContain('空闲窗');
+    expect(gateAmbientAction(base({ ...powerSaver, coolingDown: true })).reason).toContain('冷却');
+    expect(gateAmbientAction(base({ ...powerSaver, poolEmpty: true })).reason).toContain('为空');
+    expect(gateAmbientAction(base({ ...powerSaver, asleep: true })).reason).toContain('睡眠');
+    expect(gateAmbientAction(base({ ...powerSaver, scriptActive: true })).reason).toContain('剧本');
+    expect(gateAmbientAction(base({ ...powerSaver, previewing: true })).reason).toContain('预览');
   });
 
   it('剧本独占拒绝（V2-P2-11E：氛围链不得抢台）', () => {

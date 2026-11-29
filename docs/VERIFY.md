@@ -990,3 +990,27 @@
 | V2-P2-11U 窗口角色与清单同步 | `[REAL-DEVICE]` | ⏳ 未做且**属既有边缘缺陷**——`patch(agentId,{characterId})` **不重载窗口**，窗口 URL 的 characterId 保持旧值（清单会随 `pet:character-changed` 重载 ✓）；切角色到重载完成之间两者短暂不同步，**本刀未扩大范围去改** |
 | V2-P2-11U 多桌宠场景 | `[REAL-DEVICE]` | ⏳ 未做——E2E 只有**一个**桌宠窗口；多桌宠下「只发给目标角色的窗口」由 `findByCharacterId` 保证（单测覆盖），但**真机多窗未验** |
 | V2-P2-11U 权利边界 | `[REAL-DEVICE]` | ⏳ 未做且**按设计如此**——随包小鲸是 CC BY-NC-SA 4.0 → 三开关恒 **false**，**不得进入商业发行包** |
+
+## 2026-11-29 批次（V2-P2-11V 空闲链真的播氛围片段）
+
+### Mock/沙盒/宿主 E2E 已通过项
+
+| 项 | 等级 | 证据 | 日期 |
+| --- | --- | --- | --- |
+| V2-P2-11V 共享补齐纯函数 | `[SIMULATION]` | `packages/pet-renderer/src/webm-renderer.spec.ts` **38/38**（11V 新增 4 例：补齐契约缺的播放字段 `loop=false`/`playbackRate=1`/`fps=24`/`kind='ONE_SHOT'` / 权重 0..100→0..1 线性换算含越界裁剪 / **不擅自设片段级 `mirrorAllowed`** / **真实随包小鲸 75 条逐条核对**换算结果且氛围 clipId 与正式槽位不重名） | 2026-11-29 |
+| V2-P2-11V 放行门判定复评 | `[SIMULATION]` | `packages/pet-renderer/src/ambient-gate.spec.ts` **15/15**（11V 改判定：**1** 例「省电不再一票否决」+ **1** 例反向断言「省电为 true 时，空闲窗/冷却/池空/睡眠/剧本/预览**仍各自拒**」→ 证明是「去掉一条否决」而非「放行一切」）；pet-renderer 全包 **195/195** | 2026-11-29 |
+| V2-P2-11V 主进程未回归 | `[SIMULATION]` | `apps/desktop-host/src/main/` 注册 + IPC 宿主 + 窗口管理器 3 个 spec **40/40**（11T/11U 既有，未回归） | 2026-11-29 |
+| V2-P2-11V 真实 app 空闲链播氛围片段 | `[E2E-HOST]` | `apps/desktop-host/e2e/pet-action-studio.e2e.spec.ts` **12/12 全绿**（真实 Electron，11V 新增 1 例）：切回**内置小鲸**（**不是副本** —— 它的 75 条**只在** `ambientPool` 里、**没有** `ambient_pool` 槽位 → 最能证明修复）→ **先断言门放行**（`dataset.ambientGate === 'allowed'`）→ **再断言播的是「氛围池里挑中的那一条」**（真实 `<video>` 的 `src` 落在氛围池且**不在** `idle` 槽位里；**旧行为回落播 `idle` → 断言必失败**）→ **修复后连续 3 次 12/12 全绿**（首跑 37.7s，**比修复前 42.8s 更快**） | 2026-11-29 |
+| V2-P2-11V 类型与边界 | `[SIMULATION]` | `pnpm typecheck` 零错误；`pnpm lint:deps` 零违规；`pnpm --filter @workbench/pet-renderer build` + `pnpm --filter @workbench/desktop-host build` 四入口打包通过（★ **必须先单独重建 pet-renderer** —— `desktop-host` 的 `tsc -b` 增量构建会复用旧产物）；**`pnpm verify:gate` 8 过 / 0 跳过 / 0 待接线** | 2026-11-29 |
+
+### 待人类宿主真机验收项
+
+| 项 | 等级 | 说明 |
+| --- | --- | --- |
+| V2-P2-11V 空闲链动画观感 | `[REAL-DEVICE]` | ⏳ 未做——E2E 证明的是**真实 `<video>` 在播落在氛围池里的正确 src**（门放行 + 内容正确），**不是**「好不好看」；**人眼观感与动画观感均未评** |
+| V2-P2-11V 省电模式下的真实表现 | `[REAL-DEVICE]` | ⏳ 未做——本刀**推翻了 ECO-15 的「省电否决氛围链」**（理由：省电与空闲窗是两道**不同基准时钟**却用**同一 30s 阈值**的门 → 主人离开工位时必然互斥；且省电的降帧效果**只对 sprite-sheet 生效**，随包小鲸是 `webm-alpha` → 对它零省电收益、纯掐死功能）。**真机需验**：主人长时间不碰鼠标时，桌宠仍会自己播氛围动作；**省电的降帧效果未动**（`CanvasSpriteSurface` 30fps 节流保留） |
+| V2-P2-11V 既有 `pet:preview` 同源缺陷 | `[REAL-DEVICE]` | ⏳ 未修——它也是「挑中一条却播槽位」→ 点 A 可能播 B（11U 已明确不改它以控制回归面）。**本刀只修空闲链这一处**，两处**同源但未一并修** |
+| V2-P2-11V `ambient_pool` 被 persona-brain 触发 | `[REAL-DEVICE]` | ⏳ 未做——空闲链是**独立于模型决策**的宿主侧行为；persona-brain 仍只发既有 11 个语义状态 → 「桌宠自己会做某个特定花活」需另立工单（触发规则或 category → 槽位映射） |
+| V2-P2-11V 构建纪律固化 | `[REAL-DEVICE]` | ⏳ 未做——「改完 `pet-renderer` 必须单独重建再重建 `desktop-host`」目前**靠人记**，**未固化成脚本**；本轮因此让修复后的 E2E 多失败一次 |
+| V2-P2-11V 权利边界 | `[REAL-DEVICE]` | ⏳ 未做且**按设计如此**——随包小鲸是 CC BY-NC-SA 4.0 → 三开关恒 **false**，**不得进入商业发行包** |
+| V2-P2-11V 复评的回退方案 | `[REAL-DEVICE]` | ⏳ 待 Owner 决定——本刀**推翻了 ECO-15 的一条既有否决**，已按 §2.4 在 [ECO-15 证据](./v2/evidence/ECO-15-ambient-gate.md) 留档「复评记录」；**Owner 若认为该保留否决，回退成本 = 恢复 1 处 `if`** |

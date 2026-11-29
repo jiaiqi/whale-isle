@@ -2,7 +2,7 @@
  * pet-stage 渲染层装配（T-M1-02）：WebmVideoRenderer + alpha 穿透探针 + 拖拽甩抛。
  * 注意：webm 资产不入库（DEV_ONLY_NON_COMMERCIAL），未放置资产时舞台为透明空窗——属预期。
  */
-import { createActionCooldownTable, createScriptPlayer, handleScriptEnded, mergePoseEffects, normalizePoseEffect, pickWeightedDistinct, PoseSkinRenderer, resolveMirrorAllowed, SpritesheetRenderer, WebmVideoRenderer, pickAmbient, poseEffectOffsets, poseEffectSvg, spriteFrameIndex, spriteFrameRect, type RendererHost, type ScriptPlayer, type SpriteAudioController, type VideoHandle } from '@workbench/pet-renderer';
+import { createActionCooldownTable, createScriptPlayer, handleScriptEnded, mergePoseEffects, normalizePoseEffect, pickWeightedDistinct, PoseSkinRenderer, resolveMirrorAllowed, SpritesheetRenderer, toPlayableAmbientClip, WebmVideoRenderer, pickAmbient, poseEffectOffsets, poseEffectSvg, spriteFrameIndex, spriteFrameRect, type RendererHost, type ScriptPlayer, type SpriteAudioController, type VideoHandle } from '@workbench/pet-renderer';
 import { classifyAutodriveReceipt, GAME_EVENT_ACTION_MAP, RICE_LEVEL_ACTION_MAP } from '@workbench/pet-renderer/emotion-map';
 import { PetActionStateSchema, type PetActionState, type PetAvatarClip, type PetBubbleKind, type PetBubbleMood } from '@workbench/shared-protocol';
 import { ALPHA_THRESHOLD, createAlphaProbe } from './alpha-probe';
@@ -858,16 +858,8 @@ if (petStageBridge?.onPreviewClip) {
       const ambient = manifest.ambientPool.find((candidate) => candidate.clipId === detail.clipId);
       if (ambient !== undefined) {
         // 氛围片段的契约字段比槽位片段少（没有 loop/fps/playbackRate/kind）→ 补齐缺省值
-        target = {
-          clip: {
-            ...ambient,
-            loop: false,
-            playbackRate: 1,
-            fps: 24,
-            // 氛围权重 0..100 → 槽位权重 0..1（线性换算）
-            weight: Math.min(1, Math.max(0, ambient.weight / 100)),
-          } as PetAvatarClip,
-        };
+        // ★ 与空闲链共用同一条补齐规则（V2-P2-11V 抽成纯函数，两处不再各写一遍）
+        target = { clip: toPlayableAmbientClip(ambient) };
       }
     }
     if (target === null) return;
@@ -2155,6 +2147,10 @@ const ambientLoop = setInterval(() => {
     rendererReady: manifest !== null,
     coolingDown: false, // per-action 冷却在候选筛选阶段判定（门只拦「本轮整体是否放行」）
   });
+  // 诊断可观测（V2-P2-11V）：把最近一次门的判定挂到根元素 dataset。
+  // 门返回的 `reason` 原本被直接丢弃 → 「氛围链为什么不播」在排障时完全看不见。
+  // 挂到 DOM 后：E2E 直接读、开发者看一眼就懂，不依赖抓 console。
+  document.documentElement.dataset.ambientGate = gate.allowed ? 'allowed' : gate.reason;
   if (!gate.allowed) return;
   if (!manifest || manifest.ambientPool.length === 0) return;
   if (renderer instanceof PoseSkinRenderer) {
@@ -2199,7 +2195,16 @@ const ambientLoop = setInterval(() => {
     if (picked === null) return;
     const clipId = picked.item.clipId;
     if (!picked.item.webmPath) return;
-    void renderer.play(previewActionFor(clipId) ?? 'idle').catch(() => undefined);
+    // ★ V2-P2-11V：播**挑中的那一条**，不再是 `renderer.play(槽位)`。
+    //   旧行为的后果（两条都坏）：
+    //     ① 氛围片段不在任何语义槽位（内置小鲸）→ `previewActionFor` 返回 null → **回落播 idle**
+    //        → 这 75 条氛围片段**从来没被真正播过**，空闲链只是「触发了一次待机」；
+    //     ② 就算在槽位里（V2-P2-11T 提升的 `ambient_pool`）→ `renderer.play(槽位)` 会**在槽位内
+    //        按权重随机挑另一条** → 「挑 A 播 B」。
+    //   ★ **不改变既有 11 个语义槽位的权重**：这里只播单条，**不往任何既有槽位里加片段**。
+    //   ★ 氛围片段不是剧本片段 → 播完不得触发剧本续播（同 `playAmbientClip` 的纪律）。
+    activeScriptId = null;
+    void renderer.playClip(toPlayableAmbientClip(picked.item)).catch(() => undefined);
     lastAmbientClipId = clipId;
     ambientCooldown.markPlayed(clipId, now, AMBIENT_COOLDOWN_MS);
   }

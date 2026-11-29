@@ -17,6 +17,38 @@ import {
 import { squashAt, type SquashOptions, type SquashPose } from './squash';
 import { createEndedDispatcher } from './ended';
 
+/**
+ * 氛围池片段（契约形状）—— `PetAvatarManifest['ambientPool'][number]`。
+ */
+export type AmbientManifestClip = PetAvatarManifest['ambientPool'][number];
+
+/**
+ * 氛围池片段 → **可直接播放**的片段（V2-P2-11V）。
+ *
+ * ★ 为什么需要：契约上 `ambientPool[]` 的字段比 `actions[].clips[]` **少**
+ *   （没有 `loop` / `playbackRate` / `fps` / `kind` / `mirrorAllowed`）→ 不能直接喂给 `playClip`。
+ *   V2-P2-11U（手动预览）与 V2-P2-11V（空闲链）都要用这条补齐规则 → **抽成纯函数，两处共用一份**
+ *   （不各写一遍，避免两处补齐规则漂移）。
+ *
+ * ★ 权重换算：氛围权重是 **0..100**，槽位片段权重是 **0..1** → 线性除 100。
+ *   不换算会让同一槽位内的挑选概率被整体放大 100 倍。
+ *
+ * ★ `kind: 'ONE_SHOT'`：氛围动作是一次性小动作，不循环（与「空闲随机播」的现状语义一致）。
+ *
+ * ★ **不设片段级 `mirrorAllowed`**：镜像策略由**角色级一票否决**决定（AND 语义，V2-P2-11B）。
+ *   随包小鲸顶层**没有** `mirrorAllowed`（大肥鱼不是异色瞳角色，镜像不违反它的身份锁）→ 不擅自改变这一事实。
+ */
+export function toPlayableAmbientClip(clip: AmbientManifestClip): PetAvatarClip {
+  return {
+    ...clip,
+    loop: false,
+    playbackRate: 1,
+    fps: 24,
+    weight: Math.min(1, Math.max(0, clip.weight / 100)),
+    kind: 'ONE_SHOT',
+  };
+}
+
 /** 脚底基准线布局：把清单里的 footlineRatio 对到舞台基线 */
 export function computeFootlineLayout(
   stageHeight: number,

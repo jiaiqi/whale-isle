@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import manifestFixture from '../fixtures/blue-whale-maid.manifest.json';
 import { describe, expect, it } from 'vitest';
 import { PetAvatarManifestSchema, type PetAvatarManifest } from '@workbench/shared-protocol';
-import { computeFootlineLayout, resolveMirrorAllowed, WebmVideoRenderer } from './webm-renderer';
+import { computeFootlineLayout, resolveMirrorAllowed, toPlayableAmbientClip, WebmVideoRenderer } from './webm-renderer';
 import { squashAt } from './squash';
 import { PetRendererError, type RendererHost, type VideoFactory, type VideoHandle } from './types';
 
@@ -530,5 +533,59 @@ describe('resolveMirrorAllowed（禁镜像闸门，AND 语义）', () => {
     const manifest = PetAvatarManifestSchema.parse({ ...manifestFixture, mirrorAllowed: false });
     expect(manifest.mirrorAllowed).toBe(false);
     expect(resolveMirrorAllowed(manifest, manifest.actions[0]?.clips[0])).toBe(false);
+  });
+});
+
+// ───────────────────────── V2-P2-11V：氛围片段 → 可播放片段 ─────────────────────────
+
+describe('toPlayableAmbientClip（氛围池片段补齐）', () => {
+  it('补齐契约缺的播放字段：loop=false / playbackRate=1 / fps=24 / kind=ONE_SHOT', () => {
+    const clip = { clipId: 'x', webmPath: 'assets/a/x.webm', category: '玩', weight: 18 };
+    const playable = toPlayableAmbientClip(clip);
+    expect(playable.clipId).toBe('x');
+    expect(playable.webmPath).toBe('assets/a/x.webm');
+    expect(playable.category).toBe('玩');
+    expect(playable.loop).toBe(false);
+    expect(playable.playbackRate).toBe(1);
+    expect(playable.fps).toBe(24);
+    expect(playable.kind).toBe('ONE_SHOT');
+  });
+
+  it('权重线性换算 0..100 → 0..1（含边界裁剪）', () => {
+    expect(toPlayableAmbientClip({ clipId: 'a', webmPath: 'a', category: '玩', weight: 0 }).weight).toBe(0);
+    expect(toPlayableAmbientClip({ clipId: 'a', webmPath: 'a', category: '玩', weight: 18 }).weight).toBeCloseTo(0.18, 10);
+    expect(toPlayableAmbientClip({ clipId: 'a', webmPath: 'a', category: '玩', weight: 100 }).weight).toBe(1);
+    // 越界值裁剪进区间，不外溢
+    expect(toPlayableAmbientClip({ clipId: 'a', webmPath: 'a', category: '玩', weight: 140 }).weight).toBe(1);
+    expect(toPlayableAmbientClip({ clipId: 'a', webmPath: 'a', category: '玩', weight: -5 }).weight).toBe(0);
+  });
+
+  it('不擅自设片段级 mirrorAllowed：镜像策略归角色级一票否决（AND 语义）', () => {
+    const playable = toPlayableAmbientClip({ clipId: 'a', webmPath: 'a', category: '玩', weight: 10 });
+    expect(playable.mirrorAllowed).toBeUndefined();
+  });
+
+  it('真实随包小鲸清单：75 条氛围片段逐条换算，且不与正式槽位重名', () => {
+    // ★ 用**真实随包清单**（不是精简 fixture）——这正是空闲链要播的那 75 条
+    const bundled = PetAvatarManifestSchema.parse(
+      JSON.parse(
+        readFileSync(
+          join(dirname(fileURLToPath(import.meta.url)), '../assets/blue-whale-maid/manifest.json'),
+          'utf8',
+        ),
+      ),
+    );
+    const ambient = bundled.ambientPool;
+    expect(ambient.length).toBe(75);
+    const slotClipIds = new Set(bundled.actions.flatMap((action) => action.clips.map((clip) => clip.clipId)));
+    for (const clip of ambient) {
+      const playable = toPlayableAmbientClip(clip);
+      expect(playable.clipId).toBe(clip.clipId);
+      expect(playable.webmPath).toBe(clip.webmPath);
+      expect(playable.weight).toBeCloseTo(Math.min(1, Math.max(0, clip.weight / 100)), 10);
+      expect(playable.kind).toBe('ONE_SHOT');
+      // 氛围片段与正式槽位的片段不重名（否则提升成槽位时会撞 clipId）
+      expect(slotClipIds.has(clip.clipId)).toBe(false);
+    }
   });
 });

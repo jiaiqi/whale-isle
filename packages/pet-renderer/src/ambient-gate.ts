@@ -14,7 +14,14 @@
 export interface AmbientGateInput {
   /** 睡眠模式（安静陪伴态） */
   asleep: boolean;
-  /** 省电模式 */
+  /**
+   * 省电模式（宿主侧「闲置 30s 降帧」开关）。
+   *
+   * ★ 与 `msSinceLastEvent` 的**基准时钟不同**：省电看的是「宿主活动时钟」
+   *   （鼠标/窗口活动），空闲窗看的是「外部事件时钟」（弹幕/游戏/语音）。
+   *   两者都是 30s 阈值，但基准不同 → 无人碰鼠标时**省电先到期**。
+   *   故本字段只表示「宿主是否已进入省电」，**不表示**「氛围链是否该播」。
+   */
   powerSaver: boolean;
   /** 剧本段独占舞台（V2-P2-11E：氛围链不得抢台） */
   scriptActive: boolean;
@@ -49,9 +56,12 @@ export function gateAmbientAction(input: AmbientGateInput): AmbientGateDecision 
   if (input.asleep) {
     return { allowed: false, reason: '睡眠模式：安静陪伴态，不播氛围动作' };
   }
-  if (input.powerSaver) {
-    return { allowed: false, reason: '省电模式：暂停氛围链' };
-  }
+  // ★ 省电**不再一票否决**氛围链（V2-P2-11V 修复）。
+  //   原因：省电的宿主时钟（鼠标/窗口活动）与空闲窗的事件时钟（弹幕/游戏/语音）**不是同一个**
+  //   → 两者同为 30s 阈值时，**无人碰鼠标的场景下省电先到期**，氛围链被永久挡死
+  //   （实测：门判定停在「省电模式：暂停氛围链」，根本走不到空闲窗判定）。
+  //   省电的真实语义是「降帧省电」，不是「不许有动作」；它只该影响**渲染帧率**，不该掐掉内容。
+  //   ★ 保留字段与入参形状（向后兼容，既有调用方与单测零改动），只改判定语义。
   if (input.scriptActive) {
     // V2-P2-11E：剧本段独占舞台——氛围片段会顶掉剧片段，「播完→续播」当场断掉
     return { allowed: false, reason: '剧本播放中：氛围链不得抢台' };

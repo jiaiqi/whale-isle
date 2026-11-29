@@ -43,6 +43,18 @@ const HANDOVER = /(?:交给|带给|送去|送给|递交给|交付给|交)/;
 /** 物品名：中文/字母，2–10 字，不含分隔符、括号、空白 */
 const ITEM = '([^\\s，。、（）()/／:：]{2,10}?)';
 
+/**
+ * 「把 … 任务交了」里的那个「…任务」不是背包物品，而是「交任务」这个**动作**的对象名。
+ *
+ * 真机 2026-11-29 第2年春20 计划原文：「跑一趟 AnimalShop，先 list_chests 找淡啤酒和花椰菜、
+ * 甜瓜、辣椒，把潘姆和乔迪的任务交了」——旧正则会截出物品名「潘姆和乔迪的任务」（7 字，
+ * 落在 2–10 字以内），然后在待办里追加「⚠️ 背包里现在没有『潘姆和乔迪的任务』」。
+ * 这是**假**事实标注：任务不是背包物品，主人看到的待办也跟着变成假的。
+ *
+ * ⚠️ 只排除**以这些名词结尾**的捕获串；「把花椰菜交给乔迪」「把啤酒交给潘姆」不受影响。
+ */
+const TASK_NOUN_SUFFIX = /(?:任务|差事|差|订单|委托|收集包|进度|作业|账单|房租|货单)$/;
+
 const HANDOVER_RE = new RegExp(`${VERB_PREFIX.source}${ITEM}${HANDOVER.source}`, 'g');
 
 export interface PlanFactIssue {
@@ -94,6 +106,8 @@ export function detectPlanFactIssues(
       const item = String(m[1]).trim();
       if (seen.has(item)) continue;
       seen.add(item);
+      // 「…任务 / …订单 / …委托」是「交任务」这个动作的对象名，不是背包物品 → 不报警（见 TASK_NOUN_SUFFIX）
+      if (TASK_NOUN_SUFFIX.test(item)) continue;
       // 注：ITEM 的字符集已排除 `、，/／`，捕获组不可能含枚举符，
       // 所以不需要「含枚举符就跳过」的二次判断（那会是一条永远走不到的分支）。
       if (!bag.includes(item)) {

@@ -699,6 +699,80 @@ describe.skipIf(!HAS_FFMPEG)('[E2E-HOST] V2-P2-11K/L 工坊视频动作注册（
     expect(res.error ?? '').toContain('未打开');
   });
 
+  // ─────────────────────── V2-P2-11V：空闲链真的播氛围片段 ───────────────────────
+  //
+  // ★ 用**内置小鲸**验（不是副本）：它的 75 条氛围片段**只在 ambientPool 里、没有 ambient_pool 槽位**
+  //   → 旧行为 `renderer.play(previewActionFor(clipId) ?? 'idle')` 会**回落播 idle**
+  //   → 也就是这 75 条**从来没被真正播过**。修复后必须能抓到「落在 ambientPool 且不在 idle」的 src。
+  //
+  // ★ 时序：空闲链 `setInterval(5s)` + 空闲阈值 30s（AMBIENT_IDLE_MS）→ 最长等 ~90s。
+
+  it('空闲链真的播氛围片段：不再回落成播 idle', { timeout: 240_000 }, async () => {
+    const electronApp = app;
+    if (electronApp === null) throw new Error('Electron 未启动');
+    const page = await waitForWindow(electronApp, 'director');
+
+    // 切回内置小鲸
+    const selected = await page.evaluate(async () => {
+      const bridge = (window as unknown as {
+        directorBridge: { characterSelect(id: string): Promise<{ ok: boolean }> };
+      }).directorBridge;
+      return await bridge.characterSelect('blue-whale-maid');
+    });
+    expect(selected.ok).toBe(true);
+
+    // 读内置小鲸清单：氛围池的素材路径 + idle 槽位的素材路径
+    const shape = await page.evaluate(async () => {
+      const bridge = (window as unknown as {
+        directorBridge: { characterManifest(id: string): Promise<{ ok: boolean; manifest?: unknown }> };
+      }).directorBridge;
+      const res = await bridge.characterManifest('blue-whale-maid');
+      if (!res.ok || res.manifest === undefined) return null;
+      const m = res.manifest as {
+        ambientPool: Array<{ clipId: string; webmPath: string }>;
+        actions: Array<{ actionState: string; clips: Array<{ webmPath: string }> }>;
+      };
+      const idle = m.actions.find((action) => action.actionState === 'idle');
+      return {
+        ambient: m.ambientPool.map((clip) => clip.webmPath),
+        idle: (idle?.clips ?? []).map((clip) => clip.webmPath),
+      };
+    });
+    expect(shape).not.toBeNull();
+    expect(shape!.ambient.length).toBe(75);
+    expect(shape!.idle.length).toBeGreaterThan(0);
+
+    const stage = await waitForWindow(electronApp, 'pet-stage', 60_000);
+
+    // ── 门必须先放行 ──
+    // ★ 诊断可观测：空闲链把门的判定挂到 `dataset.ambientGate`（allowed / 拒绝原因）。
+    //   这不是调试残留，而是 11V 的修复前提 —— 本例要**先证明门放行**，再证明播对了内容。
+    await expect
+      .poll(
+        async () => await stage.evaluate(() => document.documentElement.dataset.ambientGate ?? '(unset)'),
+        { timeout: 120_000, intervals: [500] },
+      )
+      .toBe('allowed');
+
+    // ── 门放行后，播的必须是「氛围池里挑中的那一条」 ──
+    // 反证：旧行为 `renderer.play(previewActionFor(clipId) ?? 'idle')` 会回落播 idle
+    //   → src 落在 idle 槽位里 → 本断言必失败。
+    await expect
+      .poll(
+        async () => {
+          const srcs = await stage.evaluate(() =>
+            Array.from(document.querySelectorAll('video')).map((v) => v.getAttribute('src') ?? ''),
+          );
+          return srcs.some((src) => {
+            const rel = src.replace(/^\.\//, '');
+            return shape!.ambient.includes(rel) && !shape!.idle.includes(rel);
+          });
+        },
+        { timeout: 150_000, intervals: [400] },
+      )
+      .toBe(true);
+  });
+
   it('按文件名反查动作：约定文件名自动匹配动作，匹配不上就如实说不猜', { timeout: 180_000 }, async () => {
     const electronApp = app;
     if (electronApp === null) throw new Error('Electron 未启动');

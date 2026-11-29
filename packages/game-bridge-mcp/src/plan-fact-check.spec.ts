@@ -177,4 +177,23 @@ describe('annotateMorningPlanGoals（第 34 笔：入库时标注）', () => {
     const out = annotateMorningPlanGoals(items, STATE);
     expect(out[0]?.goal).toBe(items[0]?.goal);
   });
+  it('真机现场：春20「把潘姆和乔迪的任务交了」不是交付物品 → 不报警', () => {
+    // 旧实现把捕获串「潘姆和乔迪的任务」当物品名，给待办追加了
+    // 「⚠️ 背包里现在没有「潘姆和乔迪的任务」」——一句假事实，主人看到的待办也变成假的。
+    const goals = ['跑一趟 AnimalShop，先 list_chests 找淡啤酒和花椰菜、甜瓜、辣椒，把潘姆和乔迪的任务交了'];
+    expect(detectPlanFactIssues(goals, STATE_SPRING14)).toHaveLength(0);
+  });
+
+  it('「交任务/交订单/交委托/交收集包/交进度」都不当物品；真交付仍要报警', () => {
+    expect(detectPlanFactIssues(['把乔迪的任务交了'], STATE_SPRING14)).toHaveLength(0);
+    expect(detectPlanFactIssues(['把特别订单交了'], STATE_SPRING14)).toHaveLength(0);
+    expect(detectPlanFactIssues(['把镇长的委托交了'], STATE_SPRING14)).toHaveLength(0);
+    expect(detectPlanFactIssues(['把社区中心的收集包交了'], STATE_SPRING14)).toHaveLength(0);
+    expect(detectPlanFactIssues(['把进度交了'], STATE_SPRING14)).toHaveLength(0);
+
+    // 反向：同样句式换成真物品，仍然必须报警（不是把整条规则关掉）
+    const real = detectPlanFactIssues(['把花椰菜交给乔迪'], STATE_SPRING14);
+    expect(real).toHaveLength(1);
+    expect(real[0]?.item).toBe('花椰菜');
+  });
 });

@@ -71,4 +71,6 @@ export const SLOT_LABELS: Record<PetActionState, string> = {
   sing_stage: '唱歌表演',
   hungry_lazy: '饿瘪瘫倒',
   sleep_mute: '睡觉静音',
+  // V2-P2-11T：氛围动作集合（把 ambientPool 的片段提升为正式动作位后的槽位名）
+  ambient_pool: '氛围动作',
 };

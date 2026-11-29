@@ -1,5 +1,7 @@
 # Whale Isle V2 需求追踪矩阵（Requirements Traceability Matrix）
 
+> 2026-11-29 12:30 V2-P2-11V（`IMPLEMENTED_UNVERIFIED`，V2-P2-11 子切片）：**空闲链真的播氛围片段**落地 —— 修掉「这 75 条从来没被播过」（**两个根因**：① 挑中一条却播槽位 → 回落播 idle；② **门被「省电模式」永久挡死** → 空闲链在真实使用中根本走不到挑选逻辑）。**本表 `REQ-*` 行未变**——11V 不新增产品面；验收以 ROADMAP `V2-P2-11V` 条目与 [证据](./evidence/V2-P2-11-ambient-idle-trigger.md) 为准；**★ 本刀对 ECO-15 的既有否决做了一次复评**（省电不再一票否决氛围链），复评记录见 [ECO-15 证据](./evidence/ECO-15-ambient-gate.md)。
+
 > 2026-11-29 11:40 V2-P2-11U（`IMPLEMENTED_UNVERIFIED`，V2-P2-11 子切片）：**手动预览某一条片段**落地——让 11T 提升的 **75 个 `ambient_pool` 片段可被中控台明确触发**（新增精确通道 `pet:preview-clip`：只发给那个角色的桌宠窗口、播**指定的那一条**，不是槽位内随机挑）。**本表 `REQ-*` 行未变**——11U 不新增产品面；验收以 ROADMAP `V2-P2-11U` 条目与 [证据](./evidence/V2-P2-11-clip-preview.md) 为准。**该角色的桌宠窗口没开就预览不了**（如实报错，不自动开窗/切角色）；**权利边界不变**（CC BY-NC-SA 4.0，三开关恒 false）；**Gemini 娘线仍冻结**（19 项动作清单仍全部未决）。
 
 > 2026-11-29 10:45 V2-P2-11T（`IMPLEMENTED_UNVERIFIED`，V2-P2-11 子切片）：**内置角色 fork 为可写副本** —— 用随包小鲸的 **114 份真实 WebM** 走通「复制 → 清单可写 → 注册 → 桌宠真的在播」（**素材零复制**；氛围池 75 个提升为正式槽位 `ambient_pool`）。**本表 `REQ-*` 行未变**——11T 不新增产品面；验收以 ROADMAP `V2-P2-11T` 条目与 [证据](./evidence/V2-P2-11-character-fork.md) 为准。**★ Owner 路线决定**：Gemini 娘线（11F/11I/11M/11N/11O/11P/11Q/11R）**冻结保留、标「已实现·暂缓」、移出活跃清单**——**19 项动作清单仍全部未决**（`DRAFT_AWAITING_OWNER_RATIFICATION` 不变，冻结 ≠ 放弃）；Provider 未指定、权利人授权未取得、Gemini 名称商标未审。
