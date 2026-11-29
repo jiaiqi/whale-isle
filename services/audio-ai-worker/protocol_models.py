@@ -2057,6 +2057,7 @@ class Layer(BaseModel):
     parallaxMaxPx: Annotated[float | None, Field(ge=0.0, le=24.0)] = 3
     tiltMaxDeg: Annotated[float | None, Field(ge=0.0, le=6.0)] = 1.2
     featherBottomPx: Annotated[float | None, Field(ge=0.0)] = 24
+    breathLiftPx: Annotated[float | None, Field(ge=0.0, le=6.0)] = 0
 
 
 class LidRegion(BaseModel):
@@ -6611,6 +6612,7 @@ class LivePuppetLayer(BaseModel):
     parallaxMaxPx: Annotated[float | None, Field(ge=0.0, le=24.0)] = 3
     tiltMaxDeg: Annotated[float | None, Field(ge=0.0, le=6.0)] = 1.2
     featherBottomPx: Annotated[float | None, Field(ge=0.0)] = 24
+    breathLiftPx: Annotated[float | None, Field(ge=0.0, le=6.0)] = 0
 
 
 class LivePuppetBlinkZone(BaseModel):
@@ -6652,6 +6654,7 @@ class Layer1(BaseModel):
     parallaxMaxPx: Annotated[float | None, Field(ge=0.0, le=24.0)] = 3
     tiltMaxDeg: Annotated[float | None, Field(ge=0.0, le=6.0)] = 1.2
     featherBottomPx: Annotated[float | None, Field(ge=0.0)] = 24
+    breathLiftPx: Annotated[float | None, Field(ge=0.0, le=6.0)] = 0
 
 
 class BlinkZone1(BaseModel):

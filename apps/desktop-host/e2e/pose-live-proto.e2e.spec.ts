@@ -87,6 +87,12 @@ describe('[E2E-HOST] V2-P2-12A pose-live 分层 2D 原型', () => {
     rmSync(userDataDir, { recursive: true, force: true }); // 每次全新 userData：偏好残留会让基线角色变成小星
     mkdirSync(userDataDir, { recursive: true });
     mkdirSync(artifactsDir, { recursive: true });
+    // 单实例护栏：owner 正在跑的 Whale Isle（真实 userData）持有单例锁，第二个 Electron 会在 launch 处卡到超时
+    //   → 快速失败并给出明确指引，而不是沉默 240s
+    const running = execSync('pgrep -f "Electron.app/Contents/MacOS/Electron dist/main/index.js" || true', { encoding: 'utf8' }).trim();
+    if (running !== '') {
+      throw new Error(`已有 Whale Isle 实例在运行（pid ${running.replaceAll('\n', ',')}）——请先退出桌宠再跑 E2E`);
+    }
     const app = await electron.launch({
       args: ['--use-mock-keychain', mainEntry],
       executablePath: electronBinary,

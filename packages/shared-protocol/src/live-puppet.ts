@@ -44,6 +44,8 @@ export const LivePuppetLayerSchema = z.object({
   tiltMaxDeg: z.number().min(0).max(6).default(1.2),
   /** 层底边羽化高度（px）：与基底层拼接处柔化，避免平移时出现硬缝 */
   featherBottomPx: z.number().min(0).default(24),
+  /** 随呼吸上下浮动的幅度（px，显示坐标）：头层随吸气微升，让呼吸不只是整体缩放 */
+  breathLiftPx: z.number().min(0).max(6).default(0),
 });
 export type LivePuppetLayer = z.infer<typeof LivePuppetLayerSchema>;
 

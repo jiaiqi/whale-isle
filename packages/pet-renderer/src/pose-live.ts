@@ -310,6 +310,8 @@ export class PoseLiveRenderer implements PetAvatarRenderer {
     }
     return {
       ...this.cropStyle(g, url, lidRegion, frame, {}),
+      // 眼周处在刘海投影下（参考色偏暗紫），纯肤色贴片会显得「一块亮」：叠一层自上而下渐隐的紫阴影（多背景，渐变在上）
+      backgroundImage: `linear-gradient(rgba(96, 64, 128, 0.52), rgba(96, 64, 128, 0.16) 55%, rgba(96, 64, 128, 0.04)), ${url}`,
       // ★ 不加圆角/遮罩：切片元素本身只有几 px 高，46%/52% 椭圆再经 scale 拉伸 3× 后上下边缘变成大弧
       //   → 眼盒上下沿露出（owner 二次验收截图：眉毛带 + 虹膜下半可见）。纯皮肤矩形与眼周同色，直边不可见。
       transformOrigin: '50% 0%', // 顶边中心：scale 不改变顶边落点
@@ -429,7 +431,10 @@ export class PoseLiveRenderer implements PetAvatarRenderer {
     this.parallax.x += (targetX - this.parallax.x) * ease;
     this.parallax.y += (targetY - this.parallax.y) * ease;
     const dx = this.parallax.x * head.parallaxMaxPx;
-    const dy = this.parallax.y * head.parallaxMaxPx * 0.6;
+    // 呼吸浮动：与 root 缩放同相位（吸气 scaleY>1 时头微升），让呼吸有「头身联动」而非整体缩放
+    const breath = this.activeState?.breath ?? DEFAULT_STATE.breath;
+    const lift = Math.sin(2 * Math.PI * ((this.time() % breath.periodMs) / breath.periodMs)) * head.breathLiftPx;
+    const dy = this.parallax.y * head.parallaxMaxPx * 0.6 - lift;
     const deg = this.parallax.x * head.tiltMaxDeg;
     this.headHandle.setStyle({ transform: `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px) rotate(${deg.toFixed(3)}deg)` });
   }
@@ -477,11 +482,12 @@ export class PoseLiveRenderer implements PetAvatarRenderer {
     const firstZone = zones[0];
     if (firstZone === undefined) return; // 上面已保证非空；noUncheckedIndexedAccess 收窄
     const closedScale = firstZone.zone.closedScale;
-    const scaleY = p < 0.45
-      ? 1 - (1 - closedScale) * (p / 0.45)
-      : p < 0.6
+    // 眨眼包络：闭合 35% / 停留 30% / 睁开 35%（★ 首版 45/15/40 在 150ms 下闭合只停 1 帧，视觉是「闪一下」）
+    const scaleY = p < 0.35
+      ? 1 - (1 - closedScale) * (p / 0.35)
+      : p < 0.65
         ? closedScale
-        : closedScale + (1 - closedScale) * ((p - 0.6) / 0.4);
+        : closedScale + (1 - closedScale) * ((p - 0.65) / 0.35);
     // 眼睑落下进度 = 睫线压缩进度（闭合度 0→1）；闭合时 scaleY(1) 盖满眼盒，睁眼时 scaleY(0)
     const lidDrop = 1 - (scaleY - closedScale) / (1 - closedScale);
     for (const { lid, lash, zone } of zones) {

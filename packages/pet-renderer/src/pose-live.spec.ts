@@ -255,6 +255,24 @@ describe('PoseLiveRenderer（V2-P2-12A 分层 2D 原型）', () => {
     expect(st(r2.layers.get('head'), 'transform')).toBe('translate(0.00px, 0.00px) rotate(0.000deg)');
   });
 
+  it('呼吸浮动：head.breathLiftPx > 0 时头层 y 随呼吸相位正弦起伏（与 root 缩放同相位，吸气微升）', async () => {
+    const lifted = PetAvatarManifestSchema.parse({
+      ...structuredClone(MANIFEST),
+      livePuppet: { ...structuredClone(LIVE), layers: LIVE.layers.map((layer, i) => (i === 0 ? { ...layer, breathLiftPx: 2 } : layer)) },
+    });
+    const r = makeRenderer({ pointer: () => null });
+    await r.renderer.load(lifted);
+    // 相位 0.25（sin=1）：root scaleY=1.008（吸气），头层上移 2px；相位 0.75（sin=-1）：头层下移 2px
+    r.clock.advance(1050 + 16, 33);
+    const up = /translate\(0\.00px, ([-0-9.]+)px\)/.exec(st(r.layers.get('head'), 'transform'));
+    expect(num(up?.[1] ?? '0')).toBeCloseTo(-2, 1);
+    const rootTf = /scale\(([0-9.]+), ([0-9.]+)\)/.exec(st(r.layers.get('root'), 'transform'));
+    expect(num(rootTf?.[2] ?? '1')).toBeCloseTo(1.008, 2); // 同相位：头层上移时 root 正在吸气放大
+    r.clock.advance(2100, 33);
+    const down = /translate\(0\.00px, ([-0-9.]+)px\)/.exec(st(r.layers.get('head'), 'transform'));
+    expect(num(down?.[1] ?? '0')).toBeCloseTo(2, 1);
+  });
+
   it('状态切换：happy_maid 触发一次性 Q 弹（squashAt）并复位；sleep_mute 常闭眼且停眨眼', async () => {
     const r = makeRenderer();
     await r.renderer.load(MANIFEST);

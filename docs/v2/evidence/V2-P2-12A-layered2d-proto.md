@@ -84,6 +84,19 @@ Owner 二次目视反馈两点：**「闭眼有问题」**（截图：左眼一�
 
 **诚实边界**：闭眼仍是「肤色矩形贴片 + 睫线压缩」——零素材路线的本质上限，贴片比眼周略亮、边缘可见；要自然闭眼必须分层 rig 自带眼睑图层（第二刀）。
 
+### 5d. 打磨轮（2026-11-30，owner「继续调试、打磨」）
+
+取证（`artifacts/pose-live-diag6.mjs`：MutationObserver 逐帧记录眨眼时序 + 四角视差 + 1x 实机截图）发现三处可感知的「不自然」并修复：
+
+| 问题 | 取证 | 修复 |
+| --- | --- | --- |
+| **眨眼是「闪一下」** | 眨眼全程 134ms，闭合仅停 1 帧（scaleY 峰值下一帧即开）；包络 45/15/40 且 manifest idle `blinkDurationMs` 只有 150 | 包络改 **闭合 35% / 停留 30% / 睁开 35%**；manifest idle 150→**280**、happy_maid 130→**220**。修后实测 266ms、闭合停留 83ms |
+| **闭眼贴片「一块亮」** | 眼周参考色 (196,149,188) 偏暗紫（刘海投影），而最干净皮肤块 (253,227,226)——阴影区方差 >150 无干净匹配 | 贴片叠自上而下渐隐的紫阴影（CSS 多背景 `linear-gradient(rgba(96,64,128,.52) → .16 55% → .04)`），上缘融进刘海拔阴影；仍是矩形但不再是白斑 |
+| **呼吸只是「缓慢缩放」** | root scaleY ±0.8% 在 260px 舞台仅 ±2px，全身等比缩放无头身联动 | 契约 `LivePuppetLayer.breathLiftPx`（0–6，默认 0）：头层 y 随呼吸相位正弦浮动（与 root 缩放同相位，吸气微升）；小星 1.2px |
+
+**验证**：`pose-live.spec` **18/18**（+呼吸浮动相位精确断言：相位 0.25 头层 −2px 且 root 吸气放大、相位 0.75 +2px）；gen:contracts（LivePuppetLayer schema 导出）；typecheck/build；`verify:gate` **9 过/0 跳过**。
+**★ 本轮 E2E 未跑通**：owner 正在运行 Whale Isle 实例（真实 userData，pid 68621）持有单例锁，E2E 的第二个 Electron 无法启动。已给 E2E 加**单实例护栏**（`pgrep` 检测 → 0.5s 内明确报错「请先退出桌宠再跑 E2E」，替代原 240s 沉默超时），护栏本身已验证；渲染改动的真实 Electron E2E 待 owner 退出实例后补跑（命令：`pnpm exec vitest run --config artifacts/vitest.e2e.config.mts`）。
+
 ## 6. 诚实边界与待真机/人工验收项（IMPLEMENTED_UNVERIFIED 原因）
 
 1. **观感验收未做**：闭眼皮肤贴片是否自然、视差幅度是否舒适、呼吸是否可感知——待 owner 目视验收（修复轮后为**二次验收**）。
