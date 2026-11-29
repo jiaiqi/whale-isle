@@ -16,6 +16,7 @@ import {
   computeSmartBubbleLayout,
   computeTypewriterPlan,
   estimateBubbleSize,
+  findInklessBubbles,
   MAX_VISIBLE_BUBBLES,
   moodForTrigger,
   rectsOverlap,
@@ -579,5 +580,26 @@ describe('cleanBubbleText（<think> 标签渲染层防御清洗）', () => {  it
     expect(computeTypewriterPlan('status', '星露谷 第1年夏22日 09:00').enabled).toBe(false);
     expect(computeTypewriterPlan('dialog', '立刻全显', { instant: true }).enabled).toBe(false);
     expect(computeTypewriterPlan('dialog', '无障碍降级', { reducedMotion: true }).enabled).toBe(false);
+  });
+  it('findInklessBubbles：只挑「显示中且正文零墨」的气泡，隐藏或正文有墨一律放过', () => {
+    // 真机 2026-11-28/29「经常有空气泡」的统一收尾兜底：与具体分支无关，只看最终状态。
+    expect(findInklessBubbles([
+      { kind: 'reaction', visible: true, text: '呀！' },
+      { kind: 'dialog', visible: true, text: '接接埃尔的送货委托，顺手把今日计划改成现实路线。' },
+      { kind: 'thought', visible: false, text: '' },
+    ])).toEqual([]);
+
+    // 显示中 + 正文零墨 → 必须被挑出来（外壳还在，正文一个字都没有）
+    expect(findInklessBubbles([{ kind: 'reaction', visible: true, text: '' }])).toEqual(['reaction']);
+    // 只有零宽/组合记号/空白 → 同样零墨
+    expect(findInklessBubbles([{ kind: 'dialog', visible: true, text: '\u200b\u200d\u2800  ' }])).toEqual(['dialog']);
+    // 隐藏的零墨气泡不算空气泡（本来就不该显示，无需收壳）
+    expect(findInklessBubbles([{ kind: 'status', visible: false, text: '' }])).toEqual([]);
+    // 多气泡并存时逐条判定，且保持输入顺序
+    expect(findInklessBubbles([
+      { kind: 'thought', visible: true, text: '' },
+      { kind: 'dialog', visible: true, text: '有墨' },
+      { kind: 'hint', visible: true, text: ' ' },
+    ])).toEqual(['thought', 'hint']);
   });
 });

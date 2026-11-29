@@ -115,6 +115,31 @@ export interface TypewriterPlan {
   estimatedMs: number;
 }
 
+/** 空气泡自愈扫查的输入：一个气泡当前「是否可见 + 正文实际文本」。 */
+export interface BubbleInkSnapshot {
+  kind: BubbleKind;
+  visible: boolean;
+  text: string;
+}
+
+/**
+ * 自愈扫查：找出「外壳还在显示、正文却一个字墨都没有」的气泡（真机 2026-11-28/29「经常有空气泡」）。
+ *
+ * ★ 为什么还要这一层：此前已经按分支修了四条可达路径（0.46px 半行、零宽字符、
+ *   页码越界空串、页首无墨字符），每次都是「找到一条路径 → 在那一处堵住」。
+ *   但主人的反馈是**仍然会出现**，而每次复现都要靠截图倒推是哪条路径漏了。
+ *   与其继续赌「第五条路径在哪」，不如加一层**与具体分支无关的统一收尾兜底**（每次 renderLayout 结束都扫一遍）：
+ *   不管文本是怎么变成空的，只要「显示中 + 正文零墨」这个状态被观测到，就收壳并取证。
+ *
+ * ★ 边界（AI-first 红线）：只做**观察与自愈**，不改任何展示决策、不改文本内容、
+ *   不替上层决定该说什么；收掉的只是「本来就没有任何可见内容」的空壳。
+ */
+export function findInklessBubbles(snapshots: readonly BubbleInkSnapshot[]): BubbleKind[] {
+  return snapshots
+    .filter((snapshot) => snapshot.visible && !hasVisibleGlyph(snapshot.text))
+    .map((snapshot) => snapshot.kind);
+}
+
 /** 计算气泡打字机逐字揭示节奏（status 状态条即时渲染；长文本自适应每帧字数控制在 ~2s 内完成）。 */
 export function computeTypewriterPlan(
   kind: BubbleKind,
@@ -447,8 +472,33 @@ export function mountBubbleWidgets(stage: HTMLElement, stageBox: StageBox): Bubb
     return computeTypewriterPlan(kind, 'ab', { instant: entry?.instant === true, reducedMotion: reduced }).enabled;
   };
 
-  const syncMutedAttachment = (): void => {
-    const dialogVisible = latestLayout.items.dialog !== undefined;
+  /**
+   * 扫一遍所有气泡节点，把「显示中但正文零墨」的空壳收掉。
+   * 正常路径下这里永远是空集；一旦命中，说明有一条本函数没预料到的路径把正文弄空了，
+   * 取证日志（reason='render-sweep'）会带上当时的 dataset，便于回溯。
+   */
+  const sweepInkless = (): void => {
+    const snapshots: BubbleInkSnapshot[] = [];
+    for (const kind of ALL_BUBBLE_KINDS) {
+      const node = nodes.get(kind);
+      if (node === undefined) continue;
+      const visible = node.root.style.display !== 'none' && node.root.style.display !== '';
+      snapshots.push({ kind, visible, text: node.text.textContent ?? '' });
+    }
+    for (const kind of findInklessBubbles(snapshots)) {
+      const node = nodes.get(kind);
+      if (node === undefined) continue;
+      const fullText = node.root.dataset.fullText ?? node.root.dataset.pageText ?? '';
+      hideNoInkShell(node, kind, fullText, 'render-sweep', {
+        page: node.root.dataset.page ?? null,
+        pageCount: node.root.dataset.pageCount ?? null,
+        pageText: node.root.dataset.pageText ?? null,
+      });
+      node.root.dataset.pageText = fullText;
+    }
+  };
+
+  const syncMutedAttachment = (): void => {    const dialogVisible = latestLayout.items.dialog !== undefined;
     const reactionVisible = latestLayout.items.reaction !== undefined;
     const targetKind: BubbleKind = dialogVisible ? 'dialog' : reactionVisible ? 'reaction' : 'legacy';
     const targetNode = nodes.get(targetKind);
@@ -774,6 +824,10 @@ export function mountBubbleWidgets(stage: HTMLElement, stageBox: StageBox): Bubb
         node.root.dataset.pageText = fullText;
       }
     }
+    // ★ 与分支无关的自愈兜底（P4-01「经常有空气泡」）：上面每条路径都各自堵了自己的漏，
+    //   但主人反馈仍会出现 → 这里在**渲染收尾**统一扫一遍：凡是「显示中 + 正文零墨」的气泡
+    //   一律收壳并取证。它不改变任何展示决策，只清理「本来就没有任何可见内容」的空壳。
+    sweepInkless();
   };
 
   const hideKind = (kind: BubbleKind): void => {
