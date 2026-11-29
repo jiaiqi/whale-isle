@@ -19,6 +19,7 @@ import { StardewAdapter } from './adapter';
 import { buildAutonomousDecisionMessages, buildRepeatedFailureSection, buildRepeatedNoProgressSection, buildStateContext } from './llm-prompt';
 import {
   BrainSwitch,
+  gatewayRetryDecision,
   buildFailureMemorySection,
   buildPlannerMemoryQuery,
   buildSurvivalReminder,
@@ -542,18 +543,46 @@ describe('BrainSwitch 安全暂停与显式规则代驾状态机（V2-P1-06 / AD
   });
 
   it('网关失败详情里带 attempts 原因时，暂停文案要把真实原因提到前面（冬16 07:50）', () => {
-    const sw = new BrainSwitch();
+    // 宽限期显式设 0：本用例只验「文案是否点出真实原因」，不验时长策略
+    const sw = new BrainSwitch({ gatewayFailureGraceMs: 0 });
     sw.setUserMode('llm');
-    // 真机只看到「所有候选均失败（1 次尝试）」，看不出是超时/限流/鉴权
-    sw.recordGatewayFailure('所有候选均失败（1 次尝试） attempts=[{"message":"429 rate limit exceeded"}]');
+    const detail = '所有候选均失败（1 次尝试） attempts=[{"message":"429 rate limit exceeded"}]';
+    // 真机 2026-11-29 春16：单次抖动停摆整个下午 → 现在第一次只重试、不暂停
+    sw.recordGatewayFailure(detail);
+    expect(sw.mode).toBe('llm');
+    expect(gatewayRetryDecision(sw)).toMatchObject({ kind: 'wait', seconds: 15 });
+    // 两次连续失败才进入安全暂停，且文案要点出真实原因（超时/限流/鉴权）
+    sw.recordGatewayFailure(detail);
     expect(sw.mode).toBe('paused');
     const reason = sw.reason;
     expect(reason).toContain('429 rate limit exceeded');
-    expect(reason.length).toBeLessThan(140);
+    expect(reason.length).toBeLessThan(160);
+    // 已达不可用态 → 不再给「重试」决策，交给既有安全暂停路径
+    expect(gatewayRetryDecision(sw)).toBeNull();
   });
 
-  it('手动 setUserMode(rule ↔ llm) 与单次网关超时默认进入 paused（未启用代驾）', () => {
-    const sw = new BrainSwitch();
+  it('网关抖动第一次只重试：成功后计数清零，不会因隔天一次抖动而暂停', () => {
+    let now = 0;
+    const sw = new BrainSwitch({ now: () => now, maxGatewayFailures: 2, gatewayFailureGraceMs: 90_000 });
+    sw.setUserMode('llm');
+    sw.recordGatewayFailure('ETIMEDOUT');
+    expect(sw.mode).toBe('llm');
+    now += 10_000;
+    sw.recordSuccess();
+    expect(sw.snapshot().gatewayFailureSinceMs).toBeNull();
+    // 隔天又抖一次（第二次仍在宽限期内 → 继续重试）
+    sw.recordGatewayFailure('ETIMEDOUT');
+    expect(sw.mode).toBe('llm');
+    // 抖动**持续**超过宽限期 → 才安全暂停
+    now += 91_000;
+    sw.recordGatewayFailure('ETIMEDOUT');
+    expect(sw.mode).toBe('paused');
+    expect(sw.snapshot().consecutiveGatewayFailures).toBe(2);
+  });
+
+  it('手动 setUserMode(rule ↔ llm) 与持续抖动超过宽限期后进入 paused（未启用代驾）', () => {
+    let now = 0;
+    const sw = new BrainSwitch({ now: () => now, gatewayFailureGraceMs: 90_000 });
     sw.setUserMode('rule');
     expect(sw.mode).toBe('rule');
     expect(sw.shouldTryLlm()).toBe(false);
@@ -561,6 +590,13 @@ describe('BrainSwitch 安全暂停与显式规则代驾状态机（V2-P1-06 / AD
     expect(sw.mode).toBe('rule');
     sw.setUserMode('llm');
     expect(sw.mode).toBe('llm');
+    // 真机春16：单次抖动不再停摆；持续 90s 调不通才暂停
+    sw.recordGatewayFailure('ETIMEDOUT');
+    expect(sw.mode).toBe('llm');
+    now += 30_000;
+    sw.recordGatewayFailure('ETIMEDOUT');
+    expect(sw.mode).toBe('llm');
+    now += 61_000;
     sw.recordGatewayFailure('ETIMEDOUT');
     expect(sw.mode).toBe('paused');
     expect(sw.isStandin()).toBe(false);
@@ -936,6 +972,8 @@ describe('多游戏 adapter seam 与多步目标兼容（M7 & T-M6-54）', () =>
     // 4) 晨间计划抛错默认安全暂停（wait, RulePlanner 0 调用）；晨间计划同条携带 tool 直接复用；步决策越权纠错与网关抛错
     const ruleSpy = vi.fn(async () => ({ kind: 'act' as const, tool: 'wait', args: {}, intent: 'should not run' }));
     const errPlanner = new LlmPlanner({
+      // 宽限期设 0：本用例要验「连续失败 → 安全暂停」这条既有契约，时长策略另有专门用例
+      gatewayFailureGraceMs: 0,
       fallbackPlanner: { name: 'spy-rule', decide: ruleSpy },
       chat: async () => { throw new Error('morning timeout'); },
     });
@@ -944,6 +982,7 @@ describe('多游戏 adapter seam 与多步目标兼容（M7 & T-M6-54）', () =>
     errPlanner.setRecentReceipts(['FAILED fish: 没竿']);
     const errRes = await errPlanner.decide(state());
     expect(errRes.kind).toBe('wait');
+    // 宽限期 0：一次 decide 内晨间计划 + 步决策都失败 → 连撞 2 次 → 安全暂停（既有契约不变）
     expect(errPlanner.isPaused()).toBe(true);
     expect(ruleSpy).toHaveBeenCalledTimes(0);
 
@@ -971,6 +1010,7 @@ describe('多游戏 adapter seam 与多步目标兼容（M7 & T-M6-54）', () =>
 
     let stepThrowCalls = 0;
     const stepThrow = new LlmPlanner({
+      gatewayFailureGraceMs: 0,
       chat: async () => {
         stepThrowCalls += 1;
         if (stepThrowCalls === 1) return { content: '{"plan":[{"goal":"农活","why":"日常"}]}' };
@@ -978,7 +1018,9 @@ describe('多游戏 adapter seam 与多步目标兼容（M7 & T-M6-54）', () =>
       },
     });
     await stepThrow.decide(state());
-    expect(stepThrow.isPaused()).toBe(true);
+    expect(stepThrow.isPaused()).toBe(false); // 单次 socket hang up：只重试
+    await stepThrow.decide(state());
+    expect(stepThrow.isPaused()).toBe(true); // 连续两次才安全暂停
 
     // 5) 强制命令：缺表态 / execute 缺合法 tool / infeasible 同时带合法替代 tool
     let cmdIdx = 0;

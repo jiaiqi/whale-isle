@@ -1,13 +1,13 @@
 /**
  * LLM 全权自主规划器（T-M6-70 + T-M6-72，单文件 ≤500 行）：
  *   - 大脑开且可用时每步全权决策（RulePlanner.decide 0 次）；
- *   - 晨间自拟计划 + 步中 planUpdate 修订；T-M6-72 攻略索引 + read_guide 伪工具（≤2 节/轮）+ 心得本（insight/usedInsight）+ 每晚幂等复盘；
- *   - 普通聊天建议 vs `/` 强制命令；网关异常或连续失范切 RulePlanner 代驾并每 2 分钟探测恢复。
+ *   - 晨间自拟计划 + 步中 planUpdate 修订；攻略索引 + read_guide（≤2 节/轮）+ 心得本 + 每晚幂等复盘；
+ *   - 网关**连续**失败达阈值才安全暂停/代驾（单次抖动只重试一次，见 brain-switch.ts）。
  */
 import type { GameRuntimeContext } from '@workbench/shared-protocol';
 import { buildTodayScheduleFacts } from './today-schedule';import { RulePlanner, type GameStateSnapshot, type Planner, type PlannerDecision } from './planner';
 import { extractEnvironmentHints } from './state-hints';
-import { BrainSwitch, type BrainMode } from './brain-switch';
+import { BrainSwitch, gatewayRetryDecision, type BrainMode } from './brain-switch';
 import { DayPlanStore, parseMorningPlanObject, type DayPlanSnapshot } from './day-plan';
 import { detectRuntimeContextFromState, formatReadGuideReply, GuideLibrary } from './guide-library';
 import { extractSaveNameFromState, StrategyNotebook, type StrategyInsight } from './strategy-notebook';
@@ -27,9 +27,7 @@ export * from './guide-library';
 export * from './strategy-notebook';
 export * from './reflection';
 export * from './llm-prompt';
-export const MAX_OBJECTIVE_ROUNDS = 15;
-export const SUGGESTION_EXPIRY_GAME_MINUTES = 120;
-export const MAX_GUIDE_READS_PER_TURN = 2;
+export const MAX_OBJECTIVE_ROUNDS = 15; export const SUGGESTION_EXPIRY_GAME_MINUTES = 120; export const MAX_GUIDE_READS_PER_TURN = 2;
 
 export interface ChatStanceEmission {
   kind: 'suggestion' | 'command'; text: string; stance: ChatStanceValue; reply: string; reason?: string; alternative?: string;
@@ -46,6 +44,7 @@ export interface LlmPlannerDeps {
   slot?: string; guides?: Record<string, string>; recentReceipts?: string[]; toolWhitelist?: readonly string[];
   allowRuleStandin?: boolean; fallbackPlanner?: Planner; systemPrompt?: string | (() => string); personaPrompt?: string | (() => string);
   contextProvider?: () => string; isKeyAvailable?: () => boolean; probeIntervalMs?: number; now?: () => number;
+  gatewayFailureGraceMs?: number; // 抖动宽限期（默认 90s，见 brain-switch）
   notesDir?: string; saveName?: string; notebook?: StrategyNotebook; runtimeContext?: GameRuntimeContext;
   memoryContextProvider?: (query: string) => string; knowledgeContextProvider?: (state: GameStateSnapshot) => string;
   onPlan?: (event: PlanEmission) => void; onBrainChange?: (mode: BrainMode, reason: string) => void;
@@ -72,15 +71,12 @@ export class LlmPlanner implements Planner {
   private dayStartMoney: number | null = null;
   private lastMoney = 0;
   private lastFreeSlots: number | null = null;
-  private objective: string | null = null;
-  private objectiveRounds = 0;
-  private objectiveDonePending: string | null = null;
+  private objective: string | null = null; private objectiveRounds = 0; private objectiveDonePending: string | null = null;
   private pendingSuggestion: PendingSuggestion | null = null;
   private activeCommand: ActiveCommand | null = null;
   private handoverSummary: string | null = null;
   private lastLocation = '未知';
-  private lastFailSignature: string | null = null;
-  private lastFailSummary = '';
+  private lastFailSignature: string | null = null; private lastFailSummary = '';
   private failStreak = 0;
   private lastObservedClock = '';
   private lastClockChangedAt = 0;
@@ -111,6 +107,7 @@ export class LlmPlanner implements Planner {
       ...(deps.allowRuleStandin === undefined ? {} : { allowRuleStandin: deps.allowRuleStandin }),
       ...(deps.isKeyAvailable === undefined ? {} : { isKeyAvailable: deps.isKeyAvailable }),
       ...(deps.probeIntervalMs === undefined ? {} : { probeIntervalMs: deps.probeIntervalMs }),
+      ...(deps.gatewayFailureGraceMs === undefined ? {} : { gatewayFailureGraceMs: deps.gatewayFailureGraceMs }),
       now: this.now,
       ...(deps.onBrainChange === undefined ? {} : { onModeChange: deps.onBrainChange }),
     });
@@ -205,6 +202,7 @@ export class LlmPlanner implements Planner {
     const adapterPrompt = typeof this.deps.systemPrompt === 'function' ? this.deps.systemPrompt() : this.deps.systemPrompt;
     return adapterPrompt !== undefined ? this.decideForAdapter(state, adapterPrompt) : this.decideAutonomous(state);
   }
+
 
   private async standinDecision(state: GameStateSnapshot): Promise<PlannerDecision> {
     if (this.brainSwitch.isPaused()) {
@@ -326,7 +324,7 @@ export class LlmPlanner implements Planner {
       return this.brainSwitch.recordParseFailure('晨间计划 JSON 无法解析') ? { abortedToStandin: true } : {};
     } catch (error) {
       this.brainSwitch.recordGatewayFailure(error instanceof Error ? error.message : String(error));
-      return { abortedToStandin: true };
+      return this.brainSwitch.isUnavailable() ? { abortedToStandin: true } : {}; // 未达阈值 → 本轮继续重试
     }
   }
 
@@ -379,7 +377,8 @@ export class LlmPlanner implements Planner {
           rawContent = (await this.deps.chat(this.deps.slot ?? 'STARDEW_GAME_PLANNER', messages, { maxTokens: 1600 })).content;
         } catch (error) {
           this.brainSwitch.recordGatewayFailure(error instanceof Error ? error.message : String(error));
-          return this.standinDecision(state);
+          const retry = gatewayRetryDecision(this.brainSwitch);
+          return retry ?? this.standinDecision(state);
         }
       }
 

@@ -9,6 +9,18 @@
 
 export type BrainMode = 'llm' | 'paused' | 'rule' | 'rule-standin';
 
+/**
+ * 网关抖动后的「再试一次」决策（真机 2026-11-29 第2年春16：14:40 单次抖动 → 19:00 只发心跳、0 动作）。
+ *
+ * 只做一件事：**未到连续失败阈值时**给出一个短暂等待 + 明确说明「不是卡死」；
+ * 已达阈值返回 null，交给调用方走既有安全暂停/规则代驾路径。
+ * 不引入规则代驾、不静默降级——只是「再试一次」，符合 ADR-002 D-103。
+ */
+export function gatewayRetryDecision(sw: BrainSwitch): { kind: 'wait'; seconds: number; reason: string } | null {
+  if (sw.isUnavailable()) return null;
+  return { kind: 'wait', seconds: 15, reason: 'LLM 网关调用失败（限流/超时/网络），等待重试——不是卡死，下一轮重新决策' };
+}
+
 export type StandinTrigger = 'missing-key' | 'timeout' | 'parse-failure' | 'command-noncompliant';
 
 export interface BrainSwitchOptions {
@@ -18,6 +30,20 @@ export interface BrainSwitchOptions {
   allowRuleStandin?: boolean;
   /** 连续无法解析/越权输出上限（默认 3） */
   maxParseFailures?: number;
+  /**
+   * 网关失败「持续多久」才安全暂停（默认 90 秒），以及连续失败次数上限（默认 4）。
+   *
+   * 真机 2026-11-29 第2年春16：14:40 网关**单次**抖动（「所有候选均失败（1 次尝试）」）
+   * 就进入 paused，此后 14:50–19:00 只有 keepalive 心跳、**0 个动作**，一整个下午被浪费。
+   * 网络抖动/429 这类失败等十几秒就能恢复，直接停摆的代价远大于多试一次。
+   *
+   * ★ 判据用**时间**而非「失败几次」：一次 decide 内部本来就有晨间计划 + 步决策两次调用，
+   *   按次数计会让「一次抖动」被算成两次、照样停摆。持续 90 秒都调不通才是真的不可用。
+   * 这里只做「再试一次」——不是规则代驾，不违反 ADR-002 D-103（不可用时仍安全暂停）。
+   */
+  gatewayFailureGraceMs?: number;
+  /** 连续网关失败次数硬上限（兜底：极短间隔内狂刷失败也不无限重试，默认 4）。 */
+  maxGatewayFailures?: number;
   /** 强制命令连续不合规输出上限（默认 2） */
   maxCommandNonCompliance?: number;
   /** 暂停/代驾期间探测 LLM 恢复的现实时间间隔（默认 2 分钟 = 120_000ms） */
@@ -38,10 +64,15 @@ export class BrainSwitch {
   private lastProbeAt = 0;
   private consecutiveParseFailures = 0;
   private consecutiveCommandNonCompliance = 0;
+  private consecutiveGatewayFailures = 0;
 
   private readonly allowRuleStandin: boolean;
   private readonly maxParseFailures: number;
   private readonly maxCommandNonCompliance: number;
+  private readonly maxGatewayFailures: number;
+  private readonly gatewayFailureGraceMs: number;
+  /** 本轮「连续网关失败」的起点时刻（成功后清零）；null = 当前没有失败在累积。 */
+  private gatewayFailureSince: number | null = null;
   private readonly probeIntervalMs: number;
   private readonly isKeyAvailable: () => boolean;
   private readonly now: () => number;
@@ -52,6 +83,8 @@ export class BrainSwitch {
     this.allowRuleStandin = options.allowRuleStandin ?? false;
     this.maxParseFailures = options.maxParseFailures ?? 3;
     this.maxCommandNonCompliance = options.maxCommandNonCompliance ?? 2;
+    this.maxGatewayFailures = Math.max(1, options.maxGatewayFailures ?? 4);
+    this.gatewayFailureGraceMs = Math.max(0, options.gatewayFailureGraceMs ?? 90_000);
     this.probeIntervalMs = options.probeIntervalMs ?? 2 * 60_000;
     this.isKeyAvailable = options.isKeyAvailable ?? (() => true);
     this.now = options.now ?? Date.now;
@@ -100,6 +133,8 @@ export class BrainSwitch {
     this.desiredMode = next;
     this.consecutiveParseFailures = 0;
     this.consecutiveCommandNonCompliance = 0;
+    this.consecutiveGatewayFailures = 0;
+    this.gatewayFailureSince = null;
     if (next === 'rule') {
       this.standinTrigger = null;
       this.standinReason = reason ?? '手动切换为规则日程';
@@ -149,6 +184,8 @@ export class BrainSwitch {
   recordSuccess(): void {
     this.consecutiveParseFailures = 0;
     this.consecutiveCommandNonCompliance = 0;
+    this.consecutiveGatewayFailures = 0;
+    this.gatewayFailureSince = null;
     if (this.desiredMode === 'llm' && this.currentMode !== 'llm') {
       this.standinTrigger = null;
       this.standinReason = '';
@@ -156,7 +193,13 @@ export class BrainSwitch {
     }
   }
 
-  /** 单次网关超时或网络异常：默认进入安全暂停（或显式启用时规则代驾） */
+  /**
+   * 单次网关超时或网络异常：**先重试**，连续失败达到 maxGatewayFailures 才安全暂停
+   * （或显式启用时规则代驾）。
+   *
+   * 真机 2026-11-29 第2年春16 14:40–19:00：一次抖动即 paused，整下午 0 动作。
+   * 返回 true 表示「本次已进入不可用态」，调用方可据此决定是否继续当轮决策。
+   */
   recordGatewayFailure(detail: string): void {
     if (this.desiredMode === 'rule') return;
     // 真机 2026-11-29 冬16 07:50：暂停原因只写出「所有候选均失败（1 次尝试）」，
@@ -167,7 +210,24 @@ export class BrainSwitch {
     const head = lastReason !== undefined && lastReason !== ''
       ? `${lastReason}（原文：${detail.slice(0, 40)}）`
       : detail;
-    this.enterStandin('timeout', `LLM 调用异常或超时（${head.slice(0, 80)}），${this.actionSuffix()}`);
+    // 已在不可用态时只刷新探测时间点：不做二次计数，避免恢复探测失败把计数刷满。
+    if (this.isUnavailable()) {
+      this.lastProbeAt = this.now();
+      return;
+    }
+    this.consecutiveGatewayFailures += 1;
+    if (this.gatewayFailureSince === null) this.gatewayFailureSince = this.now();
+    const lastedMs = this.now() - this.gatewayFailureSince;
+    // 判据：「至少失败过 2 次」且（抖动已持续超过宽限期 或 次数撞到硬上限）。
+    // 只失败 1 次永远重试——一次 decide 内部有晨间计划 + 步决策两次调用，
+    // 按次数计会把一次抖动算成两次、照样停摆（真机春16 的坑）。
+    const shouldPause = this.consecutiveGatewayFailures >= 2
+      && (lastedMs >= this.gatewayFailureGraceMs || this.consecutiveGatewayFailures >= this.maxGatewayFailures);
+    if (!shouldPause) return; // 抖动窗口内：不暂停，下一轮 decide 自然重试（无规则代驾、无静默降级）
+    this.enterStandin(
+      'timeout',
+      `LLM 调用持续异常（${this.consecutiveGatewayFailures} 次 / ${Math.round(lastedMs / 1000)}s：${head.slice(0, 68)}），${this.actionSuffix()}`,
+    );
   }
 
   /** 记录一次无法解析或不在白名单的输出 */
@@ -219,6 +279,8 @@ export class BrainSwitch {
     standinReason: string;
     consecutiveParseFailures: number;
     consecutiveCommandNonCompliance: number;
+    consecutiveGatewayFailures: number;
+    gatewayFailureSinceMs: number | null;
   } {
     return {
       mode: this.currentMode,
@@ -228,6 +290,8 @@ export class BrainSwitch {
       standinReason: this.standinReason,
       consecutiveParseFailures: this.consecutiveParseFailures,
       consecutiveCommandNonCompliance: this.consecutiveCommandNonCompliance,
+      consecutiveGatewayFailures: this.consecutiveGatewayFailures,
+      gatewayFailureSinceMs: this.gatewayFailureSince,
     };
   }
 
