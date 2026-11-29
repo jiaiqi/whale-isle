@@ -11,6 +11,7 @@ import {
   type FailedActionLedger,
   type FailedActionRecord,
 } from './failed-action-ledger';
+import { annotatePlanFacts } from './plan-fact-check';
 
 /** 账本宿主：只要求「读快照 + 记入并落盘」两个能力（由 StrategyNotebook 实现） */
 export interface FailedActionLedgerHost {
@@ -63,4 +64,30 @@ export function morningPlanLedgerParams(
 export function morningPlanUnreachableParams(host: FailedActionLedgerHost): { unreachableBrief?: string } {
   const brief = buildUnreachableBrief(host.failedActionLedgerSnapshot());
   return brief === '' ? {} : { unreachableBrief: brief };
+}
+
+/**
+ * 第 34 笔（真机 2026-11-29 第2年春15 10:20）：晨间计划入库时给假前提打标注。
+ *
+ * 现象：晨间计划自己写着「带**背包里的**花椰菜去SamHouse交给乔迪」，而背包里**没有**花椰菜
+ * ——模型照着这条假前提去送，失败后才改道（「花椰菜没影儿了」）。
+ *
+ * 第 29 笔的标注只在**决策轮**（`formatForPrompt`）追加，标注的是「喂回模型时看到的东西」；
+ * 但**幻觉的源头是计划本身**——计划里那条 goal 文本仍写着「背包里的花椰菜」，
+ * 于是它在后续每一轮都被当成既定前提。这里在**入库时**就给 goal 文本打标注，
+ * 让假前提在源头被标记出来（展示给主人的待办列表也随之诚实）。
+ *
+ * 只改 goal 文本，不改状态、不改顺序、不删条目（AI-first：只陈述事实，不替模型决定做不做）。
+ *
+ * 放在这里而不是 `llm-planner.ts`：后者已压着 500 行硬门禁（T-M6-70）。
+ */
+export function annotateMorningPlanGoals<T extends { goal: string }>(
+  items: readonly T[],
+  stateRaw: string,
+): T[] {
+  const annotated = annotatePlanFacts(items.map((it) => it.goal), stateRaw);
+  return items.map((it, idx) => {
+    const goal = annotated.goals[idx];
+    return goal === undefined || goal === it.goal ? it : { ...it, goal };
+  });
 }

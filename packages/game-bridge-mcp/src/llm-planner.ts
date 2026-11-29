@@ -11,7 +11,7 @@ import { BrainSwitch, type BrainMode } from './brain-switch';
 import { DayPlanStore, parseMorningPlanObject, type DayPlanSnapshot } from './day-plan';
 import { detectRuntimeContextFromState, formatReadGuideReply, GuideLibrary } from './guide-library';
 import { extractSaveNameFromState, StrategyNotebook, type StrategyInsight } from './strategy-notebook';
-import { observeFailedAction, failedActionLedgerPromptText, morningPlanLedgerParams, morningPlanUnreachableParams } from './failed-action-ledger-wiring';
+import { annotateMorningPlanGoals, observeFailedAction, failedActionLedgerPromptText, morningPlanLedgerParams, morningPlanUnreachableParams } from './failed-action-ledger-wiring';
 import { runNightlyReflection, summarizeReceiptsForReflection, type ReceiptRecord } from './reflection';
 import {
   buildAdapterDecisionMessages, buildAutonomousDecisionMessages, buildMorningPlanMessages, extractDecisionJson,
@@ -316,7 +316,7 @@ export class LlmPlanner implements Planner {
       const obj = extractJsonObject(res.content);
       const parsedPlan = obj !== null ? parseMorningPlanObject(obj) : null;
       if (parsedPlan !== null) {
-        const saved = this.dayPlanStore.setMorningPlan(dayKey, parsedPlan.items, parsedPlan.mood, state.gameClock);
+        const saved = this.dayPlanStore.setMorningPlan(dayKey, annotateMorningPlanGoals(parsedPlan.items, state.raw), parsedPlan.mood, state.gameClock);
         if (tomorrowHint !== '') this.notebook.setTomorrowHint('');
         this.brainSwitch.recordSuccess();
         this.onPlan?.({ dayKey, plan: saved.items, ...(saved.mood === undefined ? {} : { mood: saved.mood }), ...(saved.history === undefined ? {} : { history: saved.history }), reason: 'morning' });
