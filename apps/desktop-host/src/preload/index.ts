@@ -127,6 +127,8 @@ contextBridge.exposeInMainWorld('directorBridge', {
   petPreviewClip: (input: unknown): Promise<unknown> => ipcRenderer.invoke('pet:preview-clip', input),
   // V2-P2-11X：让桌宠做个花活（按类别挑一条氛围片段 → 精确派发给该角色的桌宠窗口）
   petAmbientPerform: (input: unknown): Promise<unknown> => ipcRenderer.invoke('pet:ambient-perform-intent', input),
+  /** V2-P2-11Y：花活运行时只读诊断（返回真正进 LLM 的 persona prompt 与节流状态） */
+  petAmbientRuntimeStatus: (): Promise<unknown> => ipcRenderer.invoke('pet:ambient-runtime-status'),
   // V2-P2-11N：按动作取提示词包（主提示词 / 负面词 / 生成规格 / 适用参考图）
   petActionPrompt: (actionId: string): Promise<unknown> => ipcRenderer.invoke('pet:action-prompt', actionId),
   // V2-P2-11P：批量生成预检（预算闸门 + 生产计划；**不调用任何平台、不产生费用**）

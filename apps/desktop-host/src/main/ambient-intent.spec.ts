@@ -88,6 +88,27 @@ describe('pickAmbientByCategory（按类别挑素材）', () => {
     expect(pickAmbientByCategory([], '玩', () => 0)).toBeNull();
   });
 
+  it('★ V2-P2-11Y：排除最近播过的 clipId → 挑到别的（不连着播同一条）', () => {
+    const picked = pickAmbientByCategory(POOL, '玩', () => 0, ['玩-1']);
+    expect(picked).not.toBeNull();
+    expect(picked!.clipId).not.toBe('玩-1');
+    expect(picked!.category).toBe('玩');
+  });
+
+  it('★ V2-P2-11Y：该类别被排空 → 回落全类别（宁可重复也不因此不播）', () => {
+    const single: AmbientPoolEntry[] = [{ clipId: '玩-唯一', webmPath: 'x.webm', category: '玩', weight: 10 }];
+    const picked = pickAmbientByCategory(single, '玩', () => 0, ['玩-唯一']);
+    expect(picked).not.toBeNull();
+    expect(picked!.clipId).toBe('玩-唯一');
+  });
+
+  it('★ V2-P2-11Y：排除项不影响别的类别（排除是按 clipId，不是按类别）', () => {
+    const picked = pickAmbientByCategory(POOL, '吃', () => 0, ['玩-1', '玩-2']);
+    expect(picked).not.toBeNull();
+    expect(picked!.category).toBe('吃');
+    expect(picked!.clipId).toBe('吃-1');
+  });
+
   it('★ 真实随包小鲸清单：75 条、五个类别都在、每个类别都能挑到素材', () => {
     const entries = ambientPoolEntries(loadBundledManifest());
     expect(entries.length).toBe(75);

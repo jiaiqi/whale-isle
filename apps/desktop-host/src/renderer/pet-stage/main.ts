@@ -669,6 +669,14 @@ async function loadCharacterManifest(id: string): Promise<void> {
   poseConfig = config?.ok === true ? config : null;
   lastFailureAt = 0;
   if (longThinkTimer !== null) { clearTimeout(longThinkTimer); longThinkTimer = null; }
+  // ★ V2-P2-11Y 可观测位：**当前窗口已加载的清单属于哪个角色**。
+  //   角色切换走 `void loadCharacterManifest(character.id)`（异步、不阻塞调用方），
+  //   切换后有一段窗口期 `renderer.manifest` 仍是**旧角色**的 →
+  //   「预览精确到条」会因精确定位落空而**回落播槽位**（播的是旧角色的片段）。
+  //   这是 11U 已记录的既有缺陷（`patch` 不重载窗口，偏好与实际清单短暂不同步）。
+  //   ★ 本刀**不修产品侧**（修它要改角色切换的同步语义，超出本刀范围），
+  //     但把「窗口当前是谁」挂到 DOM → E2E 能等它就绪，排障时一眼可辨。
+  document.documentElement.dataset.petCharacterId = id;
 }
 void (async () => {
   const globals = await bridge.prefsGet();

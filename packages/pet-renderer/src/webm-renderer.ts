@@ -96,6 +96,18 @@ export class WebmVideoRenderer implements PetAvatarRenderer {
   private active: VideoHandle | null = null;
   private activeAction: PetActionState | null = null;
   private switching = false;
+  /**
+   * 单条播放的**串行队列**（V2-P2-11Y）。
+   *
+   * ★ 为什么需要：旧实现里 `playClip` 开头是 `if (this.switching) return;` ——
+   *   「上一条还没切完就再来一条」会被**静默丢弃**（主人点了没反应，程序不报错）。
+   *   11W 的「连点两条，第二条必须替换第一条」因此**偶发失败**：
+   *   第一条的 video 加载慢时，第二条正好撞进切换窗口 → 被吞 → 桌宠停在第一条。
+   *   （11X 当时把偶发失败归因给「空闲链插播」，只对了一半 —— 真凶是这个静默丢弃。）
+   *
+   * ★ 改法：排队**串行**执行（后一条排到前一条之后），一个请求都不丢。
+   */
+  private clipQueue: Promise<unknown> = Promise.resolve();
   private loadEpoch = 0;
   private devWatermarkState = false;
   /** V2-P2-11D：「这一段真的播完了」事件分发（dsh-pet 第 10 项三条次序纪律）。 */
@@ -158,8 +170,20 @@ export class WebmVideoRenderer implements PetAvatarRenderer {
    *  与 play 同一条零黑帧链路；不传 action 时不写 activeAction（预览回落 idle 不受同动作短路影响）；
    *  剧本通道传 action → 片段归属该语义槽位（V2-P2-11E）。 */
   async playClip(clip: PetAvatarClip, action?: PetActionState): Promise<void> {
+    // ★ V2-P2-11Y：排队串行，**不再静默丢弃**并发请求（见 clipQueue 注释）。
+    //   前一个失败也不能卡住队列 → catch 后再挂链。
+    const task = this.clipQueue.then(() => this.playClipNow(clip, action));
+    this.clipQueue = task.then(() => undefined, () => undefined);
+    return task;
+  }
+
+  /** 单条播放的实际执行（由 `clipQueue` 串行调用） */
+  private async playClipNow(clip: PetAvatarClip, action?: PetActionState): Promise<void> {
     if (!this.factory) throw new PetRendererError('NO_FACTORY', '缺少 videoFactory（真实工厂由 desktop-host 注入）');
-    if (this.switching) return; // 预览不因并发切换抛错（静默让位）
+    // ★ 队列已保证串行 → 此刻 `switching` 为 true 只可能是**残留**
+    //   （清单在切换途中被重载 → epoch 失效 → finally 没复位 switching，只有 dispose 会复位）。
+    //   残留会让后续每一次播放都被当成「并发切换」而卡住 → 这里接管并复位。
+    if (this.switching) this.switching = false;
     this.switching = true;
     const epoch = this.loadEpoch;
     const standby = this.factory(clip.webmPath);

@@ -97,17 +97,24 @@ export interface AmbientPoolEntry {
  * ★ 只做「素材选择」，**不判断该不该做** —— 那是模型的自由度。
  * ★ 类别匹配不上 → 返回 `null`（如实不播），**绝不替换成别的类别**。
  *
- * @param pool     该角色的氛围池条目
- * @param category 模型指定的类别
- * @param rng      随机源（可注入，便于确定性单测）
+ * @param pool       该角色的氛围池条目
+ * @param category   模型指定的类别
+ * @param rng        随机源（可注入，便于确定性单测）
+ * @param excludeIds 要排除的 clipId（**V2-P2-11Y**：避免连续播同一条）。
+ *   排除后若该类别被挑空 → **回落全类别**（宁可重复，也不要不播）。
  */
 export function pickAmbientByCategory(
   pool: readonly AmbientPoolEntry[],
   category: string,
   rng: () => number = Math.random,
+  excludeIds: readonly string[] = [],
 ): AmbientPoolEntry | null {
-  const candidates = pool.filter((entry) => entry.category === category && entry.weight > 0);
-  if (candidates.length === 0) return null;
+  const inCategory = pool.filter((entry) => entry.category === category && entry.weight > 0);
+  if (inCategory.length === 0) return null;
+  const excluded = new Set(excludeIds);
+  const fresh = inCategory.filter((entry) => !excluded.has(entry.clipId));
+  // ★ 该类别全被排除 → 回落全类别（该类别只有一条素材时不能因此不播）
+  const candidates = fresh.length > 0 ? fresh : inCategory;
   const total = candidates.reduce((sum, entry) => sum + entry.weight, 0);
   let roll = rng() * total;
   for (const entry of candidates) {
