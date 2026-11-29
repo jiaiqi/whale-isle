@@ -1541,4 +1541,14 @@ describe('T-M6-69 规则日程解析器', () => {
     const open = extractEnvironmentHints(STATE, 6 * 60 + 10, ['FAILED travel_to: 失败：鱼店（FishShop）还没开门（营业 09:00-17:00）']);
     expect(open).not.toContain('门口有对话挡着');
   });
+  it('真机现场：upgrade_tool「还不够」→ 缺口不说清就别再用老工具砍「等级不够」的目标', () => {
+    const receipts = [
+      'FAILED use_tool: 失败：(73,25) 是大树桩（需要铜斧），你的斧头等级不够砍不动，先到铁匠铺升级（upgrade_tool）',
+      'FAILED upgrade_tool: 失败：升级 斧头 → 铜斧头 还不够：钱差 1403g（要 2000g，你身上 597g）；材料差 5 个铜锭（要 5 个，背包里有 0 个；可以先 list_chests item=铜锭 看看箱子里有没有',
+    ];
+    const hints = extractEnvironmentHints(STATE, 15 * 60, receipts);
+    expect(hints).toContain('工具升级还没凑齐');
+    expect(hints).toContain('1403g'); // 回执原文里的确定性数字必须带进提示
+    expect(hints).toContain('一定还是同一句');
+  });
 });
