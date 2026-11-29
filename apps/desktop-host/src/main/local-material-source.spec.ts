@@ -71,8 +71,11 @@ describe('本地材料解析器', () => {
   });
 
   it('read .pdf：pdftotext 分页 → 块带真实页号；扫描版空文本 → empty', async () => {
+    // ★ pdftotextPath 必须显式注入：本用例测的是「分页解析逻辑」，不是「本机有没有装 poppler」。
+    //   旧版只注入 exec，pdftotext 仍去 PATH 找 → 没装 poppler 的机器上必红（2026-11-29 Gate 3 实测）。
     const source = createLocalMaterialSource({
       materialsRoot: materials,
+      pdftotextPath: '/usr/local/bin/pdftotext',
       exec: async (_file, args) => {
         expect(args[0]).toBe('-layout');
         return { stdout: '第一页第一段\n\n第一页第二段\f第二页内容' };
@@ -86,7 +89,7 @@ describe('本地材料解析器', () => {
     expect(payload.blocks.map((b) => b.locator?.page_number)).toEqual([1, 1, 2]);
     expect(payload.blocks[0]?.locator?.type).toBe('pdf_page');
 
-    const emptySource = createLocalMaterialSource({ materialsRoot: materials, exec: async () => ({ stdout: '\f' }) });
+    const emptySource = createLocalMaterialSource({ materialsRoot: materials, pdftotextPath: '/usr/local/bin/pdftotext', exec: async () => ({ stdout: '\f' }) });
     const empty = await emptySource.read(file);
     expect(empty.payload.result).toBe('empty');
     expect(empty.payload.errors[0]?.code).toBe('NO_TEXT');
