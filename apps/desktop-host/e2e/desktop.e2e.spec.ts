@@ -193,7 +193,9 @@ describe('[E2E-HOST] desktop-host 透明穿透宿主', () => {
       const finalBounds = await restoredWin.evaluate(() => (window as unknown as PetStageWindow).petStage.screenBounds());
       const finalPosition = await restoredWin.evaluate(() => (window as unknown as PetStageWindow).petStage.winPosition());
       expect(finalBounds.displayId).toBe(restoredScreen.displayId);
-      expect(finalPosition).toEqual([finalBounds.windowBounds.maxX, finalBounds.windowBounds.maxY]);
+      // CI 显示缩放/窗口 frame 取整会差几个像素；语义是「恢复时被夹到工作区右下角」
+      expect(Math.abs(finalPosition[0] - finalBounds.windowBounds.maxX)).toBeLessThanOrEqual(8);
+      expect(Math.abs(finalPosition[1] - finalBounds.windowBounds.maxY)).toBeLessThanOrEqual(8);
     } finally {
       await app.close();
     }
