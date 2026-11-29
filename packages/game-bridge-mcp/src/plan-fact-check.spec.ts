@@ -196,4 +196,30 @@ describe('annotateMorningPlanGoals（第 34 笔：入库时标注）', () => {
     expect(real).toHaveLength(1);
     expect(real[0]?.item).toBe('花椰菜');
   });
+  it('真机现场：春21「把现有花椰菜交给乔迪」→ 物品名是「花椰菜」，不是「现有花椰菜」', () => {
+    const issues = detectPlanFactIssues(['把现有花椰菜交给乔迪，交付任务'], STATE_SPRING14);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.item).toBe('花椰菜');
+    expect(issues[0]?.note).toContain('「花椰菜」');
+    expect(issues[0]?.note).not.toContain('现有花椰菜');
+  });
+
+  it('修饰词前缀（背包里的 / 剩下的 / 刚买的）都剥掉，物品名才对得上游戏', () => {
+    for (const [goal, item] of [
+      ['把背包里的花椰菜交给乔迪', '花椰菜'],
+      ['把剩下的木材交给罗宾', '木材'],
+      ['把刚买的披萨送给谢恩', '披萨'],
+      ['把身上的紫水晶送给海莉', '紫水晶'],
+    ] as const) {
+      const issues = detectPlanFactIssues([goal], STATE_SPRING14);
+      expect(issues, goal).toHaveLength(1);
+      expect(issues[0]?.item, goal).toBe(item);
+    }
+    // 反向：真在背包里的，仍然不报警
+    expect(detectPlanFactIssues(['把背包里的花椰菜交给乔迪'], STATE_HAS_CAULIFLOWER)).toHaveLength(0);
+  });
+
+  it('只有修饰词、剥完为空（如「把现有的交给乔迪」）→ 不报警也不崩', () => {
+    expect(detectPlanFactIssues(['把现有的交给乔迪'], STATE_SPRING14)).toHaveLength(0);
+  });
 });

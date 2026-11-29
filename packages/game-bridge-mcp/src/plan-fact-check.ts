@@ -44,6 +44,17 @@ const HANDOVER = /(?:交给|带给|送去|送给|递交给|交付给|交)/;
 const ITEM = '([^\\s，。、（）()/／:：]{2,10}?)';
 
 /**
+ * 修饰词前缀：计划里常说「把**现有**花椰菜交给乔迪」「把**背包里的**甜瓜交给他」
+ * 「把**剩下的**木材交给罗宾」——物品名是后面那个，前面的定语不是物品的一部分。
+ *
+ * 真机 2026-11-29 第2年春21 计划原文：「把现有花椰菜交给乔迪，交付任务」
+ * → 旧实现截出物品名「现有花椰菜」，于是标注写「背包里现在没有『现有花椰菜』」，
+ * 而背包段里确实没有这串字符串，**标注本身成立但指的物品是错的**（主人读起来很怪，
+ * 且对不上游戏的物品名，模型也无从核对）。
+ */
+const ITEM_MODIFIER_PREFIX = /^(?:现有的|现有|背包里的|背包里|身上的|身上|剩下的|剩余|多余的|备用的|刚买的|刚摘的|刚挖的|存着的|手头的)+/;
+
+/**
  * 「把 … 任务交了」里的那个「…任务」不是背包物品，而是「交任务」这个**动作**的对象名。
  *
  * 真机 2026-11-29 第2年春20 计划原文：「跑一趟 AnimalShop，先 list_chests 找淡啤酒和花椰菜、
@@ -103,8 +114,11 @@ export function detectPlanFactIssues(
     // 所以这里不需要 `?? ''` 这类永远走不到的兜底（覆盖率门禁会把它算成未覆盖分支）。
     const seen = new Set<string>();
     for (const m of goal.matchAll(HANDOVER_RE)) {
-      const item = String(m[1]).trim();
-      if (seen.has(item)) continue;
+      // 剥掉「现有 / 背包里的 / 剩下的」这类定语：物品名是后面那个
+      // （真机春21「把现有花椰菜交给乔迪」曾截成物品「现有花椰菜」，标注指向一个不存在的名字）
+      const raw = String(m[1]).trim();
+      const item = raw.replace(ITEM_MODIFIER_PREFIX, '');
+      if (item === '' || seen.has(item)) continue;
       seen.add(item);
       // 「…任务 / …订单 / …委托」是「交任务」这个动作的对象名，不是背包物品 → 不报警（见 TASK_NOUN_SUFFIX）
       if (TASK_NOUN_SUFFIX.test(item)) continue;
