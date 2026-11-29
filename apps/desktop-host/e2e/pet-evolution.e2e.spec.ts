@@ -20,6 +20,8 @@ const require = createRequire(import.meta.url);
 const electronBinary = require('electron') as string;
 const mainEntry = join(appRoot, 'dist', 'main', 'index.js');
 const hasPacks = existsSync(join(repoRoot, 'assets', 'pet-packs', 'crosspet', 'characters', 'claude', 'character.json'));
+/** 气泡像素级排版依赖随包「上首软糖体」（gitignored）：干净 checkout/CI 没有字体，跳过而不是假装通过 */
+const hasBubbleFont = existsSync(join(repoRoot, 'assets', 'pet-packs', 'fonts', '上首软糖体.ttf'));
 
 interface PetStageBridge {
   prefsGet(): Promise<{ windowLayer: string; bubbleFontScale: number | null; notebookFontId: string }>;
@@ -286,7 +288,7 @@ describe('[E2E-HOST] 桌宠深度体验三阶段', () => {
 
 
 describe('[E2E-HOST] 状态与对话、思考共存', () => {
-  it('状态即时分页且三种气泡全文可读，默认与1.4字号不裁切、不遮脸', { timeout: 100_000 }, async () => {
+  it.skipIf(!hasBubbleFont)('状态即时分页且三种气泡全文可读，默认与1.4字号不裁切、不遮脸', { timeout: 100_000 }, async () => {
     const app = await electron.launch({
       args: ['--use-mock-keychain', mainEntry], executablePath: electronBinary,
       env: { ...process.env, PET_STAGE_E2E: '1' },
