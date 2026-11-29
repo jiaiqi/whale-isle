@@ -112,6 +112,31 @@ async function waitForWindow(app: import('playwright-core').ElectronApplication,
   throw new Error(`未找到包含 ${urlPart} 的窗口`);
 }
 
+/**
+ * ★ V2-P2-11Y：等桌宠窗把清单**换成目标角色**再继续。
+ *
+ * ★ 为什么必须等（11Y 查出的既有时序缺陷）：
+ *   角色切换在渲染层是 `void loadCharacterManifest(character.id)` —— **异步、不阻塞调用方**。
+ *   切换完成后有一段窗口期，`renderer.manifest` 仍是**旧角色**的清单 →
+ *   「预览精确到条」的 `findManifestClip` 在旧清单里找不到目标 clipId → **回落播槽位**
+ *   → 桌宠播的是**旧角色**的片段 → 「点了 A 却没播 A」。
+ *   （11U 证据已记过同一现象：「`patch(agentId,{characterId})` 不重载窗口，
+ *     窗口 URL 的 characterId 保持旧值，偏好与实际清单短暂不同步」。）
+ *
+ * ★ 本刀**不修产品侧**（修它要改角色切换的同步语义，超出本刀范围），
+ *   只让测试**不再依赖这段脆弱时序**——先等窗口就绪，再断言。
+ *   等的判据是渲染层新挂的 `dataset.petCharacterId`（清单加载完成才写）。
+ */
+async function waitForStageCharacter(stage: import('playwright-core').Page, characterId: string, timeoutMs = 30_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const current = await stage.evaluate(() => document.documentElement.dataset.petCharacterId ?? '');
+    if (current === characterId) return;
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  throw new Error(`桌宠窗清单未在 ${timeoutMs}ms 内切换到角色 ${characterId}`);
+}
+
 /** 打开工坊 → 视频动作注册页签 → 选中测试用的自定义角色。 */
 async function openVideoTab(page: import('playwright-core').Page): Promise<void> {
   await page.click('[data-tab="pet"]');
@@ -635,6 +660,8 @@ describe.skipIf(!HAS_FFMPEG)('[E2E-HOST] V2-P2-11K/L 工坊视频动作注册（
     await page.waitForSelector('[data-action-clip-preview]', { timeout: 20_000 });
 
     const stage = await waitForWindow(electronApp, 'pet-stage', 60_000);
+    // ★ V2-P2-11Y：等桌宠窗的清单确实换成**这个副本角色**（切角色是异步重载）
+    await waitForStageCharacter(stage, FORK_CHARACTER_ID);
     /** 桌宠舞台上**所有** video 的 src（预览与待机可能同时存在，取集合更稳） */
     /**
      * 桌宠舞台上**所有** video 的 src + currentSrc（预览与待机可能同时存在）。
@@ -743,6 +770,8 @@ describe.skipIf(!HAS_FFMPEG)('[E2E-HOST] V2-P2-11K/L 工坊视频动作注册（
     expect(shape!.idle.length).toBeGreaterThan(0);
 
     const stage = await waitForWindow(electronApp, 'pet-stage', 60_000);
+    // ★ V2-P2-11Y：等桌宠窗的清单确实换成小鲸（切角色是异步重载，不等会读到旧清单）
+    await waitForStageCharacter(stage, 'blue-whale-maid');
 
     // ── 门必须先放行 ──
     // ★ 诊断可观测：空闲链把门的判定挂到 `dataset.ambientGate`（allowed / 拒绝原因）。
@@ -860,6 +889,8 @@ describe.skipIf(!HAS_FFMPEG)('[E2E-HOST] V2-P2-11K/L 工坊视频动作注册（
     expect(shape!.clips[0]!.fileName).not.toBe(shape!.clips[1]!.fileName);
 
     const stage = await waitForWindow(electronApp, 'pet-stage', 60_000);
+    // ★ V2-P2-11Y：等桌宠窗的清单确实换成小鲸（切角色是异步重载，不等会读到旧清单）
+    await waitForStageCharacter(stage, 'blue-whale-maid');
     /** 桌宠舞台上所有 video 的 src + currentSrc（未编码 / 百分号编码两种都要查） */
     const stageSources = async (): Promise<string[]> =>
       await stage.evaluate(() =>
@@ -920,7 +951,7 @@ describe.skipIf(!HAS_FFMPEG)('[E2E-HOST] V2-P2-11K/L 工坊视频动作注册（
         directorBridge: { characterSelect(id: string): Promise<{ ok: boolean }> };
       }).directorBridge;
       return await bridge.characterSelect('blue-whale-maid');
-    });
+
     expect(selected.ok).toBe(true);
 
     // 从真实清单里取「玩」类的全部片段（不硬编码中文名）
@@ -947,6 +978,8 @@ describe.skipIf(!HAS_FFMPEG)('[E2E-HOST] V2-P2-11K/L 工坊视频动作注册（
     expect(shape!.clips.length).toBeGreaterThan(0);
 
     const stage = await waitForWindow(electronApp, 'pet-stage', 60_000);
+    // ★ V2-P2-11Y：等桌宠窗的清单确实换成小鲸（切角色是异步重载，不等会读到旧清单）
+    await waitForStageCharacter(stage, 'blue-whale-maid');
     /** 桌宠舞台上所有 video 的 src + currentSrc（未编码 / 百分号编码两种都要查） */
     const stageSources = async (): Promise<string[]> =>
       await stage.evaluate(() =>
@@ -990,6 +1023,127 @@ describe.skipIf(!HAS_FFMPEG)('[E2E-HOST] V2-P2-11K/L 工坊视频动作注册（
     await expect
       .poll(async () => has(await stageSources(), target.fileName), { timeout: 30_000, intervals: [300] })
       .toBe(true);
+  });
+
+});
+
+  // ─────────────────────── V2-P2-11Y：花活频率节流 + 引导真正接进模型 ───────────────────────
+  //
+  // ★ 本刀修的是 11X 的两个真实缺口：
+  //   ① **11X 的提示词引导接在死字段上** —— `blue-whale-maid.json` 的 `systemPromptTemplate`
+  //      没有生产消费方，LLM 实际读的是 `autodrive-host` 那个惰性 personaPrompt 取值函数
+  //      → 模型从来没收到过花活引导，也就从来没理由去写 `[花活:类别]`。
+  //   ② **频率不可控** —— 提示词只说「偶尔」，模型可能每次决策都写。
+  //
+  // ★ 本例组证明两件事：
+  //   A. 节流**真的拦得住**（连续两次 → 第二次被拒且如实报出原因）；
+  //   B. 花活引导**真的进了生效的 persona prompt**（且带动态的「刚做过」状态）——
+  //      这是 11X 缺的那一半，用**只读诊断通道**直接读到「传给 llm-planner 的那一份」。
+
+  it('花活频率节流：连续两次 → 第二次被拦下并如实报出原因', { timeout: 240_000 }, async () => {
+    const electronApp = app;
+    if (electronApp === null) throw new Error('Electron 未启动');
+    const page = await waitForWindow(electronApp, 'director');
+
+    const selected = await page.evaluate(async () => {
+      const bridge = (window as unknown as {
+        directorBridge: { characterSelect(id: string): Promise<{ ok: boolean }> };
+      }).directorBridge;
+      return await bridge.characterSelect('blue-whale-maid');
+    });
+    expect(selected.ok).toBe(true);
+
+    // ★ V2-P2-11Y：等桌宠窗的清单确实换成小鲸（切角色是异步重载，不等会读到旧清单）
+    const stage = await waitForWindow(electronApp, 'pet-stage', 60_000);
+    await waitForStageCharacter(stage, 'blue-whale-maid');
+
+    // 第一次：应当成功派发
+    const first = await page.evaluate(async () => {
+      const bridge = (window as unknown as {
+        directorBridge: {
+          petAmbientPerform(i: { category: string }): Promise<{
+            ok: boolean; dispatched: boolean; clipId: string; error?: string;
+          }>;
+        };
+      }).directorBridge;
+      return await bridge.petAmbientPerform({ category: '玩' });
+    });
+    expect(first.ok).toBe(true);
+    expect(first.dispatched).toBe(true);
+    expect(first.clipId).not.toBe('');
+
+    // 第二次（**立刻**）→ 必须被节流拦下
+    const second = await page.evaluate(async () => {
+      const bridge = (window as unknown as {
+        directorBridge: {
+          petAmbientPerform(i: { category: string }): Promise<{
+            ok: boolean; dispatched: boolean; clipId: string; error?: string;
+          }>;
+        };
+      }).directorBridge;
+      return await bridge.petAmbientPerform({ category: '吃' });
+    });
+    expect(second.ok).toBe(false);
+    expect(second.dispatched).toBe(false);
+    expect(second.clipId).toBe('');
+    // 如实报出「为什么没播」——不许静默
+    expect(second.error ?? '').toContain('最小间隔');
+  });
+
+  it('花活引导真的进了生效的 persona prompt（且带动态状态）', { timeout: 240_000 }, async () => {
+    const electronApp = app;
+    if (electronApp === null) throw new Error('Electron 未启动');
+    const page = await waitForWindow(electronApp, 'director');
+
+    // ① 引导必须在**真正生效**的 persona prompt 里
+    const before = await page.evaluate(async () => {
+      const bridge = (window as unknown as {
+        directorBridge: {
+          petAmbientRuntimeStatus(): Promise<{
+            personaPrompt: string; lastPerformAt: number; lastCategory: string; recentClipIds: string[];
+          }>;
+        };
+      }).directorBridge;
+      return await bridge.petAmbientRuntimeStatus();
+    });
+    // 模型必须知道**怎么写**、**有哪些类别**、**什么时候不要写**
+    expect(before.personaPrompt).toContain('[花活:类别]');
+    expect(before.personaPrompt).toContain('intent');
+    expect(before.personaPrompt).toContain('不要加');
+    for (const category of ['玩', '小动作', '吃', '余额', '时节']) {
+      expect(before.personaPrompt, category).toContain(category);
+    }
+    // ★ 角色自己的 persona **不能被引导吃掉**（拼接必须两段都在）
+    expect(before.personaPrompt).toContain('你是');
+
+    // ② 触发一次花活 → 运行时状态必须留下记录，且引导里出现**动态的「刚做过」**
+    //    （成功与否都无所谓：只要发生过，状态就该有记录；
+    //      若被上一用例的节流拦下，lastPerformAt 早已 > 0，断言同样成立）
+    await page.evaluate(async () => {
+      const bridge = (window as unknown as {
+        directorBridge: {
+          petAmbientPerform(i: { category: string }): Promise<{ ok: boolean }>;
+        };
+      }).directorBridge;
+      await bridge.petAmbientPerform({ category: '玩' });
+    });
+
+    const after = await page.evaluate(async () => {
+      const bridge = (window as unknown as {
+        directorBridge: {
+          petAmbientRuntimeStatus(): Promise<{
+            personaPrompt: string; lastPerformAt: number; lastCategory: string; recentClipIds: string[];
+          }>;
+        };
+      }).directorBridge;
+      return await bridge.petAmbientRuntimeStatus();
+    });
+    expect(after.lastPerformAt).toBeGreaterThan(0);
+    expect(after.lastCategory).not.toBe('');
+    expect(after.recentClipIds.length).toBeGreaterThan(0);
+    // ★ 引导必须**动态**带上「你刚做过什么」——这才是从源头抑制刷屏的那一半
+    expect(after.personaPrompt).toMatch(/上一次|刚刚/);
+    expect(after.personaPrompt).toContain(after.lastCategory);
   });
 
 });

@@ -637,6 +637,16 @@ export interface DirectorBridge {
    */
   petAmbientPerform(input: import('../../main/ambient-intent').PetAmbientPerformRequest): Promise<import('../../main/ambient-intent').PetAmbientPerformResponse>;
   /**
+   * V2-P2-11Y：花活运行时只读诊断 —— 返回**真正进 LLM** 的 persona prompt 与节流状态。
+   * 用途：验证「花活引导真的进了模型上下文」，而不是写在没有消费方的字段上。
+   */
+  petAmbientRuntimeStatus(): Promise<{
+    personaPrompt: string
+    lastPerformAt: number
+    lastCategory: string
+    recentClipIds: string[]
+  }>;
+  /**
    * V2-P2-11N：按动作取提示词包——主提示词 / 负面词 / 生成规格 / 适用参考图（**只含已批准的**）。
    * 主进程复用 11I 的既有纯函数编译，**不发起任何生成调用**。
    */

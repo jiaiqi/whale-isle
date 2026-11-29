@@ -153,3 +153,22 @@ preload/bridge 各加一行声明，桌宠侧只加两行 `lastEventAt = Date.no
 
 **★ 归属说明（诚实性）**：dsh-pet 的「分类随机链」**不精确到条**、也没有「模型表达表演意图」这层；
 **「模型自主表达 + 程序按类别挑素材」是鲸屿自研**，不是移植 dsh-pet 的行为。
+
+---
+
+## ★ 复评记录（2026-11-29 · V2-P2-11Y）
+
+11Y 开工前查证时发现：**本证据 §2 里写的「人格提示词引导」从来没有真正接上模型**。
+
+| 项 | 内容 |
+| --- | --- |
+| **缺陷** | 本证据 §1 写的「人格提示词引导」落在 `packages/shared-protocol/fixtures/blue-whale-maid.json` 的 `systemPromptTemplate` —— 而该字段**没有任何生产消费方**（`buildSystemPrompt()` 只有 persona-brain 的 spec 在用；desktop-host 零引用）。LLM 实际读的 persona 走的是 `autodrive-host.ts` 的惰性 `personaPrompt` 取值函数 → 角色注册表里的**硬编码字符串** |
+| **后果** | **模型从来没收到过花活引导** → 也就没有任何理由去写 `[花活:类别]` → 本刀的入口实际是**哑的**（解析与派发链是通的，但没人触发它） |
+| **★ 这正是本证据 §4.2 自己写下的教训的第三次实例** | 「判断某能力有没有要看**生产消费方**，不能看函数存不存在」——前两次是 `actionForEmotion` / `speakWithEmotion`，第三次是本刀自己的提示词引导 |
+| **改法（11Y）** | 花活引导改接到**真正生效**的 persona prompt（`autodrive-host.ts` 的惰性取值处动态拼装）；本文件的 `systemPromptTemplate` **恢复原样**（死字段不再承载活内容，避免再有人往里写） |
+| **回退成本** | 恢复本文件的 `systemPromptTemplate`（加回 11X 的引导语）+ 还原 `autodrive-host.ts` 的 persona 拼装；但那会**回到哑入口状态** |
+
+★ **本证据 §5 第 1 条「模型是否真的会写标记未验」在 11Y 之后依然成立** ——
+11Y 把引导**接到了生效路径**并加了可观测通道（能直接读到模型实际收到的 persona prompt），
+但「模型在真实 LLM 下会不会照做」**仍需真实 LLM + 真实游戏回合**才能观察。
+**11Y 只把「哑入口」变成了「通电的入口」，不等于「已观察到模型写字」。**

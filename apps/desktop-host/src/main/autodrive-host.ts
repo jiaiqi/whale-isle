@@ -26,11 +26,20 @@ import {
 import { createStardewCompanionReactions } from './stardew-companion-reactions';
 import {
   ambientPoolEntries,
+  AMBIENT_CATEGORIES,
   parseAmbientIntent,
   pickAmbientByCategory,
   PetAmbientPerformRequestSchema,
   type PetAmbientPerformResponse,
 } from './ambient-intent';
+import {
+  buildAmbientGuidance,
+  composePersonaPrompt,
+  INITIAL_AMBIENT_RUNTIME_STATE,
+  markAmbientPerformed,
+  throttleAmbientPerform,
+  type AmbientRuntimeState,
+} from './ambient-runtime';
 import type { PetWindowManager } from './pet-window-manager';
 import { ModelGateway } from '@workbench/model-gateway';
 import {
@@ -212,6 +221,26 @@ export function createAutodriveHost(
   const shortNameOf = characterShortName;
   const characterNow = (): PetCharacter | undefined => characterRegistry?.selected();
   const companionReactions = createStardewCompanionReactions();
+  /**
+   * 花活运行时状态（V2-P2-11Y）：跨决策轮保留，用于**频率节流**与**最近去重**。
+   *
+   * ★ 只在**真的派发出去**后更新（见 performAmbientIntent）——
+   *   派发失败不该占用节流额度，否则窗口没开时会陷入「永远在冷却」的假死。
+   */
+  let ambientRuntimeState: AmbientRuntimeState = INITIAL_AMBIENT_RUNTIME_STATE;
+  /**
+   * **真正生效给 LLM 的** persona prompt（V2-P2-11Y）。
+   *
+   * ★ 这一处是花活引导唯一的生效点：LLM 实际读的 persona 走
+   *   `autodrive-host` 的这个**惰性取值函数**（每次决策重新求值）
+   *   → 引导里的「你刚做过什么」始终是最新的。
+   * ★ `blue-whale-maid.json` 的 `systemPromptTemplate` **不是**生效点（它无生产消费方）。
+   */
+  const effectivePersonaPrompt = (): string =>
+    composePersonaPrompt(
+      characterNow()?.personaPrompt ?? '',
+      buildAmbientGuidance(ambientRuntimeState, Date.now(), AMBIENT_CATEGORIES),
+    );
 
   const windows: WebContents[] = [];
   const initialGameId = gameId;
@@ -372,7 +401,7 @@ export function createAutodriveHost(
       fallbackPlanner: adapter.createRulePlanner?.() ?? new RulePlanner(),
       ...(adapter.toolWhitelist !== undefined ? { toolWhitelist: adapter.toolWhitelist } : {}),
       isKeyAvailable: () => brainProviders.length > 0,
-      personaPrompt: () => characterNow()?.personaPrompt ?? '',
+      personaPrompt: () => effectivePersonaPrompt(),
       ...(memoryHost !== undefined ? { memoryContextProvider: (query: string) => memoryHost.contextFor(query) } : {}),
       ...(knowledgeContextProvider !== undefined ? { knowledgeContextProvider } : {}),
       ...(skillAccess === undefined ? {} : { skillAccess }),
@@ -726,8 +755,22 @@ export function createAutodriveHost(
     const result = performAmbientIntent(parsed.data.category);
     return result.ok
       ? { ok: true, error: '', dispatched: true, clipId: result.clipId }
-      : { ok: false, error: '该类别没有可播的氛围片段，或该角色的桌宠窗口未打开', dispatched: false, clipId: '' };
+      : { ok: false, error: result.error, dispatched: false, clipId: '' };
   });
+  /**
+   * V2-P2-11Y：花活运行时**只读诊断**（可观测）。
+   *
+   * ★ 为什么需要它：11X 最大的教训是「提示词写在没有生产消费方的字段上 → 等于没写」。
+   *   本通道返回的就是**真正传给 llm-planner 的那一份** persona prompt
+   *   （同一个 `effectivePersonaPrompt()` 表达式）→ 能直接验证「引导真的进了模型」。
+   * ★ 只读、无副作用，不改任何状态。
+   */
+  ipcMain.handle('pet:ambient-runtime-status', () => ({
+    personaPrompt: effectivePersonaPrompt(),
+    lastPerformAt: ambientRuntimeState.lastPerformAt,
+    lastCategory: ambientRuntimeState.lastCategory,
+    recentClipIds: [...ambientRuntimeState.recentClipIds],
+  }));
   /**
    * 广播前统一清洗用户可见文本（2026-11-22）：LLM 有时会在 intent/summary 里原样带出
    * <think>内心戏</think> 标签——气泡是纯文本渲染，不剥就会把标签直接显示给主人。
@@ -741,18 +784,32 @@ export function createAutodriveHost(
    * ★ 复用 11U 的 `pet:preview-clip` 精确通道（桌宠侧播**指定的那一条**，不是槽位内随机挑）→
    *   本刀**零改动**桌宠侧与 preload。
    * ★ 任何一环不满足都**如实不播**（类别无素材 / 该角色窗口没开 / 清单不可读）—— 不猜、不静默。
+   *
+   * ★ V2-P2-11Y 追加两道**前置条件**（不是决策，同 11V 的 ambient-gate 冷却门性质）：
+   *   ① **最小间隔节流**：距上次花活太近 → 本次不派发（如实报出原因）；
+   *   ② **最近去重**：尽量不连着播同一条（该类别素材被排空时回落全类别，不因此不播）。
    */
-  const performAmbientIntent = (category: string): { ok: boolean; clipId: string } => {
+  const performAmbientIntent = (category: string): { ok: boolean; clipId: string; error: string } => {
     const manager = petWindows?.() ?? null;
-    if (manager === null) return { ok: false, clipId: '' };
+    if (manager === null) return { ok: false, clipId: '', error: '桌宠窗口管理器未就绪' };
     const found = selectedCharacterManifest(characterRegistry);
-    if (!found.ok) return { ok: false, clipId: '' };
-    const picked = pickAmbientByCategory(ambientPoolEntries(found.manifest), category);
-    if (picked === null) return { ok: false, clipId: '' };
+    if (!found.ok) return { ok: false, clipId: '', error: '当前角色清单不可读' };
+    // ★ V2-P2-11Y：节流门（前置条件）。引导是治本，本门是治标的兜底。
+    const gate = throttleAmbientPerform(ambientRuntimeState, Date.now());
+    if (!gate.allowed) return { ok: false, clipId: '', error: gate.reason };
+    const picked = pickAmbientByCategory(
+      ambientPoolEntries(found.manifest),
+      category,
+      Math.random,
+      ambientRuntimeState.recentClipIds,
+    );
+    if (picked === null) return { ok: false, clipId: '', error: `该类别「${category}」没有可播的氛围片段` };
     const window = manager.findByCharacterId(found.character.id);
-    if (window === null) return { ok: false, clipId: '' };
+    if (window === null) return { ok: false, clipId: '', error: '该角色的桌宠窗口未打开' };
     window.send('pet:preview-clip', { characterId: found.character.id, clipId: picked.clipId });
-    return { ok: true, clipId: picked.clipId };
+    // ★ 只在**真的派发出去**后才记状态（派发失败不占用节流额度）
+    ambientRuntimeState = markAmbientPerformed(ambientRuntimeState, picked.clipId, category, Date.now());
+    return { ok: true, clipId: picked.clipId, error: '' };
   };
   const cleanEvent = (event: AutodriveEvent): AutodriveEvent => {
     if (event.type === 'decision') {

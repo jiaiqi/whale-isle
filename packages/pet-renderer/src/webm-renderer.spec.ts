@@ -385,18 +385,37 @@ describe('playClip 单条预览（T-M5-16）', () => {
     expect(host.ops.some((op) => op.startsWith('hide('))).toBe(false); // 旧画面未被隐藏
   });
 
-  it('switching 中静默让位（不抛错）', async () => {
-    const { renderer, load } = makeRenderer(MANIFEST);
+  /**
+   * ★ V2-P2-11Y **改既有语义**（原用例名「switching 中静默让位（不抛错）」）：
+   *   旧行为 = 上一条还没切完就到的请求被**静默丢弃** → 主人点了没反应，程序还不报错。
+   *   新行为 = **接管并播**（队列串行；残留的 switching 视为「上一轮已失效」而复位接管）。
+   *   回退成本 = 还原 `playClipNow` 里的 `if (this.switching) this.switching = false;`。
+   */
+  it('★ switching 残留时接管并播（不再静默丢弃请求）', async () => {
+    const { host, renderer, load } = makeRenderer(MANIFEST);
     await load();
     await renderer.play('idle');
-    // 构造 switching 态：用 fail 片使 play 抛错前 switching=true？——直接构造并发最稳：
-    // 让 idle→walk 的切换在进行中（FakeVideo.play 是同步 resolve，需人工延迟）
-    // 简化：借内部状态直接置 switching=true（测试同包白盒）
+    host.ops = [];
+    // 借内部状态直接置 switching=true（测试同包白盒）——模拟「上一轮因清单重载而没复位」
     (renderer as unknown as { switching: boolean }).switching = true;
     await expect(
       renderer.playClip({ clipId: 'x', webmPath: 'webm/x.webm', loop: true, playbackRate: 1, fps: 24, weight: 1 }),
     ).resolves.toBeUndefined();
-    (renderer as unknown as { switching: boolean }).switching = false;
+    // ★ 必须真的播了（旧行为会静默吞掉这条 → 桌宠毫无反应）
+    expect(host.ops).toContain('show(webm/x.webm)');
+  });
+
+  it('★ 连着两次 playClip（不等前一个）→ 两条都播，一个请求都不丢', async () => {
+    const { host, renderer, load } = makeRenderer(MANIFEST);
+    await load();
+    await renderer.play('idle');
+    host.ops = [];
+    const first = renderer.playClip({ clipId: 'a', webmPath: 'webm/a.webm', loop: false, playbackRate: 1, fps: 24, weight: 1 });
+    const second = renderer.playClip({ clipId: 'b', webmPath: 'webm/b.webm', loop: false, playbackRate: 1, fps: 24, weight: 1 });
+    await Promise.all([first, second]);
+    // ★ 旧行为（静默丢弃）下第二条根本不会播 → 这条断言本身就是**反向对照**
+    expect(host.ops).toContain('show(webm/a.webm)');
+    expect(host.ops).toContain('show(webm/b.webm)');
   });
 
   it('dispose 会使在途加载退出并 detach 备片，且复位 switching 允许新角色继续播放', async () => {
