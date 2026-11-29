@@ -296,7 +296,7 @@ export class LivLiveRenderer implements PetAvatarRenderer, ParametricRenderer { 
 | **10H** | 游戏伴随表现 | `stardew-companion-reactions.ts`、`autodrive-host.ts`、`emotion-map.ts`、`pet-stage/main.ts`（pet:perform）、spec | 10B, 10C | `COMPLETED+no-effect` 不庆祝；失败降级；P0 独占 |
 | **10I** | PSD2Live MCP 能力包 | `agent-harness/src/psd2live-mcp-pack.ts`（新）、`mcp-bridge.ts`、凭据封装、`autodrive-host.ts`（权限）、director UI 批准态、spec ×2 | 10B + **D5/D6/D7** | **BLOCKED** 直至法务回执；dry-run 强制、批准记录、token 不进日志 |
 | **10J** | 动画烘焙流水线 | `main/bake-pipeline.ts`（新）、`media.ts`（BakedAnimationManifest）、`video-pipeline.ts`（复用）、`livliv-renderer.ts`（renderPose 导出）、隐藏窗口页、spec | 10C + D8 | PNG 序列→VP9 alpha→QA 全链 `[E2E-HOST]`；帧率/画布/脚底基准可配 |
-| **10K** | 三张 Skill + 导入三件套本地化 | 技能目录 3 × `SKILL.md`、`main/psd-import.ts`（RuiC-01）、`main/variant-import.ts`（RuiC-03）、`character-studio-v2.ts`、spec ×2 | 10A + D9 | PSD 夹具往返；ECC 失败显式报错；蒙版外差异**回填前**测量；每个外部上传步骤有授权门 |
+| **10K** | 三张 Skill + 导入三件套本地化 | `apps/desktop-host/resources/skills/<skill>/SKILL.md` × 3（现有技能目录，13 个技能在此）、`main/psd-import.ts`（RuiC-01）、`main/variant-import.ts`（RuiC-03）、`character-studio-v2.ts`、spec ×2 | 10A + D9 | PSD 夹具往返；ECC 失败显式报错；蒙版外差异**回填前**测量；每个外部上传步骤有授权门 |
 | **10L** | 资产治理与许可门禁 | `ecosystem.ts`（+renderer）、`media.ts`（类别/许可映射）、`asset-registry-v2.ts`、`ecosystem-catalog/src/native-registry.ts`、`packs.ts`、`live-runtime.ts`（startSession 读 licenseScope）、Gate 2 脚本 | 10B + D1 | `verify:gate` Gate 2；NC 开播拒绝单测 |
 | **10M** | 小星生产路线比较 | — | **§17 解冻** | **BLOCKED**（owner 明确恢复后执行） |
 
@@ -327,3 +327,28 @@ export class LivLiveRenderer implements PetAvatarRenderer, ParametricRenderer { 
 3. **测试模型采购口径**：接受「白名单样本仅本地、不进仓库、不随包」（D2）或申请书面许可。
 
 拍板前，10B 起全部工单保持 `PENDING`；本 worktree 文档可先目视验收。
+
+---
+
+## 17. 委托覆盖对账（六个并行子任务 · 2026-11-30）
+
+> 口径：6 个子任务全部返回**可用**结果（0 失败 / 0 停止 / 0 空回执），产出六份档案（A1 / A2 / B / C / D / E）。本节逐个列出**子任务自己声明的未覆盖范围**与**任务书范围内没有任何子任务覆盖的部分**；RT2D-F 与本文的综合结论**不得**把这些写成已覆盖。
+
+| 子任务 | 承担范围 | 结果 | 子任务自述的未覆盖 / UNVERIFIED | 去向 |
+| --- | --- | --- | --- | --- |
+| **A1** 鲸屿差距审计（渲染 / 动作 / 语音 / 契约） | 任务书 §8 前半 + §10/§11/§12 现状面 | 可用（485 行，§0–§10 齐全） | ① `tools/mock-harness` 的 `headless-stage-inspector` 实际断言了什么**未读**；② 拖拽进行中氛围链是否被 `ambient-gate` 挡住——接口看「不挡」，**未实测**；③ 「睡眠 ≠ 已存档」的游戏侧保障（需读 GameBridge / autodrive-host 存档回执）不在本刀；④ 11X/11Y/11Z/11AF 的测试通过数与 E2E 结论均**引用** CURRENT.md，**未复跑**；⑤ `docs/REFERENCE-*.md` 既有档案未对照 | ①③ → 10C/10H 开工前置阅读；② → 10F 单测；④ → 各工单开工时复跑；⑤ → 见下第 1 条 |
+| **A2** 鲸屿差距审计（直播 / 游戏 / 资产 / 生态） | §8 后半 + §13/§14/§15/§16/§18 现状面 | 可用（251 行，§0–§10 齐全） | 隐藏页面 / 后台降频 / OBS CEF / WebGL2 / 透明渲染实测**未验**（ROADMAP:291 只验过 browser_source 像素变化与 CEF profile 全黑）；其余为一手静态阅读 | → §19 真机验收（10D / 10G） |
+| **B** LivLiv Player | §4 必读清单（src 28 文件 + FORMAT / FORMAT-v3 / API / schema / test / example / characters / NOTICE / package.json） | 可用（276 行，§1–§11） | ① livliv.ai/terms 条款**未抓取**；② 上游测试（headless Chromium + SwiftShader）鲸屿**未复跑**；③ example/ **未执行** | ① → D3；②③ → 10C 实测 |
+| **C** RuiC-2D | §5 必读清单 + 格式矩阵 + 红线证据 + 测试真相 | 可用（364 行，§1–§12） | ① 运行时像素与生图链路 UNVERIFIED（按纪律未运行）；② 上游 `.mavatar` 双向兼容**无测试**，UNVERIFIED；③ `npm test` 6 用例**未运行** | ① → 不采信为「链路可用」；② → 不依赖该兼容；③ → 10K 移植时以鲸屿自测替代 |
+| **D** Halfbody Skill | §6 必读清单（SKILL.md 243 行 / references 四份 / 40 份提示词 / rigkit 全模块 / vendor 逐项） | 可用（347 行，§1–§14） | HF Space 页 / 魔搭端点 / OpenAI 条款 / 两个 See-through 权重仓库**未访问**，许可 UNVERIFIED；作者 4 个演示 gif 的效果**未复现** | → D9（10K 前逐项核查） |
+| **E** PSD2Live | §7 必读清单 + Gradle 依赖图 + 348 文件 grep | 可用（331 行，§1–§12） | ① 示例素材 CC0 的实际文件在独立仓库，**未下载核实**（L8）；② `.moc3/.cmo3` 输出物条款仓库内无原文；③ **未找到**自动化「PSD → p2lrt → GPU 像素」测试（WebGL 像素比对为人工开发工具 `WebPlayerCheckTool.kt`） | ① → 10C/10I 前核实；② → D4；③ → 不采信为运行时像素证据 |
+
+**任务书范围内、本轮没有任何子任务覆盖的部分（如实）**：
+
+1. **§2「结合此前研究的 dsh-pet、CrossPet、aboutme-pets 与 ADR-005，不重新发明已经存在的成熟能力」的系统性对照未做。** 六个子任务均未逐一回读 `docs/REFERENCE-dsh-pet.md` / `REFERENCE-crosspet.md` / `REFERENCE-aboutme-pets.md` 的「采用什么」清单并与本专项交叉去重；本轮唯一的交叉点是 LivLiv Kujira 与 dsh-pet 大肥鱼同源（[REFERENCE-livliv-player §2](../../REFERENCE-livliv-player.md)）以及 A1 §3 的 pose-live 评估。**风险**：10K 的三张 Skill 与 RuiC 导入三件套，可能与 CrossPet 导入链 / aboutme-pets 精灵链 / 11T–11Q 素材生产链的既有能力重叠。**去向**：10K 开工前先补一张「既有档案采用清单 × 10K 步骤」去重表（docs-only，约 1 小时阅读）。
+2. **§17 小星生产路线**：按 §20 冻结，未评估（10M BLOCKED）。
+3. **§19 真机验收**：本单为文档类，全部 `[REAL-DEVICE]` 项未做（Mac mini M4 / Win11 均未测）。
+4. **`AGENTS.md §3.2 headless-stage-inspector` 的真实断言面**：未读（A1 ①）；它决定 10C 能否复用其截图 / 穿透校验，10C 开工第一步补读。
+5. **四个参考仓的运行时行为**：一律**未运行**（纪律），所有「能跑」结论均为代码级推断；其在鲸屿 Electron 透明窗内的真实表现只能在 10C / 10I 实测。
+
+**主控本人核验范围（与子任务区分）**：四仓根 LICENSE / NOTICE / `package.json`，psd2live `runtime/LICENSE`、`targets/runtime/LICENSE`、`targets/web/LICENSE`、`format-model/LICENSE`、`README §许可`，LivLiv 与 RuiC `characters/LICENSE.md`，RuiC `public/vendor/LICENSE-mesh-avatar.txt`，psd2live `THIRD_PARTY_NOTICES.md` 前 60 行，均为本会话一手阅读；本文 §13 工单表所列 15 个鲸屿既有文件路径已逐一 `test -f` 核实存在（含 `packages/ecosystem-catalog/src/native-registry.ts`、`packs.ts`）；其余行号**转引**各档案，未做第三方交叉复核。
