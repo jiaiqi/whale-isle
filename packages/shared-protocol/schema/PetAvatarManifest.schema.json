@@ -16,7 +16,8 @@
             "webm-alpha",
             "live2d",
             "sprite-sheet",
-            "pose-skin"
+            "pose-skin",
+            "livliv"
           ]
         },
         "licenseScope": {
@@ -696,6 +697,78 @@
             ],
             "additionalProperties": false
           }
+        },
+        "assetVersion": {
+          "type": "string"
+        },
+        "meshModel": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "livliv"
+            },
+            "formatVersion": {
+              "type": "number",
+              "const": 4
+            },
+            "packagePath": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "licenseScope": {
+              "type": "string",
+              "enum": [
+                "DEV_ONLY_NON_COMMERCIAL",
+                "COMMERCIAL_READY"
+              ]
+            },
+            "attribution": {
+              "default": "",
+              "type": "string"
+            },
+            "motions": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "motionId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "triggerKind": {
+                    "default": "action",
+                    "type": "string",
+                    "enum": [
+                      "action",
+                      "expression"
+                    ]
+                  },
+                  "triggerId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "motionId",
+                  "triggerId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "formatVersion",
+            "packagePath",
+            "sha256"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [

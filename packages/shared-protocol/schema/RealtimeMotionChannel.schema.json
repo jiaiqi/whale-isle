@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RealtimeMotionChannel",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/RealtimeMotionChannel",
+  "$defs": {
+    "RealtimeMotionChannel": {
+      "type": "string",
+      "enum": [
+        "lip_sync",
+        "expression",
+        "gaze",
+        "body_pose",
+        "physics",
+        "prop",
+        "fx",
+        "locomotion"
+      ]
+    }
+  }
+}

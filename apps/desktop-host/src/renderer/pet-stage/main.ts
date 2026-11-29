@@ -656,6 +656,14 @@ async function loadCharacterManifest(id: string): Promise<void> {
       lines: poseLines ?? {},
       effects: mergePoseEffects(POSE_EFFECTS, config?.ok === true ? config.fx : undefined),
     });
+  } else if (rawManifest.renderer === 'live2d' || rawManifest.renderer === 'livliv') {
+    // V2-P3-10B（RT2D-A1 §0.1）：未接线渲染器**显式拒绝**——旧路径的终极 else 会把
+    //   'live2d' 清单静默交给 WebmVideoRenderer，把「渲染后端缺失」伪装成「换了种素材」，
+    //   真机只看到角色消失而无任何日志线索。'live2d' 留给 Cubism（08C）；
+    //   'livliv' 由 V2-P3-10C 接入 LivLiveRenderer，届时本分支先于终态 else 命中。
+    throw new Error(
+      `[pet-stage] renderer='${rawManifest.renderer}' 尚无渲染实现（拒绝静默回落 webm）：live2d→08C / livliv→V2-P3-10C`,
+    );
   } else {
     nextRenderer = new WebmVideoRenderer({ host, videoFactory });
   }

@@ -1680,6 +1680,7 @@ class PetRendererType(StrEnum):
     live2d = 'live2d'
     sprite_sheet = 'sprite-sheet'
     pose_skin = 'pose-skin'
+    livliv = 'livliv'
 
 
 class PetActionState(StrEnum):
@@ -1769,6 +1770,7 @@ class Renderer(StrEnum):
     live2d = 'live2d'
     sprite_sheet = 'sprite-sheet'
     pose_skin = 'pose-skin'
+    livliv = 'livliv'
 
 
 class LicenseScope6(StrEnum):
@@ -2035,6 +2037,33 @@ class Script(BaseModel):
     reviewStatus: ReviewStatus | None = 'draft'
 
 
+class TriggerKind(StrEnum):
+    action = 'action'
+    expression = 'expression'
+
+
+class Motion(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    motionId: Annotated[str, Field(min_length=1)]
+    triggerKind: TriggerKind | None = 'action'
+    triggerId: Annotated[str, Field(min_length=1)]
+
+
+class MeshModel(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    kind: Literal['livliv']
+    formatVersion: Literal[4]
+    packagePath: Annotated[str, Field(min_length=1)]
+    sha256: Annotated[str, Field(pattern='^[0-9a-f]{64}$')]
+    licenseScope: LicenseScope6 | None = None
+    attribution: str | None = ''
+    motions: Annotated[list[Motion] | None, Field(validate_default=True)] = []
+
+
 class PetAvatarManifest(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -2053,6 +2082,335 @@ class PetAvatarManifest(BaseModel):
         list[AmbientPoolItem] | None, Field(validate_default=True)
     ] = []
     scripts: Annotated[list[Script] | None, Field(validate_default=True)] = []
+    assetVersion: str | None = None
+    meshModel: MeshModel | None = None
+
+
+class RealtimeMotionChannel(StrEnum):
+    lip_sync = 'lip_sync'
+    expression = 'expression'
+    gaze = 'gaze'
+    body_pose = 'body_pose'
+    physics = 'physics'
+    prop = 'prop'
+    fx = 'fx'
+    locomotion = 'locomotion'
+
+
+class RealtimeParameterId(StrEnum):
+    angleX = 'angleX'
+    angleY = 'angleY'
+    angleZ = 'angleZ'
+    bodyAngleX = 'bodyAngleX'
+    bodyAngleZ = 'bodyAngleZ'
+    breath = 'breath'
+    eyeLOpen = 'eyeLOpen'
+    eyeROpen = 'eyeROpen'
+    eyeSmile = 'eyeSmile'
+    gazeX = 'gazeX'
+    gazeY = 'gazeY'
+    browY = 'browY'
+    browAngle = 'browAngle'
+    mouthOpen = 'mouthOpen'
+    mouthForm = 'mouthForm'
+    vowel = 'vowel'
+    blush = 'blush'
+    armAngle = 'armAngle'
+    handAngle = 'handAngle'
+
+
+class LivlivMotionAction(StrEnum):
+    nod = 'nod'
+    shake = 'shake'
+    tilt = 'tilt'
+    hop = 'hop'
+    shy = 'shy'
+    away = 'away'
+
+
+class Id(StrEnum):
+    angleX = 'angleX'
+    angleY = 'angleY'
+    angleZ = 'angleZ'
+    bodyAngleX = 'bodyAngleX'
+    bodyAngleZ = 'bodyAngleZ'
+    breath = 'breath'
+    eyeLOpen = 'eyeLOpen'
+    eyeROpen = 'eyeROpen'
+    eyeSmile = 'eyeSmile'
+    gazeX = 'gazeX'
+    gazeY = 'gazeY'
+    browY = 'browY'
+    browAngle = 'browAngle'
+    mouthOpen = 'mouthOpen'
+    mouthForm = 'mouthForm'
+    vowel = 'vowel'
+    blush = 'blush'
+    armAngle = 'armAngle'
+    handAngle = 'handAngle'
+
+
+class RealtimeParameterRange(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: Id
+    min: float
+    max: float
+    default: float
+
+
+class Target(StrEnum):
+    pointer = 'pointer'
+    explicit = 'explicit'
+
+
+class RealtimeGaze(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    x: Annotated[float, Field(ge=-1.0, le=1.0)]
+    y: Annotated[float, Field(ge=-1.0, le=1.0)]
+    target: Target | None
+
+
+class RealtimeInterruptibility(StrEnum):
+    never = 'never'
+    on_complete = 'on_complete'
+    immediate = 'immediate'
+
+
+class MotionCompletionStatus(StrEnum):
+    completed = 'completed'
+    interrupted = 'interrupted'
+    failed = 'failed'
+
+
+class Status5(StrEnum):
+    completed = 'completed'
+    interrupted = 'interrupted'
+    failed = 'failed'
+
+
+class MotionCompletion(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    motionId: Annotated[str, Field(min_length=1)]
+    status: Status5
+    elapsedMs: Annotated[float, Field(ge=0.0)]
+
+
+class RealtimeCapability(StrEnum):
+    webgl2 = 'webgl2'
+    mesh_deform = 'mesh_deform'
+    chain_physics = 'chain_physics'
+    lip_sync_vowel = 'lip_sync_vowel'
+    expression_set = 'expression_set'
+    gaze = 'gaze'
+    fullbody_anchors = 'fullbody_anchors'
+    pose_snapshot = 'pose_snapshot'
+    offline_render = 'offline_render'
+
+
+class RealtimeTarget(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    characterId: Annotated[str, Field(min_length=1)]
+    petInstanceId: Annotated[str, Field(min_length=1)]
+    embodimentInstanceId: Annotated[str, Field(min_length=1)]
+    assetVersion: Annotated[str, Field(min_length=1)]
+    generation: Annotated[int, Field(ge=0)]
+
+
+class Target1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    characterId: Annotated[str, Field(min_length=1)]
+    petInstanceId: Annotated[str, Field(min_length=1)]
+    embodimentInstanceId: Annotated[str, Field(min_length=1)]
+    assetVersion: Annotated[str, Field(min_length=1)]
+    generation: Annotated[int, Field(ge=0)]
+
+
+class MotionChannel(StrEnum):
+    lip_sync = 'lip_sync'
+    expression = 'expression'
+    gaze = 'gaze'
+    body_pose = 'body_pose'
+    physics = 'physics'
+    prop = 'prop'
+    fx = 'fx'
+    locomotion = 'locomotion'
+
+
+class ParameterRangeItem(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: Id
+    min: float
+    max: float
+    default: float
+
+
+class Target2(StrEnum):
+    pointer = 'pointer'
+    explicit = 'explicit'
+
+
+class Gaze(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    x: Annotated[float, Field(ge=-1.0, le=1.0)]
+    y: Annotated[float, Field(ge=-1.0, le=1.0)]
+    target: Target2 | None
+
+
+class Viseme(StrEnum):
+    closed = 'closed'
+    wide = 'wide'
+    round = 'round'
+    open = 'open'
+    teeth = 'teeth'
+
+
+class LipSync(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    timestampMs: Annotated[float, Field(ge=0.0)]
+    durationMs: Annotated[float, Field(ge=0.0)]
+    viseme: Viseme
+    amplitude: Annotated[float, Field(ge=0.0, le=1.0)]
+    rmsDb: Annotated[float, Field(ge=-120.0, le=0.0)]
+
+
+class Priority(StrEnum):
+    safety_system = 'safety_system'
+    interactive_game = 'interactive_game'
+    vocal_lipsync = 'vocal_lipsync'
+    performance_choreo = 'performance_choreo'
+    emotion_gesture = 'emotion_gesture'
+    idle_ambient = 'idle_ambient'
+
+
+class Interruptibility(StrEnum):
+    never = 'never'
+    on_complete = 'on_complete'
+    immediate = 'immediate'
+
+
+class RealtimePerformanceCommand(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    target: Target1
+    motionId: Annotated[str | None, Field(min_length=1)] = None
+    motionChannel: MotionChannel
+    parameterRange: list[ParameterRangeItem] | None = None
+    expression: Annotated[str | None, Field(min_length=1)] = None
+    intensity: Annotated[float | None, Field(ge=0.0, le=1.0)] = None
+    gaze: Gaze | None = None
+    lipSync: LipSync | None = None
+    weight: Annotated[float, Field(ge=0.0, le=1.0)]
+    priority: Priority
+    fadeInMs: Annotated[int | None, Field(ge=0)] = 120
+    fadeOutMs: Annotated[int | None, Field(ge=0)] = 180
+    interruptibility: Interruptibility
+
+
+class Target3(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    characterId: Annotated[str, Field(min_length=1)]
+    petInstanceId: Annotated[str, Field(min_length=1)]
+    embodimentInstanceId: Annotated[str, Field(min_length=1)]
+    assetVersion: Annotated[str, Field(min_length=1)]
+    generation: Annotated[int, Field(ge=0)]
+
+
+class Capability1(StrEnum):
+    webgl2 = 'webgl2'
+    mesh_deform = 'mesh_deform'
+    chain_physics = 'chain_physics'
+    lip_sync_vowel = 'lip_sync_vowel'
+    expression_set = 'expression_set'
+    gaze = 'gaze'
+    fullbody_anchors = 'fullbody_anchors'
+    pose_snapshot = 'pose_snapshot'
+    offline_render = 'offline_render'
+
+
+class ParameterRangeItem1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: Id
+    min: float
+    max: float
+    default: float
+
+
+class MotionCompletion1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    motionId: Annotated[str, Field(min_length=1)]
+    status: Status5
+    elapsedMs: Annotated[float, Field(ge=0.0)]
+
+
+class RealtimePerformanceReport(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    target: Target3
+    renderReady: bool
+    firstFrameAtMs: Annotated[float | None, Field(ge=0.0)] = None
+    capabilities: list[Capability1]
+    parameterRange: list[ParameterRangeItem1]
+    motionCompletion: MotionCompletion1 | None = None
+    contextLost: bool | None = None
+
+
+class InstanceKind(StrEnum):
+    desktop = 'desktop'
+    obs = 'obs'
+    editor_preview = 'editor-preview'
+
+
+class ActiveChannel(StrEnum):
+    lip_sync = 'lip_sync'
+    expression = 'expression'
+    gaze = 'gaze'
+    body_pose = 'body_pose'
+    physics = 'physics'
+    prop = 'prop'
+    fx = 'fx'
+    locomotion = 'locomotion'
+
+
+class PerformanceStateSnapshot(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    sessionId: Annotated[str, Field(min_length=1)]
+    characterId: Annotated[str, Field(min_length=1)]
+    embodimentInstanceId: Annotated[str, Field(min_length=1)]
+    assetVersion: Annotated[str, Field(min_length=1)]
+    generation: Annotated[int, Field(ge=0)]
+    seq: Annotated[int, Field(ge=0)]
+    monotonicMs: Annotated[float, Field(ge=0.0)]
+    instanceKind: InstanceKind
+    params: dict[str, float]
+    expression: str | None
+    activeChannels: list[ActiveChannel] | None = []
+    staleAfterMs: Annotated[float, Field(gt=0.0)]
 
 
 class SourceModule(StrEnum):
@@ -2062,7 +2420,7 @@ class SourceModule(StrEnum):
     system_alert = 'system-alert'
 
 
-class Priority(StrEnum):
+class Priority1(StrEnum):
     P0_INTERRUPT = 'P0_INTERRUPT'
     P1_CADENCE = 'P1_CADENCE'
     P2_IDLE = 'P2_IDLE'
@@ -2082,7 +2440,7 @@ class AudioPlaybackLease(BaseModel):
     )
     leaseId: UUID
     sourceModule: SourceModule
-    priority: Priority
+    priority: Priority1
     ttlMs: Annotated[int, Field(ge=500, le=300000)]
     emotionTag: EmotionTag
     textSubtitle: str
@@ -2091,7 +2449,7 @@ class AudioPlaybackLease(BaseModel):
     actionState: ActionState
 
 
-class Status5(StrEnum):
+class Status7(StrEnum):
     COMPLETED = 'COMPLETED'
     INTERRUPTED_BY_P0 = 'INTERRUPTED_BY_P0'
     TTL_EXPIRED = 'TTL_EXPIRED'
@@ -2104,20 +2462,12 @@ class AudioPlaybackReceipt(BaseModel):
         extra='forbid',
     )
     leaseId: UUID
-    status: Status5
+    status: Status7
     actualPlayedMs: Annotated[float, Field(ge=0.0)]
     timestamp: float
 
 
-class Viseme(StrEnum):
-    closed = 'closed'
-    wide = 'wide'
-    round = 'round'
-    open = 'open'
-    teeth = 'teeth'
-
-
-class Viseme1(BaseModel):
+class Viseme2(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -2131,7 +2481,7 @@ class LipEnvelope(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    visemes: list[Viseme1]
+    visemes: list[Viseme2]
     totalDurationMs: Annotated[float, Field(ge=0.0)]
 
 
@@ -2181,7 +2531,7 @@ class Format(StrEnum):
     ogg = 'ogg'
 
 
-class Viseme4(StrEnum):
+class Viseme5(StrEnum):
     closed = 'closed'
     wide = 'wide'
     round = 'round'
@@ -2189,11 +2539,11 @@ class Viseme4(StrEnum):
     teeth = 'teeth'
 
 
-class Viseme3(BaseModel):
+class Viseme4(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    viseme: Viseme4
+    viseme: Viseme5
     startMs: Annotated[float, Field(ge=0.0)]
     durationMs: Annotated[float, Field(ge=0.0)]
     amplitude: Annotated[float | None, Field(ge=0.0, le=1.0)] = 0.6
@@ -2203,7 +2553,7 @@ class LipEnvelope1(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    visemes: list[Viseme3]
+    visemes: list[Viseme4]
     totalDurationMs: Annotated[float, Field(ge=0.0)]
 
 
@@ -2537,7 +2887,7 @@ class ToolName(StrEnum):
     go_to_sleep = 'go_to_sleep'
 
 
-class Status6(StrEnum):
+class Status8(StrEnum):
     COMPLETED = 'COMPLETED'
     FAILED = 'FAILED'
     UNCERTAIN = 'UNCERTAIN'
@@ -2572,7 +2922,7 @@ class StardewMcpActionReceipt(BaseModel):
     )
     actionId: UUID
     toolName: ToolName
-    status: Status6
+    status: Status8
     failureOrUncertainReason: str | None = None
     gameStateSnapshot: GameStateSnapshot
 
@@ -2609,7 +2959,7 @@ class GameBridgeReceipt(BaseModel):
     )
     actionId: UUID
     tool: Annotated[str, Field(min_length=1)]
-    status: Status6
+    status: Status8
     reason: str | None = None
     startedAt: float
     completedAt: float
@@ -2621,7 +2971,7 @@ class Receipt1(BaseModel):
     )
     actionId: UUID
     tool: Annotated[str, Field(min_length=1)]
-    status: Status6
+    status: Status8
     reason: str | None = None
     startedAt: float
     completedAt: float
@@ -2903,7 +3253,7 @@ class TerrariaActionReceipt(BaseModel):
     )
     actionId: UUID
     tool: Annotated[str, Field(min_length=1)]
-    status: Status6
+    status: Status8
     reason: str | None = None
     startedAt: float
     completedAt: float
@@ -3138,7 +3488,7 @@ class DstActionReceipt(BaseModel):
     )
     actionId: UUID
     tool: Annotated[str, Field(min_length=1)]
-    status: Status6
+    status: Status8
     reason: str | None = None
     startedAt: float
     completedAt: float
@@ -3385,6 +3735,7 @@ class Trigger1(StrEnum):
     follow = 'follow'
     gift = 'gift'
     like_goal = 'like_goal'
+    gift_cumulative = 'gift_cumulative'
 
 
 class Action1(BaseModel):
@@ -3703,7 +4054,7 @@ class Metric(BaseModel):
     source: Source5 | None = 'manual'
 
 
-class Status11(StrEnum):
+class Status13(StrEnum):
     active = 'active'
     completed = 'completed'
     paused = 'paused'
@@ -3718,7 +4069,7 @@ class TeamGoal(BaseModel):
     gameId: GameId
     metrics: Annotated[list[Metric] | None, Field(validate_default=True)] = []
     deadline: str | None = ''
-    status: Status11 | None = 'active'
+    status: Status13 | None = 'active'
 
 
 class Role(StrEnum):
@@ -3726,7 +4077,7 @@ class Role(StrEnum):
     ai = 'ai'
 
 
-class Status12(StrEnum):
+class Status14(StrEnum):
     working = 'working'
     idle = 'idle'
     need_help = 'need_help'
@@ -3742,7 +4093,7 @@ class TeamAssignment(BaseModel):
     role: Role
     task: str
     zone: str
-    status: Status12 | None = 'idle'
+    status: Status14 | None = 'idle'
     progressNote: str | None = ''
     updatedAt: Annotated[int, Field(ge=0)]
 
@@ -3758,7 +4109,7 @@ class Metric1(BaseModel):
     source: Source5 | None = 'manual'
 
 
-class Status13(StrEnum):
+class Status15(StrEnum):
     active = 'active'
     completed = 'completed'
     paused = 'paused'
@@ -3773,10 +4124,10 @@ class Goal(BaseModel):
     gameId: GameId
     metrics: Annotated[list[Metric1] | None, Field(validate_default=True)] = []
     deadline: str | None = ''
-    status: Status13 | None = 'active'
+    status: Status15 | None = 'active'
 
 
-class Status14(StrEnum):
+class Status16(StrEnum):
     working = 'working'
     idle = 'idle'
     need_help = 'need_help'
@@ -3792,7 +4143,7 @@ class Assignment(BaseModel):
     role: Role
     task: str
     zone: str
-    status: Status14 | None = 'idle'
+    status: Status16 | None = 'idle'
     progressNote: str | None = ''
     updatedAt: Annotated[int, Field(ge=0)]
 
@@ -4826,7 +5177,7 @@ class SimilarityReview(BaseModel):
     notes: list[str] | None = []
 
 
-class Status15(StrEnum):
+class Status17(StrEnum):
     candidate = 'candidate'
     approved = 'approved'
     rejected = 'rejected'
@@ -4848,7 +5199,7 @@ class GeminiAstralCostumeCandidate(BaseModel):
     promptPath: Annotated[str, Field(min_length=1)]
     design: Design
     similarityReview: SimilarityReview
-    status: Status15
+    status: Status17
     createdAt: Annotated[str, Field(min_length=1)]
 
 
@@ -5131,7 +5482,7 @@ class MediaVideoJobRequest(BaseModel):
     identityAnchor: IdentityAnchor | None = None
 
 
-class Status16(StrEnum):
+class Status18(StrEnum):
     queued = 'queued'
     submitting = 'submitting'
     generating = 'generating'
@@ -5148,7 +5499,7 @@ class MediaVideoJobSnapshot(BaseModel):
         extra='forbid',
     )
     jobId: Annotated[str, Field(min_length=1)]
-    status: Status16
+    status: Status18
     operationId: str | None = None
     progress: Annotated[float | None, Field(ge=0.0, le=1.0)] = 0
     outputPath: str | None = None
@@ -5338,7 +5689,7 @@ class MediaVideoProcessReport(BaseModel):
     warnings: list[str] | None = []
 
 
-class Status17(StrEnum):
+class Status19(StrEnum):
     pending = 'pending'
     reviewed = 'reviewed'
     restricted = 'restricted'
@@ -5357,7 +5708,7 @@ class MediaPlatformAuthorization(BaseModel):
     allowRedistribution: bool | None = False
     aiLabelRequired: bool | None = False
     termsNote: str | None = ''
-    status: Status17 | None = 'pending'
+    status: Status19 | None = 'pending'
     reviewedAt: ReviewedAt | None = None
 
 
@@ -5377,7 +5728,7 @@ class WindowKind(StrEnum):
     total = 'total'
 
 
-class Status18(StrEnum):
+class Status20(StrEnum):
     ok = 'ok'
     warning = 'warning'
     exhausted = 'exhausted'
@@ -5414,7 +5765,7 @@ class Window(BaseModel):
     )
     windowKind: WindowKind
     label: Annotated[str, Field(min_length=1)]
-    status: Status18 | None = 'unknown'
+    status: Status20 | None = 'unknown'
     usedPercent: UsedPercent | None = None
     remainingPercent: RemainingPercent | None = None
     usedTokens: UsedTokens | None = None
@@ -5452,7 +5803,7 @@ class MediaPlatformQuotaSnapshot(BaseModel):
     confirmed: bool | None = False
 
 
-class Status19(StrEnum):
+class Status21(StrEnum):
     pending = 'pending'
     reviewed = 'reviewed'
     restricted = 'restricted'
@@ -5467,11 +5818,11 @@ class Authorization(BaseModel):
     allowRedistribution: bool | None = False
     aiLabelRequired: bool | None = False
     termsNote: str | None = ''
-    status: Status19 | None = 'pending'
+    status: Status21 | None = 'pending'
     reviewedAt: ReviewedAt | None = None
 
 
-class Status20(StrEnum):
+class Status22(StrEnum):
     ok = 'ok'
     warning = 'warning'
     exhausted = 'exhausted'
@@ -5484,7 +5835,7 @@ class Window1(BaseModel):
     )
     windowKind: WindowKind
     label: Annotated[str, Field(min_length=1)]
-    status: Status20 | None = 'unknown'
+    status: Status22 | None = 'unknown'
     usedPercent: UsedPercent | None = None
     remainingPercent: RemainingPercent | None = None
     usedTokens: UsedTokens | None = None
@@ -5693,7 +6044,7 @@ class Budget2(BaseModel):
     maxConcurrent: Annotated[int | None, Field(ge=1, le=16)] = 2
 
 
-class Status21(StrEnum):
+class Status23(StrEnum):
     pending = 'pending'
     reviewed = 'reviewed'
     restricted = 'restricted'
@@ -5708,11 +6059,11 @@ class Authorization1(BaseModel):
     allowRedistribution: bool | None = False
     aiLabelRequired: bool | None = False
     termsNote: str | None = ''
-    status: Status21 | None = 'pending'
+    status: Status23 | None = 'pending'
     reviewedAt: ReviewedAt | None = None
 
 
-class Status22(StrEnum):
+class Status24(StrEnum):
     ok = 'ok'
     warning = 'warning'
     exhausted = 'exhausted'
@@ -5725,7 +6076,7 @@ class Window2(BaseModel):
     )
     windowKind: WindowKind
     label: Annotated[str, Field(min_length=1)]
-    status: Status22 | None = 'unknown'
+    status: Status24 | None = 'unknown'
     usedPercent: UsedPercent | None = None
     remainingPercent: RemainingPercent | None = None
     usedTokens: UsedTokens | None = None
@@ -5873,7 +6224,7 @@ class TrustLevel(StrEnum):
     third_party_isolated = 'third-party-isolated'
 
 
-class Status23(StrEnum):
+class Status25(StrEnum):
     idle = 'idle'
     running = 'running'
     crashed = 'crashed'
@@ -5887,7 +6238,7 @@ class PluginSandboxHealth(BaseModel):
     pluginId: Annotated[str, Field(min_length=1)]
     trustLevel: TrustLevel
     isolated: bool
-    status: Status23
+    status: Status25
     restarts: Annotated[int, Field(ge=0)]
     timeoutMs: Annotated[int, Field(gt=0)]
     lastError: str | None = None
@@ -5918,7 +6269,7 @@ class SourceType6(StrEnum):
     development = 'development'
 
 
-class LicenseScope11(StrEnum):
+class LicenseScope12(StrEnum):
     original_owned = 'original-owned'
     commercial_ok = 'commercial-ok'
     redistribution_with_attribution = 'redistribution-with-attribution'
@@ -6129,7 +6480,7 @@ class AssetLicenseState(StrEnum):
     prohibited = 'prohibited'
 
 
-class Status24(StrEnum):
+class Status26(StrEnum):
     ok = 'ok'
     warn = 'warn'
     error = 'error'
@@ -6140,7 +6491,7 @@ class Health2(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    status: Status24 | None = 'unknown'
+    status: Status26 | None = 'unknown'
     summary: str | None = None
     lastProbeAt: str | None = None
     restarts: Annotated[int | None, Field(ge=0)] = 0
@@ -6165,7 +6516,7 @@ class EcosystemComponent(BaseModel):
     publisher: str | None = ''
     contentHash: str | None = None
     license: str | None = 'UNKNOWN'
-    licenseScope: LicenseScope11 | None = 'unknown'
+    licenseScope: LicenseScope12 | None = 'unknown'
     licenseScopeSource: LicenseScopeSource | None = 'unknown'
     attribution: str | None = None
     derivatives: Derivatives | None = None
@@ -6559,6 +6910,39 @@ class AIWorkbenchContracts(BaseModel):
     PetActionState_1: Annotated[PetActionState, Field(alias='PetActionState')]
     PetAvatarClip_1: Annotated[PetAvatarClip, Field(alias='PetAvatarClip')]
     PetAvatarManifest_1: Annotated[PetAvatarManifest, Field(alias='PetAvatarManifest')]
+    RealtimeMotionChannel_1: Annotated[
+        RealtimeMotionChannel, Field(alias='RealtimeMotionChannel')
+    ]
+    RealtimeParameterId_1: Annotated[
+        RealtimeParameterId, Field(alias='RealtimeParameterId')
+    ]
+    LivlivMotionAction_1: Annotated[
+        LivlivMotionAction, Field(alias='LivlivMotionAction')
+    ]
+    RealtimeParameterRange_1: Annotated[
+        RealtimeParameterRange, Field(alias='RealtimeParameterRange')
+    ]
+    RealtimeGaze_1: Annotated[RealtimeGaze, Field(alias='RealtimeGaze')]
+    RealtimeInterruptibility_1: Annotated[
+        RealtimeInterruptibility, Field(alias='RealtimeInterruptibility')
+    ]
+    MotionCompletionStatus_1: Annotated[
+        MotionCompletionStatus, Field(alias='MotionCompletionStatus')
+    ]
+    MotionCompletion_1: Annotated[MotionCompletion, Field(alias='MotionCompletion')]
+    RealtimeCapability_1: Annotated[
+        RealtimeCapability, Field(alias='RealtimeCapability')
+    ]
+    RealtimeTarget_1: Annotated[RealtimeTarget, Field(alias='RealtimeTarget')]
+    RealtimePerformanceCommand_1: Annotated[
+        RealtimePerformanceCommand, Field(alias='RealtimePerformanceCommand')
+    ]
+    RealtimePerformanceReport_1: Annotated[
+        RealtimePerformanceReport, Field(alias='RealtimePerformanceReport')
+    ]
+    PerformanceStateSnapshot_1: Annotated[
+        PerformanceStateSnapshot, Field(alias='PerformanceStateSnapshot')
+    ]
     AudioPlaybackLease_1: Annotated[
         AudioPlaybackLease, Field(alias='AudioPlaybackLease')
     ]

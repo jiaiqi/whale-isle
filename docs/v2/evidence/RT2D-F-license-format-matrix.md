@@ -182,8 +182,8 @@
 
 | # | 事项 | 事实依据 | 需要谁决定 | 阻塞的工单 |
 | --- | --- | --- | --- | --- |
-| D1 | 鲸屿商业化主体是**个人**还是**公司/组织**（决定 LivLiv 样本与未来导出模型能否商用；年营收 > 1000 万日元是否触发 Cubism Release License） | LivLiv `LICENSE.md:21`；psd2live `licenses/CubismSdkForNative-5-r.5/LICENSE.md:11-13` | **Owner** | 资产许可映射（10L） |
-| D2 | 是否接受「测试模型本地使用、不随包、不进仓库」的边界，或向 LivLiv 申请书面许可 | LivLiv `LICENSE.md:14` | **Owner** | 10C 测试模型采购 |
+| D1 | **待拍板**。鲸屿商业化主体是**个人**还是**公司/组织**（决定 LivLiv 样本与未来导出模型能否商用；年营收 > 1000 万日元是否触发 Cubism Release License） | LivLiv `LICENSE.md:21`；psd2live `licenses/CubismSdkForNative-5-r.5/LICENSE.md:11-13` | **Owner** | 资产许可映射（10L） |
+| D2 | **已拍板（2026-11-30 owner，会话内推荐项自动采录）**：接受「测试模型本地使用、不随包、不进仓库」边界；不采购、不生图；如后续要正式分发再申请书面许可 | LivLiv `LICENSE.md:14` | **Owner** | 10C 测试模型采购（已解锁） |
 | D3 | 小星 `.livliv` 生产路线（livliv.ai 导出 `LicenseRef-LivLiv-Terms` vs 自研 vs 其他）——**§17 冻结中，本轮只登记** | `FORMAT.md §3` | **Owner** | 10M（BLOCKED） |
 | D4 | `.moc3` / `.cmo3` 的分发与商用条件（读 Live2D EULA 原文） | psd2live `licenses/*` 只是路由文件，无正文 | **法务** | 08C（非本系列） |
 | D5 | 「外部 GPL 应用产 `.p2lrt` + 鲸屿 MIT 运行时播放」的**进程外**路线是否被 AGENTS.md §2.2「严禁 vendor GPL-3.0」允许；是否需在 UI/文档声明 | 任务书 §7「不将进程隔离视为自动解决所有许可问题」 | **Owner + 法务** | 10I、p2lrt 候选 |
@@ -191,7 +191,7 @@
 | D7 | psd2live **4 个无许可声明模块**（`algorithm-api` / `algorithm-worker` / `algorithms:physics` / `algorithms:motion`）能否按 MIT 复用，或向上游作者确认 | psd2live 档案 §2.1 ★ | **Owner**（向上游确认）/ 法务（按根 GPL 对待） | p2lrt 物理复用 |
 | D8 | FFmpeg（GPL-3）若随鲸屿 Windows 包分发（烘焙流水线 §16）须单独审查 | psd2live `THIRD_PARTY_NOTICES.md:30-32` 做法 | **Owner** | 10J |
 | D9 | Halfbody 的外部服务（HF Space / 魔搭 / OpenAI Codex / See-through 权重）许可 **UNVERIFIED**；鲸屿内置 Skill **必须先过用户上传授权门** | Halfbody 档案 §2、§5 | **Owner** | 10K |
-| D10 | **ADR-007**（实时二维网格后端路线：LivLiv SDK 优先 PoC、p2lrt 第二候选、Cubism 保留 08C、pose-live 定位回落、VRM 1.0 优先不变）是否采纳 | [ADR-007](../adr/ADR-007-realtime-2d-mesh-backend-route.md)（PROPOSED） | **Owner** | 10B 起全部 |
+| D10 | **已拍板（2026-11-30 owner，会话内推荐项自动采录）**：采纳 ADR-007（状态已转 Accepted）——LivLiv SDK 优先 PoC、p2lrt 第二候选、Cubism 保留 08C、pose-live 定位回落、VRM 1.0 优先不变 | [ADR-007](../adr/ADR-007-realtime-2d-mesh-backend-route.md)（Accepted） | **Owner** | 10B 起全部（已解锁；当日 10B 契约落地） |
 | D11 | **AGENTS.md §1.1 / §1.4 已过时**（实际 3 个渲染器、无 `Live2DRenderer`、OBS 端口 18780 非 18765、`/obs` 是文字卡）——是否修订 | [RT2D-A1](./RT2D-A1-whale-gap-audit-render-motion-voice.md) §0.1–0.3 | **Owner**（治理文件，本单不改） | — |
 
 ---

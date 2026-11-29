@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "LivlivMotionAction",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/LivlivMotionAction",
+  "$defs": {
+    "LivlivMotionAction": {
+      "type": "string",
+      "enum": [
+        "nod",
+        "shake",
+        "tilt",
+        "hop",
+        "shy",
+        "away"
+      ]
+    }
+  }
+}

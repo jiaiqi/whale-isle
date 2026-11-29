@@ -114,7 +114,8 @@
                     "enum": [
                       "follow",
                       "gift",
-                      "like_goal"
+                      "like_goal",
+                      "gift_cumulative"
                     ]
                   },
                   "minGiftValue": {

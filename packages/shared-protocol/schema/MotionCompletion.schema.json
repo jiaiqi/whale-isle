@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MotionCompletion",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/MotionCompletion",
+  "$defs": {
+    "MotionCompletion": {
+      "type": "object",
+      "properties": {
+        "motionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "completed",
+            "interrupted",
+            "failed"
+          ]
+        },
+        "elapsedMs": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "motionId",
+        "status",
+        "elapsedMs"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

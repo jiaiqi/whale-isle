@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RealtimeTarget",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/RealtimeTarget",
+  "$defs": {
+    "RealtimeTarget": {
+      "type": "object",
+      "properties": {
+        "characterId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "petInstanceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "embodimentInstanceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assetVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "characterId",
+        "petInstanceId",
+        "embodimentInstanceId",
+        "assetVersion",
+        "generation"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

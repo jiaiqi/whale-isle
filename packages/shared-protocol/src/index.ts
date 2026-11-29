@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LivlivMotionActionSchema } from './realtime-performance';
 import { CommercialTtsProviderSchema, VoiceCloudFallbackPolicySchema, VoiceEngineTierSchema } from './voice';
 import { DEFAULT_BWF_MCP_PORT } from './stardew-launch';
 import { LiveEngagementConfigSchema } from './live';
@@ -12,7 +13,8 @@ import {
 // 1. 桌宠渲染与音频锁契约 (源自 dsh-pet 复评结论，预留 Live2D 扩展)
 // ============================================================================
 
-export const PetRendererTypeSchema = z.enum(['webm-alpha', 'live2d', 'sprite-sheet', 'pose-skin']);
+/** 渲染器类型：'live2d' 保留给 Cubism 路线（V2-P2-08C）；'livliv' 由 V2-P3-10C 接入（RT2D-G §3.2；未接线渲染器在 pet-stage 显式拒绝，不静默回落） */
+export const PetRendererTypeSchema = z.enum(['webm-alpha', 'live2d', 'sprite-sheet', 'pose-skin', 'livliv']);
 
 export const PetActionStateSchema = z.enum([
   'idle',              // 常态呼吸待机
@@ -818,6 +820,51 @@ export const PetAvatarManifestSchema = z.object({
    * `scripts` 是「动作剧本 → 规则」的元数据。缺省空数组以保持既有 manifest 合法。
    */
   scripts: z.array(PetActionScriptSchema).default([]),
+  /**
+   * V2-P3-10B：资产版本（sha256 或 versionId；实时后端的世代/快照上下文消费，RT2D-G §3.2）。
+   * optional 而非 default：既有**构造侧**代码（非 parse 路径，如 pet-action-registration）
+   * 不必新增字段即类型兼容；实时命令/快照侧（RealtimeTarget.assetVersion）才要求必填。
+   */
+  assetVersion: z.string().optional(),
+  /**
+   * V2-P3-10B：实时网格模型包（renderer='livliv' 时由 10C 渲染器消费；其余后端忽略本字段）。
+   * `motions` 是「语义动作 → 模型内触发」的映射表：triggerKind='action' 时 triggerId 必须是
+   * LivLiv 固定短动作 id；triggerKind='expression' 时 triggerId 是模型自带表情词表条目（自由串）。
+   * 包文件本身**不进仓库**（owner D2 拍板 2026-11-30：白名单样本仅本地使用）。
+   */
+  meshModel: z
+    .object({
+      kind: z.literal('livliv'),
+      formatVersion: z.literal(4),
+      /** 本地包路径（仓库视角 assets/... 或绝对路径；渲染器经宿主注入的 packageLoader 读取） */
+      packagePath: z.string().min(1),
+      /** 包内容 sha256（防篡改 + assetVersion 的默认来源） */
+      sha256: z.string().regex(/^[0-9a-f]{64}$/i, '必须是 64 位十六进制 sha256'),
+      /** 包级许可口径；缺省继承顶层 licenseScope */
+      licenseScope: z.enum(['DEV_ONLY_NON_COMMERCIAL', 'COMMERCIAL_READY']).optional(),
+      attribution: z.string().default(''),
+      motions: z
+        .array(
+          z.object({
+            motionId: z.string().min(1),
+            triggerKind: z.enum(['action', 'expression']).default('action'),
+            triggerId: z.string().min(1),
+          }),
+        )
+        .default([]),
+    })
+    .superRefine((model, ctx) => {
+      for (const [index, motion] of model.motions.entries()) {
+        if (motion.triggerKind === 'action' && !LivlivMotionActionSchema.safeParse(motion.triggerId).success) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['motions', index, 'triggerId'],
+            message: `triggerKind='action' 只认 ${LivlivMotionActionSchema.options.join('/')}；模型自定义表情请用 triggerKind='expression'`,
+          });
+        }
+      }
+    })
+    .optional(),
 });
 export type PetAvatarManifest = z.infer<typeof PetAvatarManifestSchema>;
 
@@ -1687,6 +1734,7 @@ export type WorkFollowStatus = z.infer<typeof WorkFollowStatusSchema>;
 
 export * from './character';
 export * from './voice';
+export * from './realtime-performance';
 export * from './quota';
 export * from './memory';
 export * from './knowledge';

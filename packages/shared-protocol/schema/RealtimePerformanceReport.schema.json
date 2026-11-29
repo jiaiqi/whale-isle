@@ -1,0 +1,155 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RealtimePerformanceReport",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/RealtimePerformanceReport",
+  "$defs": {
+    "RealtimePerformanceReport": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "object",
+          "properties": {
+            "characterId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "petInstanceId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "embodimentInstanceId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assetVersion": {
+              "type": "string",
+              "minLength": 1
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "characterId",
+            "petInstanceId",
+            "embodimentInstanceId",
+            "assetVersion",
+            "generation"
+          ],
+          "additionalProperties": false
+        },
+        "renderReady": {
+          "type": "boolean"
+        },
+        "firstFrameAtMs": {
+          "type": "number",
+          "minimum": 0
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "webgl2",
+              "mesh_deform",
+              "chain_physics",
+              "lip_sync_vowel",
+              "expression_set",
+              "gaze",
+              "fullbody_anchors",
+              "pose_snapshot",
+              "offline_render"
+            ]
+          }
+        },
+        "parameterRange": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "enum": [
+                  "angleX",
+                  "angleY",
+                  "angleZ",
+                  "bodyAngleX",
+                  "bodyAngleZ",
+                  "breath",
+                  "eyeLOpen",
+                  "eyeROpen",
+                  "eyeSmile",
+                  "gazeX",
+                  "gazeY",
+                  "browY",
+                  "browAngle",
+                  "mouthOpen",
+                  "mouthForm",
+                  "vowel",
+                  "blush",
+                  "armAngle",
+                  "handAngle"
+                ]
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "default": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "min",
+              "max",
+              "default"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "motionCompletion": {
+          "type": "object",
+          "properties": {
+            "motionId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "completed",
+                "interrupted",
+                "failed"
+              ]
+            },
+            "elapsedMs": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "motionId",
+            "status",
+            "elapsedMs"
+          ],
+          "additionalProperties": false
+        },
+        "contextLost": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "target",
+        "renderReady",
+        "capabilities",
+        "parameterRange"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

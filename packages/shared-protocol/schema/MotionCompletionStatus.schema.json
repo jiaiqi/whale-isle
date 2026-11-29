@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MotionCompletionStatus",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/MotionCompletionStatus",
+  "$defs": {
+    "MotionCompletionStatus": {
+      "type": "string",
+      "enum": [
+        "completed",
+        "interrupted",
+        "failed"
+      ]
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RealtimeParameterRange",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/RealtimeParameterRange",
+  "$defs": {
+    "RealtimeParameterRange": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": [
+            "angleX",
+            "angleY",
+            "angleZ",
+            "bodyAngleX",
+            "bodyAngleZ",
+            "breath",
+            "eyeLOpen",
+            "eyeROpen",
+            "eyeSmile",
+            "gazeX",
+            "gazeY",
+            "browY",
+            "browAngle",
+            "mouthOpen",
+            "mouthForm",
+            "vowel",
+            "blush",
+            "armAngle",
+            "handAngle"
+          ]
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "default": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "min",
+        "max",
+        "default"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

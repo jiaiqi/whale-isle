@@ -94,6 +94,22 @@ import {
   WorkFollowStatusSchema,
   StardewAvatarSyncSchema,
 } from './index';
+// V2-P3-10B：实时表演契约（RT2D-G §3）
+import {
+  LivlivMotionActionSchema,
+  MotionCompletionSchema,
+  MotionCompletionStatusSchema,
+  PerformanceStateSnapshotSchema,
+  RealtimeCapabilitySchema,
+  RealtimeGazeSchema,
+  RealtimeInterruptibilitySchema,
+  RealtimeMotionChannelSchema,
+  RealtimeParameterIdSchema,
+  RealtimeParameterRangeSchema,
+  RealtimePerformanceCommandSchema,
+  RealtimePerformanceReportSchema,
+  RealtimeTargetSchema,
+} from './realtime-performance';
 import {
   GeminiAstralCostumeCandidateSchema,
   GeminiAstralIdentityLockSchema,
@@ -189,6 +205,20 @@ export const CONTRACT_SCHEMAS: Record<string, ZodType> = {
   PetActionState: PetActionStateSchema,
   PetAvatarClip: PetAvatarClipSchema,
   PetAvatarManifest: PetAvatarManifestSchema,
+  // V2-P3-10B：实时表演契约（跨语言导出供 OBS 投影 / 编排层校验）
+  RealtimeMotionChannel: RealtimeMotionChannelSchema,
+  RealtimeParameterId: RealtimeParameterIdSchema,
+  LivlivMotionAction: LivlivMotionActionSchema,
+  RealtimeParameterRange: RealtimeParameterRangeSchema,
+  RealtimeGaze: RealtimeGazeSchema,
+  RealtimeInterruptibility: RealtimeInterruptibilitySchema,
+  MotionCompletionStatus: MotionCompletionStatusSchema,
+  MotionCompletion: MotionCompletionSchema,
+  RealtimeCapability: RealtimeCapabilitySchema,
+  RealtimeTarget: RealtimeTargetSchema,
+  RealtimePerformanceCommand: RealtimePerformanceCommandSchema,
+  RealtimePerformanceReport: RealtimePerformanceReportSchema,
+  PerformanceStateSnapshot: PerformanceStateSnapshotSchema,
   AudioPlaybackLease: AudioPlaybackLeaseSchema,
   AudioPlaybackReceipt: AudioPlaybackReceiptSchema,
   Viseme: VisemeSchema,

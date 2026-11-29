@@ -1,6 +1,6 @@
 # ADR-007：实时二维网格渲染后端路线 —— LivLiv SDK 优先 PoC、p2lrt 第二候选、与 VRM 1.0 优先并存
 
-- **状态**：**Proposed**（2026-11-30，`V2-P3-10A` 提出；**待 owner 拍板**，未拍板前 `V2-P3-10B` 起全部工单保持 `PENDING`）
+- **状态**：**Accepted**（2026-11-30 owner 拍板采纳，D10 关闭；当日 `V2-P3-10B` 契约落地。备注：会话内推蔓项超时自动采录，owner 可翻案——契约与枚举均为增量，翻案退路径见 §回退）
 - **关联**：`REQ-EMB-02`、`REQ-EMB-03`、`REQ-EMB-04`、`REQ-EMB-05`（新）、`REQ-EMB-06`（新）、`REQ-PERF-02`、`REQ-STAGE-08`（新）、`REQ-LIVE-06`（新）、`V2-P3-07C`、`V2-P3-08C`、`V2-P3-10A…10M`、ADR-005 §2.4/§2.5、ADR-002 D-103
 - **上游依据**：owner 2026-11-29 任务书《Whale Isle — 实时二维角色、自动建模与直播表现体系专项研究及融合》（§4 LivLiv「首选作为新增实时二维渲染后端的 PoC」「不要 fork 全部核心源码」「优先使用固定版本 SDK」；§7 psd2live「编辑器及 GPL 模块作为外部独立工具使用」「MIT runtime 独立评估」「不将进程隔离视为自动解决所有许可问题」；§17 小星生产冻结；§20「保留 ADR-005 的 VRM 1.0 优先舞台路线」）
 - **配套材料**：[RT2D-A1](../evidence/RT2D-A1-whale-gap-audit-render-motion-voice.md)、[RT2D-A2](../evidence/RT2D-A2-whale-gap-audit-live-game-assets-eco.md)、[RT2D-F 许可证与格式矩阵](../evidence/RT2D-F-license-format-matrix.md)、[RT2D-G PoC 设计与工单](../evidence/RT2D-G-poc-design-and-tickets.md)、[REFERENCE-livliv-player](../../REFERENCE-livliv-player.md)、[REFERENCE-psd2live](../../REFERENCE-psd2live.md)

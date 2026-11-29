@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RealtimeCapability",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/RealtimeCapability",
+  "$defs": {
+    "RealtimeCapability": {
+      "type": "string",
+      "enum": [
+        "webgl2",
+        "mesh_deform",
+        "chain_physics",
+        "lip_sync_vowel",
+        "expression_set",
+        "gaze",
+        "fullbody_anchors",
+        "pose_snapshot",
+        "offline_render"
+      ]
+    }
+  }
+}

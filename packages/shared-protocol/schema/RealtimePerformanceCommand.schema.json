@@ -1,0 +1,238 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RealtimePerformanceCommand",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/RealtimePerformanceCommand",
+  "$defs": {
+    "RealtimePerformanceCommand": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "object",
+          "properties": {
+            "characterId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "petInstanceId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "embodimentInstanceId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assetVersion": {
+              "type": "string",
+              "minLength": 1
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "characterId",
+            "petInstanceId",
+            "embodimentInstanceId",
+            "assetVersion",
+            "generation"
+          ],
+          "additionalProperties": false
+        },
+        "motionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "motionChannel": {
+          "type": "string",
+          "enum": [
+            "lip_sync",
+            "expression",
+            "gaze",
+            "body_pose",
+            "physics",
+            "prop",
+            "fx",
+            "locomotion"
+          ]
+        },
+        "parameterRange": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "enum": [
+                  "angleX",
+                  "angleY",
+                  "angleZ",
+                  "bodyAngleX",
+                  "bodyAngleZ",
+                  "breath",
+                  "eyeLOpen",
+                  "eyeROpen",
+                  "eyeSmile",
+                  "gazeX",
+                  "gazeY",
+                  "browY",
+                  "browAngle",
+                  "mouthOpen",
+                  "mouthForm",
+                  "vowel",
+                  "blush",
+                  "armAngle",
+                  "handAngle"
+                ]
+              },
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "default": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "min",
+              "max",
+              "default"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "expression": {
+          "type": "string",
+          "minLength": 1
+        },
+        "intensity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "gaze": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "y": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "pointer",
+                    "explicit"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "target"
+          ],
+          "additionalProperties": false
+        },
+        "lipSync": {
+          "type": "object",
+          "properties": {
+            "timestampMs": {
+              "type": "number",
+              "minimum": 0
+            },
+            "durationMs": {
+              "type": "number",
+              "minimum": 0
+            },
+            "viseme": {
+              "type": "string",
+              "enum": [
+                "closed",
+                "wide",
+                "round",
+                "open",
+                "teeth"
+              ]
+            },
+            "amplitude": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "rmsDb": {
+              "type": "number",
+              "minimum": -120,
+              "maximum": 0
+            }
+          },
+          "required": [
+            "timestampMs",
+            "durationMs",
+            "viseme",
+            "amplitude",
+            "rmsDb"
+          ],
+          "additionalProperties": false
+        },
+        "weight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "safety_system",
+            "interactive_game",
+            "vocal_lipsync",
+            "performance_choreo",
+            "emotion_gesture",
+            "idle_ambient"
+          ]
+        },
+        "fadeInMs": {
+          "default": 120,
+          "type": "integer",
+          "minimum": 0
+        },
+        "fadeOutMs": {
+          "default": 180,
+          "type": "integer",
+          "minimum": 0
+        },
+        "interruptibility": {
+          "type": "string",
+          "enum": [
+            "never",
+            "on_complete",
+            "immediate"
+          ]
+        }
+      },
+      "required": [
+        "target",
+        "motionChannel",
+        "weight",
+        "priority",
+        "interruptibility"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
