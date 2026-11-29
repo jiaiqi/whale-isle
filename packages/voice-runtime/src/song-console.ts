@@ -20,7 +20,6 @@ import {
   type SongConsoleCapability,
   type SongConsoleRequest,
   type SongConsoleRequestInput,
-  type SongConsoleStage,
   type SongConsoleStatus,
   type SongConsoleStatusInput,
 } from '@workbench/shared-protocol';
@@ -501,22 +500,3 @@ export class SongConsole {
   }
 }
 
-/** 便捷常量：SPEC §3.4 规定的前 25 秒首切片 */
-export const SONG_CONSOLE_FIRST_SLICE_MS = 25_000;
-
-/** 阶段顺序（供 UI 画进度条；unavailable/rejected 为终态） */
-export const SONG_CONSOLE_STAGE_ORDER: readonly SongConsoleStage[] = [
-  'rights_check',
-  'blacklist_check',
-  'cache_lookup',
-  'cache_hit',
-  'separating',
-  'slicing',
-  'converting',
-  'mixing',
-  'prebuffer_ready',
-  'streaming',
-  'completing',
-  'completed',
-  'cancelled',
-] as const;

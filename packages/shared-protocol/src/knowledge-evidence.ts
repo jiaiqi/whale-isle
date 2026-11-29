@@ -29,15 +29,6 @@ export const MaterialLicenseScopeSchema = z.enum([
 ]);
 export type MaterialLicenseScope = z.infer<typeof MaterialLicenseScopeSchema>;
 
-/** 许可徽章的人话标签（UI 与日志共用，避免各写一份） */
-export const MATERIAL_LICENSE_LABELS_ZH: Record<MaterialLicenseScope, string> = {
-  'owner-authorized': 'owner 授权',
-  'cc-by-nc-sa': 'CC BY-NC-SA（仅开发自用，禁止商用）',
-  'cc-by-4.0': 'CC BY 4.0',
-  'apache-2.0': 'Apache-2.0',
-  mit: 'MIT',
-  unknown: '未知许可（禁止商用/直播引用）',
-};
 
 /** 材料记录：来源、版本、摘要与许可字段齐全（切片判据 1 与 2 的落库形态） */
 export const KnowledgeMaterialSchema = z.object({

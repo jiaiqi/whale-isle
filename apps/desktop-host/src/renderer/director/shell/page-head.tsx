@@ -43,6 +43,3 @@ export function PageHead({
   );
 }
 
-export function PageShell({ children, wide = false }: { children: ReactNode; wide?: boolean }): React.JSX.Element {
-  return <div className={`wb-page${wide ? ' wide' : ''}`}>{children}</div>;
-}

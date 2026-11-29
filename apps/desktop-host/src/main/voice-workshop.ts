@@ -89,8 +89,6 @@ export interface WorkshopAuditionRow {
 export const CONSISTENCY_SENTENCE = '主人，今天也辛苦啦，我给你倒杯热茶好不好呀。';
 /** 体检样本数：固定 10 条（UI 跑前要提示消耗 10 次合成） */
 export const CONSISTENCY_SAMPLES = 10;
-/** 单个参考音频原始字节上限（对应 MiMo Base64 编码后 ≤ 10,000,000 bytes，约 7.49 MB） */
-export const MAX_REFERENCE_WAV_BYTES = Math.floor(((MIMO_MAX_REFERENCE_BASE64_BYTES - 24) / 4) * 3);
 /** 本地留存的未裁剪原始素材副本字节上限（绝不直接发云端） */
 const MAX_LOCAL_RAW_WAV_BYTES = 30 * 1024 * 1024;
 

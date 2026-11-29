@@ -4,43 +4,7 @@
     "name": "TIME_SLOTS"
   },
   {
-    "file": "apps/desktop-host/src/main/voice-workshop.ts",
-    "name": "MAX_REFERENCE_WAV_BYTES"
-  },
-  {
-    "file": "apps/desktop-host/src/main/xiaoxing-prompt-export.ts",
-    "name": "sha256OfFile"
-  },
-  {
-    "file": "apps/desktop-host/src/renderer/director/shell/page-head.tsx",
-    "name": "PageShell"
-  },
-  {
-    "file": "apps/desktop-host/src/renderer/director/voice-design-lab.tsx",
-    "name": "VoiceDesignLab"
-  },
-  {
-    "file": "apps/desktop-host/src/renderer/director/voice-workshop-panel.tsx",
-    "name": "VoiceWorkshopPanel"
-  },
-  {
-    "file": "packages/shared-protocol/src/knowledge-evidence.ts",
-    "name": "MATERIAL_LICENSE_LABELS_ZH"
-  },
-  {
     "file": "packages/shared-protocol/src/voice.ts",
     "name": "OFFLINE_TIER_COST"
-  },
-  {
-    "file": "packages/voice-runtime/src/providers.ts",
-    "name": "MIMO_TTS_STREAMING_FORMAT"
-  },
-  {
-    "file": "packages/voice-runtime/src/song-console.ts",
-    "name": "SONG_CONSOLE_FIRST_SLICE_MS"
-  },
-  {
-    "file": "packages/voice-runtime/src/song-console.ts",
-    "name": "SONG_CONSOLE_STAGE_ORDER"
   }
 ]
