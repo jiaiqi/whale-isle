@@ -369,6 +369,40 @@ export function extractEnvironmentHints(
     mustFacts.push(`连着 ${closedHits} 家还没开门：别逐个试，先做不需要店铺的事`);
   }
 
+  // ── 同参重复的**成功**只读调用 = 白烧游戏时间 ──────────────────────────────
+  // 真机 2026-11-29 第2年春14 08:10–14:40：连续 **10+ 次** `list_chests`
+  //   「先把海莉生日礼物摸清楚」→「先把所有箱子摸清」→「翻箱底确认有没有现成甜瓜」
+  //   →「最后翻一遍全览」→「把所有箱子翻个遍」→ ……
+  // 每次都**成功**，每次都烧掉 10–20 分钟游戏时间，回执内容几乎一样（同一批箱子）。
+  //
+  // 为什么既有机制拦不住：
+  //   - `repeat-guard` 只拦「同一签名 + 同一状态 + **上次失败**」→ 成功的不拦；
+  //   - `same-blocker` 只扫 **FAILED** 回执 → 成功的不算。
+  //
+  // 事实层面：同一份只读查询连着问 N 次，**答案不会变**（除非世界真的变了）。
+  // 这里只陈述「你已经问过 N 次、每次回执一样」这个事实，让它自己决定要不要再问。
+  const READ_ONLY_TOOLS = /^(get_state|list_chests|map_info|gift_info|bundle_info|monster_goals|recipe|perfection)$/;
+  /** key = 工具名 + '\u0000' + 回执首行 40 字；value = [工具名, 次数] */
+  const readOnlyCalls = new Map<string, [string, number]>();
+  for (const receipt of recentReceipts.slice(-12)) {
+    const m = /^(COMPLETED)\s+([a-z_]+)(?:\s*[:：]\s*(.*))?$/.exec(receipt);
+    if (m === null) continue;
+    // 工具名捕获组一定存在（`([a-z_]+)` 是必需的）；摘要组可能不参与匹配。
+    // 用 `?? ''` 写兜底会产生永远走不到的分支（覆盖率门禁会算成未覆盖），故显式判空。
+    const tool = m[2] ?? '';
+    if (!READ_ONLY_TOOLS.test(tool)) continue;
+    // 参数从回执里提炼：只取「工具名 + 首行摘要」这一层，避免把不同查询混成一条
+    const detail = m[3] ?? '';
+    const key = `${tool}\u0000${detail.slice(0, 40)}`;
+    const prev = readOnlyCalls.get(key);
+    readOnlyCalls.set(key, [tool, prev === undefined ? 1 : prev[1] + 1]);
+  }
+  for (const [, [tool, times]] of readOnlyCalls) {
+    if (times < 3) continue;
+    mustFacts.push(`「${tool}」已连问 ${times} 次：只读查询，答案不会因再问而变，每次还烧 10–20 分钟游戏时间。同一处翻不通就别再翻`);
+    break;
+  }
+
   // ── **同一家店**连撞「还没开门」= 想蹲点，但回执已把代价算清了 ──────────
   // 真机 2026-11-29 第2年春14 06:10 / 07:00：连续两次 travel_to(HaleyHouse)
   //   06:10 → 「还没开门（营业 09:00-20:00，现在 06:10），还要 170 分钟才开，

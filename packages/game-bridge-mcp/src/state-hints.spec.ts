@@ -811,6 +811,55 @@ describe('extractEnvironmentHints', () => {
     expect(hints.indexOf('不能送')).toBeLessThan(hints.indexOf('现在没有对话框'));
   });
 
+  it('同参重复的成功只读调用 → 白烧游戏时间（第 33 笔：春14 连问 10+ 次 list_chests）', () => {
+    // 真机 2026-11-29 第2年春14：连续 10+ 次 list_chests，每次都成功，每次烧 10–20 分钟。
+    const state = '时间：第2年春14日 14:40\n金钱：148g  体力：96/270  生命：130/130\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 木材 x30\n2: 苔藓\n背包空位：8 个（共 24 格）';
+    const chest = 'COMPLETED list_chests: 成功：Farm (63,24) 0/36 格：空 Farm (67,21)【装备】 4/36 格：玻璃纤维棒（等级2）、樱桃炸弹';
+    const hints = extractEnvironmentHints(state, 14 * 60 + 40, [
+      chest, chest, chest, chest,
+      'COMPLETED travel_to: 成功：已到达 Farm，位置 (40,0)',
+    ]);
+    expect(hints).toContain('已连问');
+    expect(hints).toContain('list_chests');
+    expect(hints).toContain('只读查询');
+    // 只问 2 次不该出现
+    const twice = extractEnvironmentHints(state, 14 * 60 + 40, [
+      chest, chest,
+      'COMPLETED travel_to: 成功：已到达 Farm，位置 (40,0)',
+    ]);
+    expect(twice).not.toContain('已连问');
+    // 失败回执不算（成功才触发这条）
+    const failed = extractEnvironmentHints(state, 14 * 60 + 40, [
+      'FAILED list_chests: 失败：哪个箱子里都没有“淡啤酒”',
+      'FAILED list_chests: 失败：哪个箱子里都没有“淡啤酒”',
+      'FAILED list_chests: 失败：哪个箱子里都没有“淡啤酒”',
+    ]);
+    expect(failed).not.toContain('已连问');
+  });
+
+  it('只读调用回执没有冒号摘要时也算数（覆盖「COMPLETED list_chests」裸格式）', () => {
+    const state = '时间：第2年春14日 14:40\n金钱：148g  体力：96/270  生命：130/130\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 木材 x30\n背包空位：8 个（共 24 格）';
+    const bare = 'COMPLETED list_chests';
+    const hints = extractEnvironmentHints(state, 14 * 60 + 40, [bare, bare, bare]);
+    expect(hints).toContain('已连问');
+    expect(hints).toContain('list_chests');
+  });
+
+  it('新增「已连问」提示不得挤掉其它必须项（第 33 笔的预算代价）', () => {
+    // 第 15 / 22 笔都栽在「加一条 → 挤掉别的」上；这里显式守住。
+    const state = '时间：第2年春14日 14:40\n金钱：148g  体力：96/270  生命：130/130\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 木材 x30\n2: 苔藓\n背包空位：8 个（共 24 格）';
+    const chest = 'COMPLETED list_chests: 成功：Farm (63,24) 0/36 格：空 Farm (67,21)【装备】 4/36 格：玻璃纤维棒（等级2）、樱桃炸弹';
+    const hints = extractEnvironmentHints(state, 14 * 60 + 40, [
+      chest, chest, chest, chest,
+      'FAILED craft: 失败：材料不够，宝箱 需要：木材 x50；木材 还差 20（要 50，有 30）。标了【留着】的材料制作时照样能用，不是它拦的',
+      'FAILED dialogue: 失败：现在没有对话框',
+    ]);
+    // 三条都必须还在
+    expect(hints).toContain('已连问');
+    expect(hints).toContain('还差 20 个木材');
+    expect(hints).toContain('现在没有对话框');
+  });
+
   it('刚被拒的那一件就点名作废（不要求撞两次）——春7 刘易斯木材两次', () => {
     const state = '时间：第2年春7日 12:10\n金钱：722g  体力：200/270  生命：120/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 木材 x20\n背包空位：5 个（共 24 格）';
     const hints = extractEnvironmentHints(state, 12 * 60 + 10, [
