@@ -604,7 +604,12 @@ export function extractEnvironmentHints(
       if (bagList.length > 0) vetoParts.push(`「${bagList.join('、')}」是他明确不喜欢的`);
       if (hatedInBag.length > 0) vetoParts.push(`「${hatedInBag.join('、')}」是明确讨厌的`);
       const isBirthday = /生日/.test(recentReceipts.slice(-8).join('\n'));
-      mustFacts.push(`不能送${vetoParts.length > 0 ? '：' + vetoParts.join('，') : ''}——送了就是赔好感${isBirthday ? '（生日 8 倍）' : ''}。他最爱「${loved.join('、')}」，背包里一件都没有：先弄到其中一样再送，弄不到这次就别送，别在背包里挨个试`);
+      // **必须排到 mustFacts 最前**（第 32 笔，真机 2026-11-29 第2年春14 09:00）：
+      // 这条提示本来就在上下文里（内容完全正确、还点名了苔藓），但它排在
+      // 「现在没有对话框」这类低价值提示**后面** → 模型照样送了苔藓，赔 160 点。
+      // 与第 22 笔（合成缺口被预算挤掉）同源：不是没有提示，是**排在了后面**。
+      // 生日 8 倍代价是最贵的一类确定性否定，优先级必须最高。
+      mustFacts.unshift(`不能送${vetoParts.length > 0 ? '：' + vetoParts.join('，') : ''}——送了就是赔好感${isBirthday ? '（生日 8 倍）' : ''}。他最爱「${loved.join('、')}」，背包里一件都没有：先弄到其中一样再送，弄不到这次就别送，别在背包里挨个试`);
     }
   }
 

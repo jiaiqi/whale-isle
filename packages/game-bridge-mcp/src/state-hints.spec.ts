@@ -788,6 +788,29 @@ describe('extractEnvironmentHints', () => {
     expect(noList).not.toContain('现在就能收下');
   });
 
+  it('「不能送 + 生日 8 倍」必须排在 mustFacts 最前（第 32 笔：排在后面时模型照样送）', () => {
+    // 真机 2026-11-29 第2年春14 09:00：提示**本来就在上下文里**，内容完全正确、
+    // 还点名了「苔藓」——但它排在「现在没有对话框」那条**后面**，模型照样送了苔藓，赔 160 点。
+    const state = '时间：第2年春14日 09:00\n金钱：148g  体力：208/270  生命：130/130\n## 位置\n地点：HaleyHouse\n## 背包（序号: 物品）\n1: 苔藓\n2: 木材 x12\n3: 树液 x7\n4: 橡子\n5: 枫树种子\n背包空位：5 个（共 24 格）';
+    const gi = 'COMPLETED gift_info: 成功：海莉（Haley）生日：春14日，就是今天！生日礼物好感 x8，现在在 HaleyHouse 好感 0 心（72 点），本周已送 0/2，今天还没送 最爱：粉红蛋糕、向日葵、水果沙拉、椰子 喜欢：黄水仙、绿宝石、翡翠 讨厌：[类别]鱼、野山葵、粘土 背包里他不喜欢的：苔藓、木材、橡子、枫树种子 背包里他讨厌的：树液';
+    const hints = extractEnvironmentHints(state, 9 * 60, [
+      'COMPLETED travel_to: 失败：在 艾米丽和海莉的家 触发了剧情（艾米丽），刚才的动作停下了，没做完。用 dialogue 推进对话，或者 skip_event 跳过；剧情放完、人回到地图上以后再接着做 ⏱ 用时 50 分钟（08:10 → 09:00）',
+      'COMPLETED skip_event: 成功：已跳过事件，现在在 HaleyHouse (2,24)',
+      gi,
+      'FAILED give_gift: 失败：背包里没有可以送人的“黄水仙”。背包里能用的有：苔藓、木材、树液、橡子、枫树种子',
+      gi,
+      gi,
+      gi,
+      'FAILED dialogue: 失败：现在没有对话框',
+    ]);
+    // 内容确实在
+    expect(hints).toContain('不能送');
+    expect(hints).toContain('苔藓');
+    // **顺序**：必须排在「现在没有对话框」之前 —— 这是本笔的核心，不是措辞偏好
+    expect(hints.indexOf('不能送')).toBeGreaterThanOrEqual(0);
+    expect(hints.indexOf('不能送')).toBeLessThan(hints.indexOf('现在没有对话框'));
+  });
+
   it('刚被拒的那一件就点名作废（不要求撞两次）——春7 刘易斯木材两次', () => {
     const state = '时间：第2年春7日 12:10\n金钱：722g  体力：200/270  生命：120/120\n## 位置\n地点：Farm\n## 背包（序号: 物品）\n1: 木材 x20\n背包空位：5 个（共 24 格）';
     const hints = extractEnvironmentHints(state, 12 * 60 + 10, [
