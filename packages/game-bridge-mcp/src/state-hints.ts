@@ -343,6 +343,8 @@ export function extractEnvironmentHints(
   }
 
   const last3Receipts = recentReceipts.slice(-3).join('\n');
+  // 「进不去 X：<对话原文>」= 门口有 NPC 触发对话（真机春20 travel_to(SeedShop) ×2，各烧 30 分钟）
+  const TRAVEL_DOOR_DIALOG_RE = /进不去[\s\S]{0,24}[：:][\s\S]{0,80}(?:吗|呢|吧|啊)[？?]?/;
 
   // 真机 2026-11-29 冬26 06:10：**同一分钟内**连续撞了铁匠、皮埃尔、鱼店三家店，
   // 三条回执都是「还没开门（营业 09:00-XX:00，现在 06:10）」。全季「还没开门」累计 49 次。
@@ -1374,6 +1376,13 @@ export function extractEnvironmentHints(
     // 模型继续 move_to/travel_to 硬闯，下一轮又被同一个对话框打断。
     // 回执本身已写明处理方式，这里只把「不该再用移动类动作」这条事实说清楚。
     urgent.push('当前有对话框（DialogueBox）挡着：move_to / travel_to / 用工具都会被它打断，先用 dialogue({}) 或 close_menu({}) 把对话处理完再移动');
+  } else if (TRAVEL_DOOR_DIALOG_RE.test(last3Receipts)) {
+    // 真机 2026-11-29 第2年春20 13:10 / 13:40：两次 `travel_to(SeedShop)` 都回执
+    // 「进不去 SeedShop：难道只有我觉得阿比盖尔对毁灭和黑暗有着畸形的兴趣吗？」
+    // —— 门口站着 NPC，靠近就弹对话；**每种移动各烧 30 分钟**，两次一模一样。
+    // 这是第三种「进不去」形态：既不是营业时间，也不是好感门，而是**门口有对话挡着**；
+    // 既有提示只认「有界面打开了/移动被打断 … DialogueBox」，抓不到这种措辞。
+    urgent.push('门口有对话挡着（回执「进不去 X：<对话原文>」）：先 dialogue({}) 把话说完或 close_menu({}) 关掉，再 travel_to；原地再试同一趟只会重复同一句');
   }
 
   // 真机 2026-11-28 秋8：Farm → Town → Farm → Town 连续往返（travelPingPong 3 次），

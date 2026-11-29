@@ -1530,4 +1530,15 @@ describe('T-M6-69 规则日程解析器', () => {
     expect(copper).toContain('还差 5 个铜矿石');
     expect(copper).not.toContain('木材');
   });
+  it('真机现场：travel_to 回执「进不去 X：<对话>」→ 门口有对话挡着，先 dialogue/close_menu', () => {
+    // 春20 13:10 与 13:40 两次 travel_to(SeedShop) 都是这句，各烧 30 分钟游戏时间。
+    const receipts = ['FAILED travel_to: 失败：进不去 SeedShop：难道只有我觉得阿比盖尔对毁灭和黑暗有着畸形的兴趣吗？\n⏱ 用时 30 分钟'];
+    const hints = extractEnvironmentHints(STATE, 13 * 60 + 40, receipts);
+    expect(hints).toContain('门口有对话挡着');
+    expect(hints).toContain('dialogue');
+
+    // 反向：普通「还没开门」不得命中这条（避免文案串味）
+    const open = extractEnvironmentHints(STATE, 6 * 60 + 10, ['FAILED travel_to: 失败：鱼店（FishShop）还没开门（营业 09:00-17:00）']);
+    expect(open).not.toContain('门口有对话挡着');
+  });
 });
