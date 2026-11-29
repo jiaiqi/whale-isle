@@ -81,8 +81,12 @@ describe('动作清单目录', () => {
 });
 
 describe('IPC 通道装配', () => {
-  it('六个通道一个不少', () => {
-    registerPetActionIpc({ userDataDir: dir, actionListPath: join(dir, 'action-list-v2.json') });
+  it('七个通道一个不少', () => {
+    registerPetActionIpc({
+      userDataDir: dir,
+      actionListPath: join(dir, 'action-list-v2.json'),
+      builtinAssetsDir: join(dir, 'assets'),
+    });
     const channels = (ipcMain.handle as unknown as { mock: { calls: string[][] } }).mock.calls.map((call) => call[0]);
     expect(channels.sort()).toEqual([
       'pet:action-catalog',
@@ -91,6 +95,7 @@ describe('IPC 通道装配', () => {
       'pet:action-clip-unregister',
       'pet:action-clips',
       'pet:action-pick-video',
+      'pet:character-fork',
     ]);
   });
 });

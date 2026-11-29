@@ -22,6 +22,8 @@ import { dialog, ipcMain } from 'electron';
 import { z } from 'zod';
 import { PetActionKindSchema, PetActionStateSchema, type PetActionState } from '@workbench/shared-protocol';
 import { AssetRegistryV2 } from './asset-registry-v2';
+import { BUILTIN_CHARACTERS } from './character-registry';
+import { forkBuiltinCharacter } from './pet-action-registration';
 import {
   actionAssetId,
   listRegisteredActionClips,
@@ -46,6 +48,46 @@ export const PetActionClipViewSchema = z.object({
   activeVersionId: z.string().optional(),
 });
 export type PetActionClipView = z.infer<typeof PetActionClipViewSchema>;
+
+/* ── V2-P2-11T：内置角色 fork 为可写副本（本地 Zod 视图契约）── */
+/**
+ * fork 请求（渲染层 → 主进程）。
+ *
+ * ★ 为什么用**主进程本地 Zod**而不是上提 shared-protocol：
+ *   本载荷只在「本仓 Electron 主进程 ↔ 中控台渲染层」之间流动，不出进程、不进 JSON Schema、
+ *   也不给 Python/C# 侧校验 —— 与 `pet-action-host.ts` 既有视图契约同一口径（11K 已论证）。
+ *   真正跨语言的事实源是**角色清单本身**（`PetAvatarManifestSchema`，写在 shared-protocol），
+ *   fork 产物会用它校验后再落盘。
+ */
+export const PetCharacterForkRequestSchema = z.object({
+  /** 被 fork 的内置角色 id */
+  builtinId: z.string().min(1),
+  /** 新角色 id（落 userData/pet-characters/<newId>） */
+  newId: z.string().min(1),
+  /** 显示名（缺省用内置角色显示名 + 「·副本」） */
+  displayName: z.string().min(1).optional(),
+  /** 是否把氛围池提升为正式动作槽位（默认 true） */
+  promoteAmbientToAction: z.boolean().default(true),
+});
+export type PetCharacterForkRequest = z.infer<typeof PetCharacterForkRequestSchema>;
+
+/** fork 响应（主进程 → 渲染层）。 */
+export const PetCharacterForkResponseSchema = z.object({
+  ok: z.boolean(),
+  error: z.string().default(''),
+  characterId: z.string().default(''),
+  /** 副本角色清单绝对路径 */
+  manifestPath: z.string().default(''),
+  /** 副本里的动作槽位数 */
+  actionCount: z.number().int().nonnegative().default(0),
+  /** 副本里的片段总数（正式槽位 + 氛围池） */
+  clipCount: z.number().int().nonnegative().default(0),
+  /** 被提升为正式动作的氛围片段数 */
+  promotedAmbientCount: z.number().int().nonnegative().default(0),
+  /** 素材是否零复制（webmPath 仍指向随包 assets） */
+  assetsShared: z.boolean().default(true),
+});
+export type PetCharacterForkResponse = z.infer<typeof PetCharacterForkResponseSchema>;
 
 /** 注册入参（渲染层 → 主进程）。 */
 export const PetActionClipImportRequestSchema = z.object({
@@ -175,6 +217,8 @@ export function readActionCatalog(actionListPath: string): PetActionCatalogRespo
 export function registerPetActionIpc(options: {
   userDataDir: string;
   actionListPath: string;
+  /** 随包 assets 根目录（.../pet-stage/assets）；fork 内置角色时读它的清单 */
+  builtinAssetsDir: string;
 }): void {
   const registry = (): AssetRegistryV2 => new AssetRegistryV2({ userDataDir: options.userDataDir });
 
@@ -294,5 +338,32 @@ export function registerPetActionIpc(options: {
     });
     if (result.canceled || result.filePaths.length === 0) return { ok: false };
     return { ok: true, path: result.filePaths[0] };
+  });
+
+  // ── V2-P2-11T：把内置角色 fork 成 userData 下的可写副本 ──
+  // 内置角色的清单随包只读 → 往内置角色注册动作不会被播。fork 出一份清单可写的副本，
+  // 「注册动作 → 桌宠真的会播 → 版本回滚」这条链才有容器可用。
+  ipcMain.handle('pet:character-fork', (_event, raw: unknown): PetCharacterForkResponse => {
+    const parsed = PetCharacterForkRequestSchema.safeParse(raw);
+    if (!parsed.success) {
+      return { ok: false, error: `参数不合法：${parsed.error.issues[0]?.message ?? '未知'}`, characterId: '', manifestPath: '', actionCount: 0, clipCount: 0, promotedAmbientCount: 0, assetsShared: true };
+    }
+    const request = parsed.data;
+    const builtin = BUILTIN_CHARACTERS.find((item) => item.id === request.builtinId);
+    if (builtin === undefined) {
+      return { ok: false, error: `内置角色不存在：${request.builtinId}`, characterId: '', manifestPath: '', actionCount: 0, clipCount: 0, promotedAmbientCount: 0, assetsShared: true };
+    }
+    try {
+      return forkBuiltinCharacter({
+        userDataDir: options.userDataDir,
+        builtinAssetsDir: options.builtinAssetsDir,
+        builtin,
+        newId: request.newId,
+        ...(request.displayName === undefined ? {} : { displayName: request.displayName }),
+        promoteAmbientToAction: request.promoteAmbientToAction,
+      });
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error), characterId: '', manifestPath: '', actionCount: 0, clipCount: 0, promotedAmbientCount: 0, assetsShared: true };
+    }
   });
 }

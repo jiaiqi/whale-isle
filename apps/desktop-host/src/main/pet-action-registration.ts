@@ -213,7 +213,11 @@ export function listRegisteredActionClips(
       });
     }
   }
+  // 同一 clipId 若同时出现在正式槽位与氛围池（V2-P2-11T 的提升产物），只列一次（placement 以 slot 为准）
+  const seen = new Set(out.map((item) => item.clipId));
   for (const clip of manifest.ambientPool) {
+    if (seen.has(clip.clipId)) continue;
+    seen.add(clip.clipId);
     out.push({
       clipId: clip.clipId,
       placement: 'ambient',
@@ -593,4 +597,183 @@ export function rollbackActionClip(input: {
     PetAvatarManifestSchema.parse(manifest),
   );
   return { ok: true, versionId: activeVersionId, webmPath: targetWebm };
+}
+
+// ───────────────────────── V2-P2-11T：内置角色 → 可写副本 ─────────────────────────
+
+/** 提升后的氛围动作槽位名（刻意用 ASCII，也刻意不与既有槽位重名）。 */
+export const FORKED_AMBIENT_ACTION_STATE = 'ambient_pool';
+
+/**
+ * 把内置角色 fork 成 userData 下的**可写副本**（V2-P2-11T）。
+ *
+ * ── 为什么需要这一步 ──
+ * 内置角色的清单**随包只读**（同名随包清单优先于 userData 版本）→ 往内置角色注册新动作
+ * **不会被播**（11K 的设计约束，注册页签里如实提示过）。
+ * 要让「注册动作 → 桌宠真的会播 → 资产版本与回滚」这条链能真跑起来，
+ * 必须先有一个**清单可写**的角色副本 —— 这也是 11J 诚实边界②「未做整应用人工验收」的根因之一。
+ *
+ * ── 素材零复制（关键设计）──
+ * 副本清单里的 webmPath **保持 `assets/...` 前缀**：渲染层 `pet-stage/main.ts:610` 会把
+ * `assets/` 前缀改写成 `./assets/...`（相对 pet-stage.html），指向的仍是**随包素材**。
+ * → 114 份 WebM **一个字节都不复制**：不占磁盘、不复制一份许可面、不产生两份素材真值。
+ *   ★ 代价（如实标注）：副本**不是素材快照** —— 随包素材升级后副本会跟着变。
+ *     这与 11J「注册进来的片段是快照语义」是两条不同语义，各自成立，不要混为一谈。
+ *
+ * ── 氛围池提升为正式动作位 ──
+ * 随包清单的 `ambientPool` 是「空闲随机播」的氛围动作：**磁盘上有真素材，但没有正式动作位**。
+ * fork 时可把它们提升为一个正式动作槽位（默认 `ambient_pool`）→ 可被**明确寻址**
+ * （`listRegisteredActionClips` 可见、按 clipId 可反查 actionState、脚本可引用）。
+ * ★ **不改既有槽位**：提升只**新增**一个槽位，内置角色原有的槽位语义与挑选概率**不变**。
+ * ★ 契约事实：ambientPool 片段**没有** mirrorAllowed / loop / fps / playbackRate 字段，
+ *   提升时必须补默认值；禁镜像靠**角色级一票否决**兜底（AND 语义，11B）。
+ * ★ 权重换算：氛围权重 0..100 → 槽位权重 0..1（线性 /100），
+ *   否则同槽位内的挑选概率会被整体放大 100 倍。
+ */
+export interface ForkBuiltinCharacterInput {
+  userDataDir: string;
+  /** 随包 assets 根目录（.../pet-stage/assets），与 character-registry 的 builtinAssetsDir 同源 */
+  builtinAssetsDir: string;
+  /** 被 fork 的内置角色（character-registry 的 BUILTIN_CHARACTERS 条目） */
+  builtin: PetCharacter;
+  /** 新角色 id（落 userData/pet-characters/<newId>） */
+  newId: string;
+  displayName?: string;
+  /** 是否把氛围池提升为正式动作槽位（默认 true） */
+  promoteAmbientToAction?: boolean;
+}
+
+export interface ForkBuiltinCharacterResult {
+  ok: boolean;
+  /** 失败原因（成功时为空串——始终有值，调用方不用判 undefined） */
+  error: string;
+  characterId: string;
+  /** 副本角色清单绝对路径 */
+  manifestPath: string;
+  /** 副本里的动作槽位数 */
+  actionCount: number;
+  /** 副本里的片段总数（正式槽位 + 氛围池） */
+  clipCount: number;
+  /** 被提升为正式动作的氛围片段数 */
+  promotedAmbientCount: number;
+  /** 素材是否零复制（webmPath 仍指向随包 assets） */
+  assetsShared: boolean;
+}
+
+export function forkBuiltinCharacter(input: ForkBuiltinCharacterInput): ForkBuiltinCharacterResult {
+  const fail = (error: string): ForkBuiltinCharacterResult => ({
+    ok: false,
+    error,
+    characterId: '',
+    manifestPath: '',
+    actionCount: 0,
+    clipCount: 0,
+    promotedAmbientCount: 0,
+    assetsShared: true,
+  });
+  const newId = input.newId.trim();
+  if (!CHARACTER_ID_RE.test(newId)) {
+    return fail(`角色 id 不合法（只允许小写字母/数字/连字符，2–41 位）：${newId}`);
+  }
+  if (input.builtin.builtin !== true) return fail('只能 fork 内置角色');
+  if (newId === input.builtin.id) return fail('副本 id 不能与内置角色 id 相同');
+
+  // 读随包清单（内置角色的 manifestPath 是相对 pet-stage 的仓库视角路径）
+  const rel = input.builtin.manifestPath.replace(/^\.\//, '').replace(/^assets\//, '');
+  const sourcePath = join(input.builtinAssetsDir, rel);
+  if (!existsSync(sourcePath)) return fail(`内置角色清单不存在：${sourcePath}`);
+  const parsed = PetAvatarManifestSchema.safeParse(JSON.parse(readFileSync(sourcePath, 'utf8')) as unknown);
+  if (!parsed.success) return fail(`内置角色清单校验失败：${input.builtin.id}`);
+  const source = parsed.data;
+  if (source.renderer !== 'webm-alpha') {
+    return fail(`仅支持 webm-alpha 渲染器的角色（当前：${source.renderer}）`);
+  }
+
+  const metaPath = characterMetaPath(input.userDataDir, newId);
+  const destManifestPath = characterManifestPath(input.userDataDir, newId);
+  if (existsSync(metaPath) || existsSync(destManifestPath)) {
+    return fail(`角色已存在：${newId}（fork 不覆盖已有角色）`);
+  }
+
+  // 构造副本清单：动作槽位原样继承，氛围池按需提升
+  const actions: PetAvatarManifest['actions'] = source.actions.map((action) => ({
+    actionState: action.actionState,
+    clips: action.clips.map((clip) => ({ ...clip })),
+  }));
+  const existingClipIds = new Set(actions.flatMap((action) => action.clips.map((clip) => clip.clipId)));
+  let promotedAmbientCount = 0;
+  if (input.promoteAmbientToAction !== false) {
+    const promoted = source.ambientPool
+      .filter((clip) => !existingClipIds.has(clip.clipId))
+      .map((clip): PetAvatarClip => ({
+        clipId: clip.clipId,
+        webmPath: clip.webmPath,
+        // 氛围动作是一次性小动作，不循环（与「空闲随机播」的现状语义一致）
+        loop: false,
+        playbackRate: 1,
+        fps: 24,
+        // 氛围权重 0..100 → 槽位权重 0..1（线性换算，否则挑选概率被放大 100 倍）
+        weight: Math.min(1, Math.max(0, clip.weight / 100)),
+        kind: 'ONE_SHOT',
+        // ★ **不擅自加片段级禁镜像**：镜像策略由角色级一票否决决定（AND 语义，11B）。
+        //   随包小鲸顶层没有 mirrorAllowed（大肥鱼不是异色瞳角色，镜像不违反它的身份锁）→
+        //   fork 不改变这一事实；若将来 fork 角色级为 false 的角色，AND 语义自动兜住所有片段。
+        ...(clip.category === undefined ? {} : { category: clip.category }),
+      }));
+    if (promoted.length > 0) {
+      actions.push({ actionState: FORKED_AMBIENT_ACTION_STATE, clips: promoted });
+      promotedAmbientCount = promoted.length;
+    }
+  }
+
+  const forked = PetAvatarManifestSchema.safeParse({
+    ...source,
+    petId: newId,
+    actions,
+    // 氛围池原样保留 → 空闲随机播的行为不变
+    ambientPool: source.ambientPool.map((clip) => ({ ...clip })),
+    scripts: source.scripts.map((script) => ({ ...script })),
+  });
+  if (!forked.success) {
+    return fail(`副本清单校验失败：${forked.error.issues[0]?.message ?? '未知'}`);
+  }
+  atomicWriteJson(destManifestPath, forked.data);
+
+  // 去重计数：提升的片段在「正式槽位」与「氛围池」各有一份引用（**同一素材的两个用途**，不是双写状态）
+  const uniqueClipIds = new Set<string>();
+  for (const action of forked.data.actions) {
+    for (const clip of action.clips) uniqueClipIds.add(clip.clipId);
+  }
+  for (const clip of forked.data.ambientPool) uniqueClipIds.add(clip.clipId);
+  const clipCount = uniqueClipIds.size;
+  const character = PetCharacterSchema.parse({
+    id: newId,
+    displayName: input.displayName ?? `${input.builtin.displayName}·副本`,
+    manifestPath: destManifestPath,
+    personaPrompt: input.builtin.personaPrompt,
+    voiceId: input.builtin.voiceId,
+    voiceRatePercent: input.builtin.voiceRatePercent,
+    voicePitchMul: input.builtin.voicePitchMul,
+    packId: input.builtin.packId,
+    actionCount: forked.data.actions.length,
+    // 内置角色没有原声音轨；沿用其计数口径，不臆造音轨数
+    audioClipCount: input.builtin.audioClipCount,
+    anchorRatio: input.builtin.anchorRatio,
+    // 权利口径随素材走：内置是 NC 素材 → 副本继续 NC，UI 仍不提供放开入口
+    licenseScope: input.builtin.licenseScope,
+    builtin: false,
+    skins: [],
+  });
+  atomicWriteJson(metaPath, character);
+
+  return {
+    ok: true,
+    error: '',
+    characterId: newId,
+    manifestPath: destManifestPath,
+    actionCount: forked.data.actions.length,
+    clipCount,
+    promotedAmbientCount,
+    assetsShared: true,
+  };
 }

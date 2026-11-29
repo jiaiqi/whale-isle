@@ -26,6 +26,9 @@ export const PetActionStateSchema = z.enum([
   'sing_stage',        // 拿着麦克风唱歌表演
   'hungry_lazy',       // 赛博饭碗 Token 见底，瘫倒摸鱼
   'sleep_mute',        // 睡眠完全静音模式（拒绝一切打扰，源自 dsh-pet）
+  // V2-P2-11T：氛围动作集合（fork 内置角色时，把 ambientPool 的片段提升为正式动作位）。
+  // ★ 向后兼容：既有 11 个值的语义与挑选概率**完全不变**；本值只新增一个槽位。
+  'ambient_pool',     // 氛围动作集合（原本只在 ambientPool 里随机播的片段，提升后可被明确寻址）
 ]);
 export type PetActionState = z.infer<typeof PetActionStateSchema>;
 

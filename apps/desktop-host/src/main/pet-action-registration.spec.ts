@@ -13,15 +13,17 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PetAvatarManifestSchema } from '@workbench/shared-protocol';
+import { PetAvatarManifestSchema, PetCharacterSchema } from '@workbench/shared-protocol';
 import { AssetRegistryV2 } from './asset-registry-v2';
 import {
   actionAssetId,
   characterManifestPath,
   characterMetaPath,
+  FORKED_AMBIENT_ACTION_STATE,
+  forkBuiltinCharacter,
   listRegisteredActionClips,
   readCharacterManifest,
   registerActionClip,
@@ -357,5 +359,200 @@ describe('注销与回滚', () => {
     });
     expect(rolled.ok).toBe(false);
     expect(rolled.error).toBeTruthy();
+  });
+});
+
+// ───────────────────────── V2-P2-11T：内置角色 → 可写副本 ─────────────────────────
+
+describe('forkBuiltinCharacter（内置角色 → 可写副本）', () => {
+  /** 仓库根（spec 在 apps/desktop-host/src/main/ 下） */
+  const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
+  /** 随包 assets 根（真实小鲸素材所在处） */
+  const bundledAssetsRoot = join(repoRoot, 'packages/pet-renderer/assets');
+
+  const builtinCharacter = {
+    id: 'blue-whale-maid',
+    displayName: '小鲸（蓝鲸女仆）',
+    manifestPath: './assets/blue-whale-maid/manifest.json',
+    personaPrompt: '你是「小鲸」。',
+    voiceId: 'qiaopi_mengmei',
+    voiceRatePercent: 100,
+    voicePitchMul: 1,
+    packId: '',
+    actionCount: 11,
+    audioClipCount: 0,
+    anchorRatio: 0.687,
+    licenseScope: 'DEV_ONLY_NON_COMMERCIAL' as const,
+    builtin: true,
+    skins: [],
+  };
+
+  it('用真实随包小鲸清单 fork 出副本：114 份片段全在，氛围池 75 个提升为正式动作位', () => {
+    const res = forkBuiltinCharacter({
+      userDataDir,
+      builtinAssetsDir: bundledAssetsRoot,
+      builtin: builtinCharacter,
+      newId: 'whale-copy',
+    });
+    expect(res.ok).toBe(true);
+    expect(res.characterId).toBe('whale-copy');
+    // 随包清单：11 个动作槽位 / 39 个片段 + ambientPool 75 个 → 副本多一个 ambient_pool 槽位
+    expect(res.actionCount).toBe(12);
+    expect(res.promotedAmbientCount).toBe(75);
+    expect(res.clipCount).toBe(114);
+
+    const manifest = readCharacterManifest(userDataDir, 'whale-copy');
+    expect(manifest).not.toBeNull();
+    const slot = manifest!.actions.find((a) => a.actionState === FORKED_AMBIENT_ACTION_STATE);
+    expect(slot?.clips.length).toBe(75);
+    // 既有 11 个槽位原样继承 → 副本角色的既有语义与挑选概率不变
+    expect(manifest!.actions.filter((a) => a.actionState !== FORKED_AMBIENT_ACTION_STATE).length).toBe(11);
+    // 氛围池仍保留 → 空闲随机播的行为不变
+    expect(manifest!.ambientPool.length).toBe(75);
+  });
+
+  it('读取列表去重：同一 clipId 在槽位与氛围池各有一份引用时只列一次', () => {
+    forkBuiltinCharacter({
+      userDataDir,
+      builtinAssetsDir: bundledAssetsRoot,
+      builtin: builtinCharacter,
+      newId: 'whale-copy',
+    });
+    const clips = listRegisteredActionClips(userDataDir, 'whale-copy');
+    expect(clips.length).toBe(114);
+    expect(new Set(clips.map((c) => c.clipId)).size).toBe(114);
+    // 提升的片段以 slot 身份列出（可寻址的正式动作位）
+    const promoted = clips.filter((c) => c.actionState === FORKED_AMBIENT_ACTION_STATE);
+    expect(promoted.length).toBe(75);
+    expect(promoted.every((c) => c.placement === 'slot')).toBe(true);
+  });
+
+  it('素材零复制：副本清单的 webmPath 仍指向随包 assets（不是绝对 URL）', () => {
+    const res = forkBuiltinCharacter({
+      userDataDir,
+      builtinAssetsDir: bundledAssetsRoot,
+      builtin: builtinCharacter,
+      newId: 'whale-copy',
+    });
+    expect(res.assetsShared).toBe(true);
+    const manifest = readCharacterManifest(userDataDir, 'whale-copy')!;
+    const all = [...manifest.actions.flatMap((a) => a.clips), ...manifest.ambientPool];
+    // 唯一素材 114 份；清单里 189 条引用 = 39（槽位）+ 75（提升进槽位）+ 75（原氛围池）
+    // → 提升的 75 份在「正式槽位」与「氛围池」各有一份引用（同一素材两个用途，空闲随机播行为不变）
+    expect(new Set(all.map((c) => c.clipId)).size).toBe(114);
+    for (const clip of all) {
+      expect(clip.webmPath.startsWith('assets/blue-whale-maid/')).toBe(true);
+    }
+    // 随包素材一个字节都不复制到 userData
+    expect(existsSync(join(userDataDir, 'pet-characters', 'whale-copy', 'assets'))).toBe(false);
+  });
+
+  it('氛围片段提升时补齐契约缺省字段：禁镜像 + 权重 0..100 线性换算成 0..1', () => {
+    forkBuiltinCharacter({
+      userDataDir,
+      builtinAssetsDir: bundledAssetsRoot,
+      builtin: builtinCharacter,
+      newId: 'whale-copy',
+    });
+    const manifest = readCharacterManifest(userDataDir, 'whale-copy')!;
+    const promoted = manifest.actions.find((a) => a.actionState === FORKED_AMBIENT_ACTION_STATE)!.clips;
+    for (const clip of promoted) {
+      // 镜像策略由角色级一票否决决定（AND 语义，11B）；随包小鲸**没有**角色级禁镜像
+      //（大肥鱼不是异色瞳角色，镜像不违反它的身份锁）→ fork 不擅自改变这一事实
+      expect(clip.mirrorAllowed).toBeUndefined();
+      expect(clip.loop).toBe(false);
+      expect(clip.kind).toBe('ONE_SHOT');
+      expect(clip.weight).toBeGreaterThanOrEqual(0);
+      expect(clip.weight).toBeLessThanOrEqual(1);
+    }
+    // 角色级镜像策略**原样继承**（不擅自加禁镜像）
+    expect(manifest.mirrorAllowed).toBeUndefined();
+    // 权重换算：氛围权重 0..100 → 槽位权重 0..1
+    const source = JSON.parse(
+      readFileSync(join(bundledAssetsRoot, 'blue-whale-maid/manifest.json'), 'utf8'),
+    ) as { ambientPool: Array<{ clipId: string; weight: number }> };
+    const byId = new Map(source.ambientPool.map((c) => [c.clipId, c.weight]));
+    for (const clip of promoted) {
+      const raw = byId.get(clip.clipId);
+      expect(raw).toBeDefined();
+      expect(clip.weight).toBeCloseTo((raw as number) / 100, 6);
+    }
+  });
+
+  it('角色元数据：builtin=false + 清单绝对路径 + 权利口径随素材走（非商用）', () => {
+    forkBuiltinCharacter({
+      userDataDir,
+      builtinAssetsDir: bundledAssetsRoot,
+      builtin: builtinCharacter,
+      newId: 'whale-copy',
+    });
+    const metaPath = characterMetaPath(userDataDir, 'whale-copy');
+    expect(existsSync(metaPath)).toBe(true);
+    const meta = PetCharacterSchema.parse(JSON.parse(readFileSync(metaPath, 'utf8')));
+    expect(meta.builtin).toBe(false);
+    expect(meta.manifestPath).toBe(characterManifestPath(userDataDir, 'whale-copy'));
+    expect(meta.licenseScope).toBe('DEV_ONLY_NON_COMMERCIAL');
+    expect(meta.displayName).toContain('副本');
+    // 副本清单本身必须过真实契约
+    expect(PetAvatarManifestSchema.safeParse(readCharacterManifest(userDataDir, 'whale-copy')).success).toBe(true);
+  });
+
+  it('不覆盖已有角色：同 id 再 fork 必须报错且不改动已有清单', () => {
+    const first = forkBuiltinCharacter({
+      userDataDir,
+      builtinAssetsDir: bundledAssetsRoot,
+      builtin: builtinCharacter,
+      newId: 'whale-copy',
+    });
+    expect(first.ok).toBe(true);
+    const before = readFileSync(characterManifestPath(userDataDir, 'whale-copy'), 'utf8');
+    const second = forkBuiltinCharacter({
+      userDataDir,
+      builtinAssetsDir: bundledAssetsRoot,
+      builtin: builtinCharacter,
+      newId: 'whale-copy',
+    });
+    expect(second.ok).toBe(false);
+    expect(second.error).toContain('已存在');
+    expect(readFileSync(characterManifestPath(userDataDir, 'whale-copy'), 'utf8')).toBe(before);
+  });
+
+  it('非法输入如实报错：非法 id / 与内置同名 / 非内置角色 / 素材根不存在', () => {
+    const bad = forkBuiltinCharacter({
+      userDataDir,
+      builtinAssetsDir: bundledAssetsRoot,
+      builtin: builtinCharacter,
+      newId: 'Bad_Id!',
+    });
+    expect(bad.ok).toBe(false);
+    expect(bad.error).toContain('不合法');
+
+    const same = forkBuiltinCharacter({
+      userDataDir,
+      builtinAssetsDir: bundledAssetsRoot,
+      builtin: builtinCharacter,
+      newId: 'blue-whale-maid',
+    });
+    expect(same.ok).toBe(false);
+
+    const notBuiltin = forkBuiltinCharacter({
+      userDataDir,
+      builtinAssetsDir: bundledAssetsRoot,
+      builtin: { ...builtinCharacter, builtin: false },
+      newId: 'whale-copy',
+    });
+    expect(notBuiltin.ok).toBe(false);
+    expect(notBuiltin.error).toContain('内置角色');
+
+    const noAssets = forkBuiltinCharacter({
+      userDataDir,
+      builtinAssetsDir: join(userDataDir, 'nowhere'),
+      builtin: builtinCharacter,
+      newId: 'whale-copy',
+    });
+    expect(noAssets.ok).toBe(false);
+    // 失败不得留下半成品
+    expect(existsSync(characterManifestPath(userDataDir, 'whale-copy'))).toBe(false);
+    expect(existsSync(characterMetaPath(userDataDir, 'whale-copy'))).toBe(false);
   });
 });

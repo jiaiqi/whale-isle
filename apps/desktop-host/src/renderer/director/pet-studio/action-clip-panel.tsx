@@ -15,12 +15,13 @@
  * ④ 「回滚」只回滚**单个片段**的资产版本，角色级批量回滚未做。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, FileVideo2, History, RotateCcw, Trash2, Upload } from 'lucide-react';
+import { AlertTriangle, Copy, FileVideo2, History, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import type { PetActionState } from '@workbench/shared-protocol';
 import type {
   PetActionCatalogItem,
   PetActionCatalogResponse,
+  PetCharacterForkResponse,
   PetActionClipListResponse,
   PetActionClipView,
 } from '../../../main/pet-action-host';
@@ -53,6 +54,9 @@ export function ActionClipPanel(props: {
   const [path, setPath] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // V2-P2-11T：内置角色 → 可写副本（内置清单只读，注册前必须先 fork 一份）
+  const [forkId, setForkId] = useState('blue-whale-maid-copy');
+  const [forkResult, setForkResult] = useState<PetCharacterForkResponse | null>(null);
 
   const reloadClips = useCallback(async (): Promise<void> => {
     if (characterId === '') return;
@@ -64,6 +68,45 @@ export function ActionClipPanel(props: {
     setError(null);
     setClips(res.clips);
   }, [characterId]);
+
+  /**
+   * V2-P2-11T：把当前内置角色 fork 成 userData 下的可写副本。
+   * 内置清单随包只读 → 往内置角色注册的动作不会被播；副本清单可写，才能在这里注册新动作。
+   */
+  const runFork = useCallback(async (): Promise<void> => {
+    setBusy(true);
+    setForkResult(null);
+    try {
+      const res = await window.directorBridge.petCharacterFork({
+        builtinId: characterId,
+        newId: forkId.trim(),
+        promoteAmbientToAction: true,
+      });
+      setForkResult(res);
+      if (res.ok) {
+        // 角色注册表变了 → 让上层重新拉角色列表（副本才会出现在角色条上）
+        window.dispatchEvent(new Event('pet:characters-changed'));
+        toast.success(`已克隆为可写副本：${res.characterId}`);
+      } else {
+        toast.error(res.error ?? '克隆失败');
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setForkResult({
+        ok: false,
+        error: message,
+        characterId: '',
+        manifestPath: '',
+        actionCount: 0,
+        clipCount: 0,
+        promotedAmbientCount: 0,
+        assetsShared: true,
+      });
+      toast.error(message);
+    } finally {
+      setBusy(false);
+    }
+  }, [characterId, forkId]);
 
   useEffect(() => {
     void reloadClips();
@@ -191,6 +234,57 @@ export function ActionClipPanel(props: {
             内置角色的清单<strong>随包只读</strong>（同名随包清单优先于本机版本）→ 这里注册了也不会被播。
             请先在「创作中心」克隆或创建自定义角色，再回到本页注册。
           </p>
+        )}
+
+        {builtin && (
+          <div
+            data-action-clip-fork
+            className="mb-3 rounded-xl px-3 py-2 text-[11.5px]"
+            style={{ border: '1px solid var(--stroke-2)', color: 'var(--text-2)' }}
+          >
+            <div className="mb-1 flex flex-wrap items-center gap-1">
+              <Copy size={12} className="inline" />
+              <strong>克隆为可写副本</strong>
+              <span className="opacity-70">（内置清单只读 → 副本清单可写，才能在这里注册新动作）</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                data-action-clip-fork-id
+                value={forkId}
+                onChange={(event) => setForkId(event.target.value)}
+                placeholder="副本角色 id（例：blue-whale-maid-copy）"
+                className="min-w-[220px] flex-1 rounded-lg px-2 py-1.5"
+                style={{ background: 'var(--surface-2)', border: '1px solid var(--stroke-2)', color: 'var(--text-1)' }}
+              />
+              <button
+                data-action-clip-fork-submit
+                className="btn-pill"
+                disabled={busy || forkId.trim() === ''}
+                onClick={() => void runFork()}
+              >
+                {busy ? '克隆中…' : '克隆为可写副本'}
+              </button>
+            </div>
+            <p className="mt-1 opacity-80">
+              素材<strong>零复制</strong>：副本清单仍指向随包 assets（渲染层改写成 <code>./assets/…</code>），
+              114 份 WebM 一个字节都不复制；代价是副本<strong>不是素材快照</strong>，随包素材升级后副本会跟着变。
+            </p>
+            {forkResult !== null && (
+              <p data-action-clip-fork-result className="mt-1">
+                {forkResult.ok ? (
+                  <>
+                    已克隆 <strong>{forkResult.characterId}</strong>：{forkResult.actionCount} 个动作槽位 / {forkResult.clipCount} 个片段
+                    {forkResult.promotedAmbientCount > 0 && (
+                      <>（其中 {forkResult.promotedAmbientCount} 个氛围片段已提升为正式动作位 <code>ambient_pool</code>）</>
+                    )}
+                    。请在角色列表切换到该副本，再回到本页注册新动作。
+                  </>
+                ) : (
+                  <>克隆失败：{forkResult.error}</>
+                )}
+              </p>
+            )}
+          </div>
         )}
 
         <label className="mb-2 block text-[11.5px]" style={{ color: 'var(--text-2)' }}>

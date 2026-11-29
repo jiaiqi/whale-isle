@@ -41,6 +41,8 @@ const HAS_FFMPEG = (() => {
 })();
 
 const TEST_CHARACTER_ID = 'e2e-xiaoxing';
+/** V2-P2-11T：fork 出来的可写副本角色 id（真实随包小鲸 → userData 副本） */
+const FORK_CHARACTER_ID = 'e2e-whale-fork';
 
 /**
  * 在隔离 userData 里预置一个**自定义角色**（真实磁盘格式，不是假对象）。
@@ -464,6 +466,135 @@ describe.skipIf(!HAS_FFMPEG)('[E2E-HOST] V2-P2-11K/L 工坊视频动作注册（
     const afterUsage = await page.locator('[data-batch-plan-result]').innerText();
     expect(afterUsage).toContain('剩余预算 7.5 USD');
     expect(afterUsage).toContain('剩余件数 15');
+  });
+
+  // ─────────────────────── V2-P2-11T：内置角色 → 可写副本（真实随包资产走通） ───────────────────────
+  //
+  // ★ 为什么这一条重要：11J 的诚实边界第一条写着「未用小星真实资产（E2E 用 ffmpeg 合成素材）」。
+  //   小鲸随包**有 114 份真实 WebM**（CC BY-NC-SA 4.0）→ 正好用它把「真实资产 → 桌宠真的在播」
+  //   这条链补上，不用生成、不烧任何平台额度、不需要权利授权。
+  // ★ 内置角色的清单**随包只读** → 注册动作不会被播；必须先 fork 出**清单可写**的副本。
+
+  it('内置角色 fork 为可写副本：114 份真实随包 WebM 零复制，氛围 75 份提升为正式动作位', { timeout: 240_000 }, async () => {
+    const electronApp = app;
+    if (electronApp === null) throw new Error('Electron 未启动');
+    const page = await waitForWindow(electronApp, 'director');
+    await page.click('[data-tab="pet"]');
+    await page.waitForSelector('[data-pet-studio]', { timeout: 15_000 });
+    await page.click('[data-pet-studio-tab="video"]');
+    await page.waitForSelector('[data-character-chip="blue-whale-maid"]', { timeout: 20_000 });
+    await page.click('[data-character-chip="blue-whale-maid"]');
+
+    // fork 区块只在内置角色下出现
+    await page.waitForSelector('[data-action-clip-fork]', { timeout: 15_000 });
+    await page.fill('[data-action-clip-fork-id]', FORK_CHARACTER_ID);
+    await page.click('[data-action-clip-fork-submit]');
+    await page.waitForSelector('[data-action-clip-fork-result]', { timeout: 30_000 });
+    const resultText = (await page.textContent('[data-action-clip-fork-result]')) ?? '';
+    expect(resultText).toContain(FORK_CHARACTER_ID);
+    expect(resultText).toContain('12 个动作槽位');
+    expect(resultText).toContain('114 个片段');
+    expect(resultText).toContain('75 个氛围片段');
+
+    // 副本角色出现在角色注册表，且是自定义角色（builtin=false）
+    const characters = await page.evaluate(async () => {
+      const bridge = (window as unknown as {
+        directorBridge: { characterList(): Promise<Array<{ id: string; builtin: boolean }>> };
+      }).directorBridge;
+      return await bridge.characterList();
+    });
+    const forked = characters.find((item) => item.id === FORK_CHARACTER_ID);
+    expect(forked).toBeTruthy();
+    expect(forked?.builtin).toBe(false);
+
+    // 副本清单的事实：12 槽位 / 114 份唯一素材 / webmPath 全部仍指向随包 assets（零复制）
+    const manifest = await page.evaluate(async (id: string) => {
+      const bridge = (window as unknown as {
+        directorBridge: { characterManifest(i: string): Promise<{ ok: boolean; manifest?: unknown }> };
+      }).directorBridge;
+      const res = await bridge.characterManifest(id);
+      return res.ok ? res.manifest : null;
+    }, FORK_CHARACTER_ID);
+    expect(manifest).not.toBeNull();
+    const shape = manifest as {
+      petId: string;
+      actions: Array<{ actionState: string; clips: Array<{ clipId: string; webmPath: string }> }>;
+      ambientPool: Array<{ clipId: string; webmPath: string }>;
+    };
+    expect(shape.petId).toBe(FORK_CHARACTER_ID);
+    expect(shape.actions.length).toBe(12);
+    const ambientSlot = shape.actions.find((action) => action.actionState === 'ambient_pool');
+    expect(ambientSlot?.clips.length).toBe(75);
+    const allClips = [...shape.actions.flatMap((action) => action.clips), ...shape.ambientPool];
+    expect(new Set(allClips.map((clip) => clip.clipId)).size).toBe(114);
+    for (const clip of allClips) {
+      expect(clip.webmPath.startsWith('assets/blue-whale-maid/')).toBe(true);
+    }
+
+    // 切到副本角色，桌宠**真的在播随包的真实 WebM**（读真实 video 元素，不是内部状态）
+    const selected = await page.evaluate(async (id: string) => {
+      const bridge = (window as unknown as {
+        directorBridge: { characterSelect(i: string): Promise<{ ok: boolean; error?: string }> };
+      }).directorBridge;
+      return await bridge.characterSelect(id);
+    }, FORK_CHARACTER_ID);
+    expect(selected.ok).toBe(true);
+
+    let stage = electronApp.windows().find((candidate) => candidate.url().includes('pet-stage'));
+    if (stage === undefined) {
+      await page.evaluate(async (id: string) => {
+        const bridge = (window as unknown as {
+          directorBridge: { petWindowOpen(agentId: string, characterId?: string): Promise<{ ok: boolean }> };
+        }).directorBridge;
+        await bridge.petWindowOpen('agent-e2e', id);
+      }, FORK_CHARACTER_ID);
+      stage = await waitForWindow(electronApp, 'pet-stage', 60_000);
+    }
+    await stage.waitForFunction(
+      () => {
+        const video = document.querySelector('video');
+        return video !== null && video.readyState >= 2 && (video.getAttribute('src') ?? '') !== '';
+      },
+      { timeout: 60_000 },
+    );
+    const src = await stage.evaluate(() => document.querySelector('video')?.getAttribute('src') ?? '');
+    expect(src).toContain('assets/blue-whale-maid/');
+  });
+
+  it('副本清单可写：在副本上注册新动作 → 主进程清单真的多了一条（绝对 file:// URL）', { timeout: 240_000 }, async () => {
+    const electronApp = app;
+    if (electronApp === null) throw new Error('Electron 未启动');
+    const page = await waitForWindow(electronApp, 'director');
+    await page.click('[data-tab="pet"]');
+    await page.waitForSelector('[data-pet-studio]', { timeout: 15_000 });
+    await page.click('[data-pet-studio-tab="video"]');
+    await page.waitForSelector(`[data-character-chip="${FORK_CHARACTER_ID}"]`, { timeout: 20_000 });
+    await page.click(`[data-character-chip="${FORK_CHARACTER_ID}"]`);
+    await page.waitForSelector('[data-action-clip-select]', { timeout: 20_000 });
+
+    // 注册一条新动作（复用 11K 既有注册链）
+    await page.selectOption('[data-action-clip-select]', '待机呼吸休闲');
+    await page.fill('[data-action-clip-path]', webmPath);
+    await page.click('[data-action-clip-submit]');
+    await page.waitForSelector('[data-action-clip-item="待机呼吸休闲"]', { timeout: 20_000 });
+
+    // 主进程清单里这条真的在，且 webmPath 是**绝对 file:// URL**（与随包相对路径不同 → 证明写的是副本）
+    const clips = await page.evaluate(async (characterId: string) => {
+      const bridge = (window as unknown as {
+        directorBridge: {
+          petActionClips(id: string): Promise<{ ok: boolean; clips: Array<{ clipId: string; placement: string; webmPath: string }> }>;
+        };
+      }).directorBridge;
+      return await bridge.petActionClips(characterId);
+    }, FORK_CHARACTER_ID);
+    expect(clips.ok).toBe(true);
+    const registered = clips.clips.find((clip) => clip.clipId === '待机呼吸休闲');
+    expect(registered).toBeTruthy();
+    expect(registered?.placement).toBe('slot');
+    expect(registered?.webmPath.startsWith('file://')).toBe(true);
+    // 副本里其余 114 份随包素材仍保持相对路径（未被这次注册改动）
+    const bundled = clips.clips.filter((clip) => clip.webmPath.startsWith('assets/blue-whale-maid/'));
+    expect(bundled.length).toBeGreaterThanOrEqual(113);
   });
 
   it('按文件名反查动作：约定文件名自动匹配动作，匹配不上就如实说不猜', { timeout: 180_000 }, async () => {

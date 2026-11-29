@@ -946,3 +946,24 @@
 | V2-P2-11R 真实平台下载文件名的实际形态 | `[REAL-DEVICE]` | ⏳ 未做——**平台默认下载名未取证**；本轮只保证「按本仓约定命名能被反查」，平台真实命名（如带日期·账号·序号后缀）是否落进命中区间**未实测** |
 | V2-P2-11R Owner 改名环节 | `[REAL-DEVICE]` | ⏳ 未做——**依赖 Owner 在下载后主动改名**；不改名则匹配不上（界面如实提示不猜，不覆盖已有选择） |
 | V2-P2-11R 自动匹配面板人眼验收 | `[REAL-DEVICE]` | ⏳ 未做——只验功能与状态，**没人眼看**这屏好不好用 |
+## 2026-11-29 批次（V2-P2-11T 内置角色 fork 为可写副本）
+
+### Mock/沙盒/宿主 E2E 已通过项
+
+| 项 | 等级 | 证据 | 日期 |
+| --- | --- | --- | --- |
+| V2-P2-11T fork 纯函数 | `[SIMULATION]` | `apps/desktop-host/src/main/pet-action-registration.spec.ts` **18/18**（11J 原有 11 + **11T 新增 7**：真实随包小鲸清单 fork 出 12 槽位/114 唯一素材/75 提升 / **素材零复制**（webmPath 仍指随包、userData 不产 assets 目录）/ **读取列表去重**（114 条，提升片段 placement=slot）/ 提升字段补齐 + **权重 0..100 → 0..1 线性换算逐条核对** / 元数据 builtin=false + 绝对路径 + 权利继承 NC / **不覆盖已有角色**（清单逐字节不变）/ **非法输入如实报错且不留半成品**） | 2026-11-29 |
+| V2-P2-11T IPC 宿主 | `[SIMULATION]` | `apps/desktop-host/src/main/pet-action-host.spec.ts` **4/4**（通道数断言随本切片更新为 **7** 条，含 `pet:character-fork`）；11 系列其它单测 **53/53** 未回归（media 14 + 台账模型 13 + shared-protocol 契约） | 2026-11-29 |
+| V2-P2-11T 真实 app fork 走通 | `[E2E-HOST]` | `apps/desktop-host/e2e/pet-action-studio.e2e.spec.ts` **9/9 全绿**（真实 Electron）：点「克隆为可写副本」→ 结果行「**12 个动作槽位 / 114 个片段 / 75 个氛围片段**」→ `characterList` 出现副本且 **builtin=false** → `characterManifest` 读回 **12 槽位 / 114 唯一 clip / 每条 webmPath 以 `assets/blue-whale-maid/` 开头**（= 零复制）→ 切到副本后桌宠**真实 `<video>`** `readyState>=2` 且 `src` 含 `assets/blue-whale-maid/`（**真实随包素材真的在播**） | 2026-11-29 |
+| V2-P2-11T 副本清单可写 | `[E2E-HOST]` | 同上文件第 9 例：在副本上走 11K 既有注册链注册一条新动作 → 主进程清单里该条 `placement='slot'` 且 `webmPath` 以 **`file://`** 开头（**与随包相对路径不同 → 证明写的是副本**），其余 **113** 条随包素材仍保持相对路径**未被改动** | 2026-11-29 |
+| V2-P2-11T 类型与边界 | `[SIMULATION]` | `pnpm typecheck` 零错误（`tsc -b`）；`pnpm lint:deps` 零违规；`pnpm --filter @workbench/desktop-host build` 四入口打包通过；**`pnpm verify:gate` 8 过 / 0 跳过 / 0 待接线** | 2026-11-29 |
+
+### 待人类宿主真机验收项
+
+| 项 | 等级 | 说明 |
+| --- | --- | --- |
+| V2-P2-11T fork 面板人眼验收 | `[REAL-DEVICE]` | ⏳ 未做——只验功能与状态，**没人眼看**这屏好不好用（新增的「克隆为可写副本」区块、结果文案、角色条刷新） |
+| V2-P2-11T 桌宠观感 | `[REAL-DEVICE]` | ⏳ 未做——E2E 证明的是**真实 `<video>` 在播随包真实素材**（readyState≥2 + src 正确），但**动画观感、脚底对齐、透明度观感没人看过** |
+| V2-P2-11T 副本素材快照语义 | `[REAL-DEVICE]` | ⏳ **按设计如此**——副本清单指向随包 assets，**不是快照**：随包素材升级后副本会跟着变。这是取舍（零复制）不是缺陷，但 Owner 若要做长期可改副本需另立工单 |
+| V2-P2-11T `ambient_pool` 手动触发 | `[REAL-DEVICE]` | ⏳ 未做——提升后的 75 个片段**现在可寻址但不会被自动触发**（persona-brain 只发既有 11 状态）；「手动播放某个 clip」的入口属下一刀，**空闲随机播照常** |
+| V2-P2-11T 权利边界 | `[REAL-DEVICE]` | ⏳ 未做且**按设计如此**——随包小鲸是 CC BY-NC-SA 4.0 → 副本继承 `DEV_ONLY_NON_COMMERCIAL`，商用/直播/再分发三开关恒 **false**，**不得进入商业发行包** |

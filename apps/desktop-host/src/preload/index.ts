@@ -121,6 +121,8 @@ contextBridge.exposeInMainWorld('directorBridge', {
   petActionClipUnregister: (input: unknown): Promise<unknown> => ipcRenderer.invoke('pet:action-clip-unregister', input),
   petActionClipRollback: (input: unknown): Promise<unknown> => ipcRenderer.invoke('pet:action-clip-rollback', input),
   petActionPickVideo: (): Promise<{ ok: boolean; path?: string }> => ipcRenderer.invoke('pet:action-pick-video'),
+  // V2-P2-11T：把内置角色 fork 成 userData 下的可写副本（清单可写 → 能注册新动作）
+  petCharacterFork: (input: unknown): Promise<unknown> => ipcRenderer.invoke('pet:character-fork', input),
   // V2-P2-11N：按动作取提示词包（主提示词 / 负面词 / 生成规格 / 适用参考图）
   petActionPrompt: (actionId: string): Promise<unknown> => ipcRenderer.invoke('pet:action-prompt', actionId),
   // V2-P2-11P：批量生成预检（预算闸门 + 生产计划；**不调用任何平台、不产生费用**）
@@ -135,6 +137,9 @@ contextBridge.exposeInMainWorld('directorBridge', {
   // T-M6-21 多角色注册表（切换由主进程写 prefs + 广播桌宠窗重载）
   characterList: (): Promise<Array<{ id: string; displayName: string; builtin: boolean; licenseScope: string; voiceId: string; packId?: string }>> => ipcRenderer.invoke('pet:character-list'),
   characterSelect: (id: string): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('pet:character-select', id),
+  // 角色清单（V2-P2-11T：工坊要读副本角色的清单——内置角色在 petStage 分组里，中控台也读得到）
+  characterManifest: (id: string): Promise<{ ok: boolean; manifest?: unknown; error?: string }> =>
+    ipcRenderer.invoke('pet:character-manifest', id),
   // T-M6-22 多桌宠联机 agent 池
   coopEndpoints: (): Promise<unknown> => ipcRenderer.invoke('coop:endpoints'),
   coopStart: (id: string): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('coop:start', id),

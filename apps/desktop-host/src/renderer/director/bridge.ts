@@ -621,6 +621,12 @@ export interface DirectorBridge {
   petActionClipRollback(input: { characterId: string; clipId: string }): Promise<import('../../main/pet-action-host').PetActionMutationResponse>;
   petActionPickVideo(): Promise<{ ok: boolean; path?: string }>;
   /**
+   * V2-P2-11T：把内置角色 fork 成 userData 下的**可写副本**。
+   * 内置角色的清单随包只读 → 往内置角色注册动作不会被播；fork 出的副本清单可写。
+   * 素材**零复制**：副本清单的 webmPath 仍指向随包 assets（渲染层会改写成 ./assets/...）。
+   */
+  petCharacterFork(input: import('../../main/pet-action-host').PetCharacterForkRequest): Promise<import('../../main/pet-action-host').PetCharacterForkResponse>;
+  /**
    * V2-P2-11N：按动作取提示词包——主提示词 / 负面词 / 生成规格 / 适用参考图（**只含已批准的**）。
    * 主进程复用 11I 的既有纯函数编译，**不发起任何生成调用**。
    */
@@ -732,6 +738,8 @@ export interface DirectorBridge {
   // T-M6-21 多角色
   characterList(): Promise<CharacterSummary[]>;
   characterSelect(id: string): Promise<{ ok: boolean; error?: string }>;
+  /** 角色清单（V2-P2-11T：读副本角色的清单——含动作槽位与片段） */
+  characterManifest(id: string): Promise<{ ok: boolean; manifest?: unknown; error?: string }>;
   petPackCatalog(): Promise<PetPackCatalogItem[]>;
   petPackImport(input?: { all?: boolean; packSlugs?: string[] }): Promise<{ ok: boolean; error?: string; imported?: string[]; failed?: Array<{ slug: string; error: string }>; catalog?: PetPackCatalogItem[] }>;
   onPetPackImportProgress(handler: (progress: PetPackImportProgress) => void): () => void;
