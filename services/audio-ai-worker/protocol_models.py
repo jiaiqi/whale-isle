@@ -1680,6 +1680,7 @@ class PetRendererType(StrEnum):
     live2d = 'live2d'
     sprite_sheet = 'sprite-sheet'
     pose_skin = 'pose-skin'
+    pose_live = 'pose-live'
 
 
 class PetActionState(StrEnum):
@@ -1769,6 +1770,7 @@ class Renderer(StrEnum):
     live2d = 'live2d'
     sprite_sheet = 'sprite-sheet'
     pose_skin = 'pose-skin'
+    pose_live = 'pose-live'
 
 
 class LicenseScope6(StrEnum):
@@ -2035,6 +2037,82 @@ class Script(BaseModel):
     reviewStatus: ReviewStatus | None = 'draft'
 
 
+class Region(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    x: Annotated[int, Field(ge=0)]
+    y: Annotated[int, Field(ge=0)]
+    width: Annotated[int, Field(ge=1)]
+    height: Annotated[int, Field(ge=1)]
+
+
+class Layer(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: Annotated[str, Field(min_length=1)]
+    region: Region
+    parallax: bool | None = False
+    parallaxMaxPx: Annotated[float | None, Field(ge=0.0, le=24.0)] = 3
+    tiltMaxDeg: Annotated[float | None, Field(ge=0.0, le=6.0)] = 1.2
+    featherBottomPx: Annotated[float | None, Field(ge=0.0)] = 24
+
+
+class LidRegion(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    x: Annotated[int, Field(ge=0)]
+    y: Annotated[int, Field(ge=0)]
+    width: Annotated[int, Field(ge=1)]
+    height: Annotated[int, Field(ge=1)]
+
+
+class BlinkZone(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    region: Region
+    lidRegion: LidRegion | None = None
+    closedScale: Annotated[float | None, Field(ge=0.02, le=0.5)] = 0.1
+
+
+class Breath(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    periodMs: Annotated[float | None, Field(ge=800.0, le=12000.0)] = 4200
+    amplitude: Annotated[float | None, Field(ge=0.0, le=0.05)] = 0.008
+
+
+class States(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    breath: Breath | None = None
+    blink: bool | None = True
+    blinkIntervalMs: Annotated[float | None, Field(ge=600.0, le=20000.0)] = 4200
+    blinkDurationMs: Annotated[float | None, Field(ge=60.0, le=600.0)] = 150
+    eyesClosed: bool | None = False
+    bounce: Annotated[float | None, Field(ge=0.0, le=0.8)] = 0
+
+
+class LivePuppet(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    imagePath: Annotated[str, Field(min_length=1)]
+    imageWidth: Annotated[int, Field(gt=0)]
+    imageHeight: Annotated[int, Field(gt=0)]
+    layers: Annotated[list[Layer], Field(min_length=1)]
+    blinkZones: Annotated[
+        list[BlinkZone] | None, Field(max_length=4, validate_default=True)
+    ] = []
+    states: Annotated[dict[str, States] | None, Field(validate_default=True)] = {}
+    calibrationNote: str | None = ''
+
+
 class PetAvatarManifest(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -2053,6 +2131,7 @@ class PetAvatarManifest(BaseModel):
         list[AmbientPoolItem] | None, Field(validate_default=True)
     ] = []
     scripts: Annotated[list[Script] | None, Field(validate_default=True)] = []
+    livePuppet: LivePuppet | None = None
 
 
 class SourceModule(StrEnum):
@@ -2368,7 +2447,7 @@ class PetPersonaConfig(BaseModel):
     voiceProfile: VoiceProfile
 
 
-class Region(StrEnum):
+class Region2(StrEnum):
     CN = 'CN'
     GLOBAL = 'GLOBAL'
     LOCAL = 'LOCAL'
@@ -2390,7 +2469,7 @@ class ProviderEndpointVariant(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    region: Region
+    region: Region2
     planType: PlanType
     baseUrl: AnyUrl
     isFullUrl: bool | None = False
@@ -2422,7 +2501,7 @@ class Variant(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    region: Region
+    region: Region2
     planType: PlanType
     baseUrl: AnyUrl
     isFullUrl: bool | None = False
@@ -3385,6 +3464,7 @@ class Trigger1(StrEnum):
     follow = 'follow'
     gift = 'gift'
     like_goal = 'like_goal'
+    gift_cumulative = 'gift_cumulative'
 
 
 class Action1(BaseModel):
@@ -3985,7 +4065,7 @@ class Variant1(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    region: Region
+    region: Region2
     planType: PlanType
     baseUrl: AnyUrl
     isFullUrl: bool | None = False
@@ -6493,6 +6573,115 @@ class StardewKnowledgeAnswer(BaseModel):
     error: str | None = None
 
 
+class LivePuppetRegion(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    x: Annotated[int, Field(ge=0)]
+    y: Annotated[int, Field(ge=0)]
+    width: Annotated[int, Field(ge=1)]
+    height: Annotated[int, Field(ge=1)]
+
+
+class Region5(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    x: Annotated[int, Field(ge=0)]
+    y: Annotated[int, Field(ge=0)]
+    width: Annotated[int, Field(ge=1)]
+    height: Annotated[int, Field(ge=1)]
+
+
+class LivePuppetLayer(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: Annotated[str, Field(min_length=1)]
+    region: Region5
+    parallax: bool | None = False
+    parallaxMaxPx: Annotated[float | None, Field(ge=0.0, le=24.0)] = 3
+    tiltMaxDeg: Annotated[float | None, Field(ge=0.0, le=6.0)] = 1.2
+    featherBottomPx: Annotated[float | None, Field(ge=0.0)] = 24
+
+
+class LivePuppetBlinkZone(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    region: Region5
+    lidRegion: LidRegion | None = None
+    closedScale: Annotated[float | None, Field(ge=0.02, le=0.5)] = 0.1
+
+
+class LivePuppetBreath(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    periodMs: Annotated[float | None, Field(ge=800.0, le=12000.0)] = 4200
+    amplitude: Annotated[float | None, Field(ge=0.0, le=0.05)] = 0.008
+
+
+class LivePuppetState(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    breath: Breath | None = None
+    blink: bool | None = True
+    blinkIntervalMs: Annotated[float | None, Field(ge=600.0, le=20000.0)] = 4200
+    blinkDurationMs: Annotated[float | None, Field(ge=60.0, le=600.0)] = 150
+    eyesClosed: bool | None = False
+    bounce: Annotated[float | None, Field(ge=0.0, le=0.8)] = 0
+
+
+class Layer1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: Annotated[str, Field(min_length=1)]
+    region: Region5
+    parallax: bool | None = False
+    parallaxMaxPx: Annotated[float | None, Field(ge=0.0, le=24.0)] = 3
+    tiltMaxDeg: Annotated[float | None, Field(ge=0.0, le=6.0)] = 1.2
+    featherBottomPx: Annotated[float | None, Field(ge=0.0)] = 24
+
+
+class BlinkZone1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    region: Region5
+    lidRegion: LidRegion | None = None
+    closedScale: Annotated[float | None, Field(ge=0.02, le=0.5)] = 0.1
+
+
+class States1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    breath: Breath | None = None
+    blink: bool | None = True
+    blinkIntervalMs: Annotated[float | None, Field(ge=600.0, le=20000.0)] = 4200
+    blinkDurationMs: Annotated[float | None, Field(ge=60.0, le=600.0)] = 150
+    eyesClosed: bool | None = False
+    bounce: Annotated[float | None, Field(ge=0.0, le=0.8)] = 0
+
+
+class LivePuppetConfig(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    imagePath: Annotated[str, Field(min_length=1)]
+    imageWidth: Annotated[int, Field(gt=0)]
+    imageHeight: Annotated[int, Field(gt=0)]
+    layers: Annotated[list[Layer1], Field(min_length=1)]
+    blinkZones: Annotated[
+        list[BlinkZone1] | None, Field(max_length=4, validate_default=True)
+    ] = []
+    states: Annotated[dict[str, States1] | None, Field(validate_default=True)] = {}
+    calibrationNote: str | None = ''
+
+
 class AIWorkbenchContracts(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -6804,3 +6993,11 @@ class AIWorkbenchContracts(BaseModel):
     StardewKnowledgeAnswer_1: Annotated[
         StardewKnowledgeAnswer, Field(alias='StardewKnowledgeAnswer')
     ]
+    LivePuppetRegion_1: Annotated[LivePuppetRegion, Field(alias='LivePuppetRegion')]
+    LivePuppetLayer_1: Annotated[LivePuppetLayer, Field(alias='LivePuppetLayer')]
+    LivePuppetBlinkZone_1: Annotated[
+        LivePuppetBlinkZone, Field(alias='LivePuppetBlinkZone')
+    ]
+    LivePuppetBreath_1: Annotated[LivePuppetBreath, Field(alias='LivePuppetBreath')]
+    LivePuppetState_1: Annotated[LivePuppetState, Field(alias='LivePuppetState')]
+    LivePuppetConfig_1: Annotated[LivePuppetConfig, Field(alias='LivePuppetConfig')]

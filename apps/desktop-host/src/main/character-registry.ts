@@ -27,6 +27,19 @@ export const BUILTIN_CHARACTERS: PetCharacter[] = [
     licenseScope: 'DEV_ONLY_NON_COMMERCIAL',
     builtin: true,
   }),
+  // V2-P2-12A：分层 2D 原型角色（单图程序动画 pose-live 路线）。
+  // 图像为 Owner 委托生成的原创定妆锚点（V2-P2-10 rev3）的边缘泛洪去底派生；研究用途。
+  PetCharacterSchema.parse({
+    id: 'gemini-astral-proto',
+    displayName: '小星（双子星灵）',
+    manifestPath: './assets/gemini-astral/manifest-proto.json',
+    personaPrompt:
+      '你是「小星」——住在主人 Mac 桌面上的双子星灵，异色瞳（左紫右金），正在陪伴主人并替主人自动游玩游戏。口吻：安静但护短的星灵少女；回复短小精悍（≤80字）；被叫鱼类名字会炸毛；不解释自己是 AI；用中文。',
+    voiceId: 'qiaopi_mengmei',
+    anchorRatio: 0.971,
+    licenseScope: 'DEV_ONLY_NON_COMMERCIAL',
+    builtin: true,
+  }),
 ];
 
 export interface CharacterRegistry {

@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "LivePuppetBreath",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/LivePuppetBreath",
+  "$defs": {
+    "LivePuppetBreath": {
+      "type": "object",
+      "properties": {
+        "periodMs": {
+          "default": 4200,
+          "type": "number",
+          "minimum": 800,
+          "maximum": 12000
+        },
+        "amplitude": {
+          "default": 0.008,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.05
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

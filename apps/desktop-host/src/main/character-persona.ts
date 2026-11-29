@@ -45,6 +45,9 @@ const PERSONA_PRESETS: Record<string, PersonaPreset> = {
   'aboutme-glm': { name: '小蓝狐', title: '机灵蓝狐耳娘', trigger: '(狐狸|狡猾|滑头|骗人)', responses: ['狐狸耳朵只负责听消息，正事我可没落下。', '狡猾？这叫提前想到三步。'], emotionTag: 'tsundere_refuse' },
   'aboutme-grok': { name: '小魔女', title: '顽皮金发小魔女', trigger: '(嘴臭|杠精|阴阳怪气|讨厌)', responses: ['只是吐槽得准而已，真要干活我可不含糊。', '杠精？那你说个更好的方案呀。'], emotionTag: 'rage_spray' },
   'aboutme-kimi': { name: '小星', title: '安静星芒小女仆', trigger: '(话痨|长文|啰嗦|闷葫芦)', responses: ['记录可以很长，跟你说话我会只留重点。', '不啰嗦，我在认真整理要说的话。'], emotionTag: 'tsundere_refuse' },
+  // V2-P2-12A：分层 2D 原型角色（gemini-astral-proto）。与 aboutme-kimi 同名「小星」是有意为之——
+  // 同一角色的两条渲染路线共用身份设定与雷区；id 不同所以注册表不冲突。
+  'gemini-astral-proto': { name: '小星（双子星灵）', title: '双子星灵', trigger: '(大肥鱼|胖鱼|鲸鱼|蓝鲸|肥鱼)', responses: ['叫谁鲸鱼呢！本座是双子星灵小星，喵！', '紫瞳金瞳看清楚，本座一条鱼都不是！'], emotionTag: 'rage_spray' },
 };
 
 /** 未登记的第三方角色：中性人设，绝不借用小鲸的「大肥鱼」雷区身份。 */

@@ -1,0 +1,466 @@
+/**
+ * PoseLiveRenderer（V2-P2-12A 第一刀最小原型，Contract: PetRendererType='pose-live'）。
+ *
+ * 研究目标（生图-only 二维桌宠路线，V2-P2-12A）：**零新生成视频**——一张已批准的
+ * 原创定妆图 + 程序动画四件事（呼吸 / 眨眼 / 指针视差 / 切换 Q 弹）+ 睡眠常闭眼，
+ * 对照小鲸 WebM 路线实测性能与观感。本文件只做**几何计算与动画调度**，DOM 一律经
+ * LiveLayerFactory 注入（生产 = div + background-image 裁切；测试 = 录制型 Fake），
+ * 与 types.ts 的「引擎无头可测」纪律一致。
+ *
+ * 分层模型（自下而上）：
+ *   root（100% 舞台盒，交给宿主 mountVideo/showVideo 交叉淡入管线）
+ *     ├─ base：整图 contain-fit（居中，等于原图全部像素）
+ *     └─ head：头部区域裁切（与 base 像素级对齐），底边羽化 → 指针视差 + 微倾
+ *          ├─ lid×N：眼睑皮肤切片拉伸铺满眼盒（眨眼时 opacity 1 盖住睁眼）
+ *          └─ lash×N：眼区裁切 scaleY 压缩（transform-origin 底边 → 睫线）
+ *
+ * 诚实边界：
+ *   - 片段是静态图 → **没有「播完」语义**，onEnded 永不上报（同 PoseSkinRenderer
+ *     V2-P2-11D 口径），不会触发剧本续播 / 氛围链；
+ *   - 头层 / 眼区几何来自 manifest.livePuppet 的**单次目测标定**（calibrationNote
+ *     如实记录），第二刀以分层 rig 数据取代；
+ *   - 未注册动作抛 ACTION_NOT_IN_MANIFEST（与兄弟渲染器一致，宿主侧静默吞掉）。
+ */
+import type {
+  LivePuppetConfig,
+  LivePuppetState,
+  LivePuppetRegion,
+  PetActionState,
+  PetAvatarManifest,
+} from '@workbench/shared-protocol';
+import { squashAt, type SquashPose } from './squash';
+import { PetRendererError, type PetAvatarRenderer, type PlayOptions, type RendererHost } from './types';
+
+/** 层句柄：渲染器只写样式；生产实现包装真实 DOM，测试实现记录写入序列。 */
+export interface LiveLayerHandle {
+  /** 覆盖式写入样式（每次全量写，幂等） */
+  setStyle(style: Record<string, string>): void;
+  /** 从舞台上移除（仅根层被宿主消费 detach 时用到） */
+  detach?(): void;
+  /** 底层元素（仅根层需要：宿主 mountVideo 挂上舞台） */
+  el?: unknown;
+}
+
+/** 层规格：渲染器算好全部像素几何后交给工厂创建 */
+export interface LiveLayerSpec {
+  /** 稳定 id（同时用作 DOM data-live-layer 属性）：'root' | 'base' | 'head' | 'lid:0' | 'lash:0' … */
+  id: string;
+  kind: 'root' | 'base' | 'head' | 'lid' | 'lash';
+  /** 挂载点：'root' 直接进舞台；'head' 挂进头层（随视差联动） */
+  parent: 'root' | string;
+  style: Record<string, string>;
+}
+
+export type LiveLayerFactory = (spec: LiveLayerSpec) => LiveLayerHandle;
+
+export interface PoseLiveRendererOptions {
+  host: RendererHost;
+  layerFactory: LiveLayerFactory;
+  /** 显示盒（舞台实际像素，contain-fit 基准）；petScale 变化时经 applyDisplayBox 更新 */
+  displayBox: { width: number; height: number };
+  /** 归一化指针 [-1,1]；缺省无指针（无视差，持续静止） */
+  pointer?: () => { x: number; y: number } | null;
+  /** 注入时钟与帧调度（必填：本包无 DOM lib，rAF 由宿主注入；测试注入确定性调度） */
+  now?: () => number;
+  scheduleFrame: (cb: (t: number) => void) => number;
+  cancelFrame: (id: number) => void;
+  rng?: () => number;
+}
+
+interface Geometry {
+  /** 源图 → 显示 px 的统一缩放系数（contain-fit） */
+  scale: number;
+  /** 整图在舞台盒内的居中偏移（显示 px） */
+  offsetX: number;
+  offsetY: number;
+  /** 整图显示尺寸（显示 px） */
+  imgW: number;
+  imgH: number;
+}
+
+/** 呼吸/眨眼参数（契约缺省值在 Schema 上，此处兜底 states 未配置的情形） */
+const DEFAULT_STATE: Required<Omit<LivePuppetState, 'breath'>> & { breath: { periodMs: number; amplitude: number } } = {
+  breath: { periodMs: 4200, amplitude: 0.008 },
+  blink: true,
+  blinkIntervalMs: 4200,
+  blinkDurationMs: 150,
+  eyesClosed: false,
+  bounce: 0,
+};
+
+/** 常闭眼/眨眼以外的通用兜底 */
+function stateOf(config: LivePuppetConfig, action: PetActionState | null): LivePuppetState | null {
+  const states = config.states;
+  if (action !== null) {
+    const direct = states[action];
+    if (direct !== undefined) return direct;
+  }
+  return states.idle ?? null;
+}
+
+function geometryOf(config: LivePuppetConfig, box: { width: number; height: number }): Geometry {
+  const scale = Math.min(box.width / config.imageWidth, box.height / config.imageHeight);
+  const imgW = config.imageWidth * scale;
+  const imgH = config.imageHeight * scale;
+  return { scale, offsetX: (box.width - imgW) / 2, offsetY: (box.height - imgH) / 2, imgW, imgH };
+}
+
+/** 渲染层相对路径归一化：'assets/…' → './assets/…'（与 loadCharacterManifest 的 clip 重写同一约定） */
+function normalizeHref(imagePath: string): string {
+  if (/^(https?:|data:|blob:)/.test(imagePath)) return imagePath;
+  return `./${imagePath.replace(/^\.\//, '')}`;
+}
+
+export class PoseLiveRenderer implements PetAvatarRenderer {
+  private readonly options: PoseLiveRendererOptions;
+  private host: RendererHost;
+  private manifestValue: PetAvatarManifest | null = null;
+  private config: LivePuppetConfig | null = null;
+  private current: PetActionState | null = null;
+  private displayBox: { width: number; height: number };
+  private rootHandle: LiveLayerHandle | null = null;
+  private baseHandle: LiveLayerHandle | null = null;
+  private headHandle: LiveLayerHandle | null = null;
+  private readonly blinkHandles: Array<{ lid: LiveLayerHandle; lash: LiveLayerHandle; zone: { region: LivePuppetRegion; closedScale: number } }> = [];
+  private videoHandle: { src: string; el: unknown; play(): Promise<void>; pause(): void; detach(): void } | null = null;
+  private frameId: number | null = null;
+  private lastFrameT: number | null = null;
+  /** 指针视差平滑值（缓动收敛，防跳变） */
+  private parallax = { x: 0, y: 0 };
+  private blinkNextAt = 0;
+  private blinkStart: number | null = null;
+  private bounceStart: number | null = null;
+  private bounceImpact = 0;
+  private activeState: LivePuppetState | null = null;
+  devWatermark = false;
+
+  constructor(options: PoseLiveRendererOptions) {
+    this.options = options;
+    this.host = options.host;
+    this.displayBox = { ...options.displayBox };
+  }
+
+  get manifest(): PetAvatarManifest | null {
+    return this.manifestValue;
+  }
+
+  async load(manifest: PetAvatarManifest): Promise<void> {
+    if (manifest.renderer !== 'pose-live') throw new PetRendererError('NO_MANIFEST', `renderer 不是 pose-live：${manifest.renderer}`);
+    if (manifest.livePuppet === undefined) throw new PetRendererError('NO_MANIFEST', "renderer='pose-live' 缺少 livePuppet 配置");
+    this.dispose();
+    this.manifestValue = manifest;
+    this.config = manifest.livePuppet;
+    this.current = null;
+    this.activeState = null;
+    this.blinkStart = null;
+    this.bounceStart = null;
+    this.parallax = { x: 0, y: 0 };
+    this.lastFrameT = null;
+    if (manifest.licenseScope === 'DEV_ONLY_NON_COMMERCIAL') {
+      this.host.setDevBadge('DEV-ASSET-ONLY · gemini-astral 原型（原创角色，仅研究）');
+      this.devWatermark = true;
+    } else {
+      this.host.setDevBadge(null);
+      this.devWatermark = false;
+    }
+    this.buildLayers(normalizeHref(this.config.imagePath));
+    this.host.applyLayout({ offsetX: 0, offsetY: 0, width: manifest.width, height: manifest.height });
+    const initial = stateOf(this.config, manifest.defaultAction) ?? DEFAULT_STATE as unknown as LivePuppetState;
+    this.activeState = initial;
+    this.scheduleNextBlink(this.time(), initial);
+    this.startFrame();
+  }
+
+  /** 显示盒变化（petScale 变更）：重算 contain-fit 几何并对既有层全量重写样式。 */
+  applyDisplayBox(box: { width: number; height: number }): void {
+    if (this.config === null) {
+      this.displayBox = { ...box };
+      return;
+    }
+    if (Math.abs(box.width - this.displayBox.width) < 0.5 && Math.abs(box.height - this.displayBox.height) < 0.5) return;
+    this.displayBox = { ...box };
+    this.buildLayerStyles(normalizeHref(this.config.imagePath));
+  }
+
+  /** 组装分层（load 与 applyDisplayBox 共用几何计算；工厂按 spec 幂等创建/更新）。 */
+  private buildLayers(href: string): void {
+    const config = this.config;
+    if (config === null) return;
+    const factory = this.options.layerFactory;
+    const head = config.layers.find((layer) => layer.parallax) ?? null;
+    if (this.rootHandle === null) {
+      this.rootHandle = factory({ id: 'root', kind: 'root', parent: 'root', style: this.rootStyle() });
+      this.videoHandle = {
+        src: href,
+        el: this.rootHandle.el,
+        play: async () => undefined,
+        pause: () => undefined,
+        detach: () => this.rootHandle?.detach?.(),
+      };
+      this.host.mountVideo(this.videoHandle);
+      this.host.showVideo(this.videoHandle);
+    }
+    if (this.baseHandle === null) {
+      this.baseHandle = factory({ id: 'base', kind: 'base', parent: 'root', style: {} });
+    }
+    if (this.headHandle === null && head !== null) {
+      this.headHandle = factory({ id: 'head', kind: 'head', parent: 'root', style: {} });
+    }
+    if (this.blinkHandles.length === 0) {
+      for (const [index, zone] of (head !== null ? config.blinkZones : []).entries()) {
+        const lid = factory({ id: `lid:${index}`, kind: 'lid', parent: 'head', style: {} });
+        const lash = factory({ id: `lash:${index}`, kind: 'lash', parent: 'head', style: {} });
+        this.blinkHandles.push({ lid, lash, zone: { region: zone.region, closedScale: zone.closedScale } });
+      }
+    }
+    this.buildLayerStyles(href);
+  }
+
+  /** 按当前 displayBox 重写全部层样式（几何单点：geometryOf） */
+  private buildLayerStyles(href: string): void {
+    const config = this.config;
+    if (config === null) return;
+    const g = geometryOf(config, this.displayBox);
+    const url = `url("${href}")`;
+    const head = config.layers.find((layer) => layer.parallax) ?? null;
+    const headStyle = head === null ? null : this.cropStyle(g, url, head.region, {
+      transformOrigin: '50% 100%',
+      ...(head.featherBottomPx > 0
+        ? {
+            maskImage: `linear-gradient(to bottom, #000 calc(100% - ${head.featherBottomPx}px), transparent 100%)`,
+            webkitMaskImage: `linear-gradient(to bottom, #000 calc(100% - ${head.featherBottomPx}px), transparent 100%)`,
+          }
+        : {}),
+    });
+    this.baseHandle?.setStyle(this.cropStyle(g, url, { x: 0, y: 0, width: config.imageWidth, height: config.imageHeight }, {}));
+    this.headHandle?.setStyle(headStyle ?? { display: 'none' });
+    for (const { lid, lash, zone } of this.blinkHandles) {
+      lid.setStyle(this.lidStyle(g, url, zone.region, head));
+      lash.setStyle(this.cropStyle(g, url, zone.region, { transformOrigin: '50% 100%', opacity: '0' }));
+    }
+  }
+
+  /** 根层：铺满舞台盒（宿主 mount/show 管线控制 opacity） */
+  private rootStyle(): Record<string, string> {
+    return { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none', transformOrigin: '50% 100%' };
+  }
+
+  /** 区域裁切层：与整图对齐的 background 裁切（像素级复用同一张源图） */
+  private cropStyle(g: Geometry, url: string, region: LivePuppetRegion, extra: Record<string, string>): Record<string, string> {
+    return {
+      position: 'absolute',
+      left: `${g.offsetX + region.x * g.scale}px`,
+      top: `${g.offsetY + region.y * g.scale}px`,
+      width: `${region.width * g.scale}px`,
+      height: `${region.height * g.scale}px`,
+      backgroundImage: url,
+      backgroundSize: `${g.imgW}px ${g.imgH}px`,
+      backgroundPosition: `${-region.x * g.scale}px ${-region.y * g.scale}px`,
+      backgroundRepeat: 'no-repeat',
+      pointerEvents: 'none',
+      ...extra,
+    };
+  }
+
+  /** 眼睑切片层：皮肤切片拉伸铺满眼盒（眨眼时盖住睁眼） */
+  private lidStyle(g: Geometry, url: string, eye: LivePuppetRegion, head: LivePuppetConfig['layers'][number] | null): Record<string, string> {
+    const lid = head === null ? null : this.config?.blinkZones.find((zone) => zone.region.x === eye.x && zone.region.y === eye.y)?.lidRegion ?? null;
+    if (lid === null) {
+      // 无皮肤切片：退化为透明占位（睫毛压缩仍可见，观感降级；正式清单必须提供 lidRegion）
+      return this.cropStyle(g, url, eye, { opacity: '0' });
+    }
+    const kx = eye.width / lid.width;
+    const ky = eye.height / lid.height;
+    return {
+      position: 'absolute',
+      left: `${g.offsetX + eye.x * g.scale}px`,
+      top: `${g.offsetY + eye.y * g.scale}px`,
+      width: `${eye.width * g.scale}px`,
+      height: `${eye.height * g.scale}px`,
+      backgroundImage: url,
+      backgroundSize: `${g.imgW * kx}px ${g.imgH * ky}px`,
+      backgroundPosition: `${-lid.x * g.scale * kx}px ${-lid.y * g.scale * ky}px`,
+      backgroundRepeat: 'no-repeat',
+      opacity: '0',
+      pointerEvents: 'none',
+    };
+  }
+
+  async play(action: PetActionState, opts?: PlayOptions): Promise<void> {
+    if (this.manifestValue === null || this.config === null) throw new PetRendererError('NO_MANIFEST', '未装载 manifest');
+    if (this.current === action && opts?.force !== true) return;
+    const entry = this.manifestValue.actions.find((item) => item.actionState === action);
+    if (entry === undefined) throw new PetRendererError('ACTION_NOT_IN_MANIFEST', `pose-live 缺少动作：${action}`);
+    this.current = action;
+    const state = stateOf(this.config, action) ?? DEFAULT_STATE as unknown as LivePuppetState;
+    const previous = this.activeState;
+    this.activeState = state;
+    const t = this.time();
+    if (state.bounce > 0 && previous !== state) {
+      this.bounceStart = t;
+      this.bounceImpact = state.bounce;
+    }
+    if (!state.eyesClosed) this.scheduleNextBlink(t, state);
+  }
+
+  currentAction(): PetActionState | null {
+    return this.current;
+  }
+
+  /**
+   * V2-P2-11D：静态分层图没有播放过程，也没有「播完」语义——诚实的空实现，
+   * 永不上报结束信号（同 PoseSkinRenderer 口径），绝不触发剧本续播。
+   */
+  onEnded(_handler: () => void): void {
+    /* 静态分层无播放过程，无结束信号 */
+  }
+
+  /** 一次性 Q 弹姿态曲线（拖拽/落定手感复用；与 WebM/精灵同一接口）。 */
+  squashPoseAt(tMs: number, impact = 1): SquashPose {
+    return squashAt(tMs, impact);
+  }
+
+  dispose(): void {
+    this.stopFrame();
+    if (this.videoHandle !== null) this.host.detachVideo(this.videoHandle);
+    this.videoHandle = null;
+    this.rootHandle = null;
+    this.baseHandle = null;
+    this.headHandle = null;
+    this.blinkHandles.length = 0;
+    this.manifestValue = null;
+    this.config = null;
+    this.current = null;
+    this.activeState = null;
+  }
+
+  // ───────────────────────── 帧循环（呼吸/视差/眨眼/Q 弹） ─────────────────────────
+
+  private time(): number {
+    return this.options.now?.() ?? performance.now();
+  }
+
+  private schedule(cb: (t: number) => void): number {
+    return this.options.scheduleFrame(cb);
+  }
+
+  private cancel(id: number): void {
+    this.options.cancelFrame(id);
+  }
+
+  private startFrame(): void {
+    if (this.frameId !== null) return;
+    this.frameId = this.schedule(this.tick);
+  }
+
+  private stopFrame(): void {
+    if (this.frameId !== null) {
+      this.cancel(this.frameId);
+      this.frameId = null;
+    }
+  }
+
+  private tick = (): void => {
+    this.frameId = null;
+    const t = this.time();
+    const dt = this.lastFrameT === null ? 16 : Math.min(Math.max(t - this.lastFrameT, 1), 100);
+    this.lastFrameT = t;
+    if (this.config !== null && this.rootHandle !== null) {
+      this.stepBreath(t);
+      this.stepParallax(dt);
+      this.stepBlink(t);
+      this.stepBounce(t);
+    }
+    this.frameId = this.schedule(this.tick);
+  };
+
+  /** 呼吸：整体 scaleY 微缩（锚点脚底，scaleX 体积近似守恒） */
+  private stepBreath(t: number): void {
+    if (this.rootHandle === null) return;
+    const breath = this.activeState?.breath ?? DEFAULT_STATE.breath;
+    const phase = (t % breath.periodMs) / breath.periodMs;
+    const scaleY = 1 + breath.amplitude * Math.sin(2 * Math.PI * phase);
+    const scaleX = 1 / scaleY;
+    this.rootHandle.setStyle({ transform: `scale(${scaleX.toFixed(5)}, ${scaleY.toFixed(5)})` });
+  }
+
+  /** 指针视差：头层平移 + 微倾，指数缓动收敛（无指针时回到居中） */
+  private stepParallax(dt: number): void {
+    if (this.headHandle === null) return;
+    const head = this.config?.layers.find((layer) => layer.parallax) ?? null;
+    if (head === null) return;
+    const raw = this.options.pointer?.() ?? null;
+    const targetX = raw === null ? 0 : Math.min(Math.max(raw.x, -1), 1);
+    const targetY = raw === null ? 0 : Math.min(Math.max(raw.y, -1), 1);
+    const ease = 1 - Math.exp(-dt / 140);
+    this.parallax.x += (targetX - this.parallax.x) * ease;
+    this.parallax.y += (targetY - this.parallax.y) * ease;
+    const dx = this.parallax.x * head.parallaxMaxPx;
+    const dy = this.parallax.y * head.parallaxMaxPx * 0.6;
+    const deg = this.parallax.x * head.tiltMaxDeg;
+    this.headHandle.setStyle({ transform: `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px) rotate(${deg.toFixed(3)}deg)` });
+  }
+
+  private scheduleNextBlink(t: number, state: LivePuppetState): void {
+    const jitter = 0.65 + (this.options.rng ?? Math.random)() * 0.7;
+    this.blinkNextAt = t + state.blinkIntervalMs * jitter;
+    this.blinkStart = null;
+  }
+
+  /** 眨眼：所有眼区同步（同一调度），lid 盖眼 + lash 压睫线；常闭眼时保持闭合。 */
+  private stepBlink(t: number): void {
+    const state = this.activeState ?? DEFAULT_STATE as unknown as LivePuppetState;
+    const closed = state.eyesClosed === true;
+    const zones = this.blinkHandles;
+    if (zones.length === 0) return;
+    if (closed || !state.blink) {
+      for (const { lid, lash, zone } of zones) {
+        lid.setStyle({ opacity: closed ? '1' : '0' });
+        lash.setStyle({ transform: `scaleY(${closed ? zone.closedScale : 1})`, opacity: closed ? '1' : '0' });
+      }
+      if (closed) this.blinkStart = null;
+      return;
+    }
+    if (this.blinkStart === null && t >= this.blinkNextAt) this.blinkStart = t;
+    if (this.blinkStart === null) {
+      for (const { lid, lash } of zones) {
+        lid.setStyle({ opacity: '0' });
+        lash.setStyle({ transform: 'scaleY(1)', opacity: '0' });
+      }
+      return;
+    }
+    const p = (t - this.blinkStart) / state.blinkDurationMs;
+    if (p >= 1) {
+      this.scheduleNextBlink(t, state);
+      for (const { lid, lash } of zones) {
+        lid.setStyle({ opacity: '0' });
+        lash.setStyle({ transform: 'scaleY(1)', opacity: '0' });
+      }
+      return;
+    }
+    const closedScale = zones[0]?.zone.closedScale ?? 0.1;
+    const scaleY = p < 0.45
+      ? 1 - (1 - closedScale) * (p / 0.45)
+      : p < 0.6
+        ? closedScale
+        : closedScale + (1 - closedScale) * ((p - 0.6) / 0.4);
+    for (const { lid, lash, zone } of zones) {
+      lid.setStyle({ opacity: '1' });
+      lash.setStyle({ transform: `scaleY(${scaleY.toFixed(4)})`, opacity: '1' });
+      void zone;
+    }
+  }
+
+  /** 一次性 Q 弹：复用 squashAt 阻尼振荡经宿主 applySquash（与 WebM/精灵同一手感接口） */
+  private stepBounce(t: number): void {
+    if (this.bounceStart === null) return;
+    const tb = t - this.bounceStart;
+    if (tb > 900) {
+      this.bounceStart = null;
+      this.host.applySquash({ scaleX: 1, scaleY: 1 });
+      return;
+    }
+    const pose: SquashPose = squashAt(tb, this.bounceImpact);
+    this.host.applySquash(pose);
+  }
+}

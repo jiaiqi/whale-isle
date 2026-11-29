@@ -2,7 +2,7 @@
  * pet-stage 渲染层装配（T-M1-02）：WebmVideoRenderer + alpha 穿透探针 + 拖拽甩抛。
  * 注意：webm 资产不入库（DEV_ONLY_NON_COMMERCIAL），未放置资产时舞台为透明空窗——属预期。
  */
-import { findManifestClip, createActionCooldownTable, createScriptPlayer, handleScriptEnded, mergePoseEffects, normalizePoseEffect, pickWeightedDistinct, PoseSkinRenderer, resolveMirrorAllowed, SpritesheetRenderer, toPlayableAmbientClip, WebmVideoRenderer, pickAmbient, poseEffectOffsets, poseEffectSvg, spriteFrameIndex, spriteFrameRect, type ManifestClipHit, type RendererHost, type ScriptPlayer, type SpriteAudioController, type VideoHandle } from '@workbench/pet-renderer';
+import { findManifestClip, createActionCooldownTable, createScriptPlayer, handleScriptEnded, mergePoseEffects, normalizePoseEffect, pickWeightedDistinct, PoseLiveRenderer, PoseSkinRenderer, resolveMirrorAllowed, SpritesheetRenderer, toPlayableAmbientClip, WebmVideoRenderer, pickAmbient, poseEffectOffsets, poseEffectSvg, spriteFrameIndex, spriteFrameRect, type LiveLayerHandle, type LiveLayerSpec, type ManifestClipHit, type RendererHost, type ScriptPlayer, type SpriteAudioController, type VideoHandle } from '@workbench/pet-renderer';
 import { classifyAutodriveReceipt, GAME_EVENT_ACTION_MAP, RICE_LEVEL_ACTION_MAP } from '@workbench/pet-renderer/emotion-map';
 import { PetActionStateSchema, type PetActionState, type PetAvatarClip, type PetBubbleKind, type PetBubbleMood } from '@workbench/shared-protocol';
 import { ALPHA_THRESHOLD, createAlphaProbe } from './alpha-probe';
@@ -295,7 +295,7 @@ const host: RendererHost = {
 // V2-P2-11J：视频工厂抽到独立模块（E2E 要用**生产代码**验证「注册进清单的片段真的会被播出来」）
 const videoFactory = stageVideoFactory;
 
-let renderer: WebmVideoRenderer | SpritesheetRenderer | PoseSkinRenderer = new WebmVideoRenderer({ host, videoFactory });
+let renderer: WebmVideoRenderer | SpritesheetRenderer | PoseSkinRenderer | PoseLiveRenderer = new WebmVideoRenderer({ host, videoFactory });
 
 /**
  * V2-P2-11C：动作剧本通道（真实软件事件 → 选剧本 → 找片段 → 播放 → 记冷却）。
@@ -419,6 +419,32 @@ class PoseImageSurface implements VideoHandle {
 }
 
 const poseImageFactory = (src: string): PoseImageSurface => new PoseImageSurface(src);
+
+/** V2-P2-12A：pose-live 指针视差输入——window pointermove 归一化到 [-1,1]（无移动时无视差）。 */
+let poseLivePointerValue: { x: number; y: number } | null = null;
+window.addEventListener('pointermove', (event: PointerEvent) => {
+  poseLivePointerValue = {
+    x: (event.clientX / window.innerWidth) * 2 - 1,
+    y: (event.clientY / window.innerHeight) * 2 - 1,
+  };
+});
+
+/** V2-P2-12A：pose-live 分层 DOM 工厂——div + background-image 裁切（生产实现）。 */
+const poseLiveLayerFactory = (spec: LiveLayerSpec): LiveLayerHandle => {
+  const el = document.createElement('div');
+  Object.assign(el.style, spec.style);
+  el.setAttribute('data-live-layer', spec.id);
+  const parentEl = spec.parent === 'root'
+    ? stage
+    : (stage.querySelector(`[data-live-layer="${spec.parent}"]`) as HTMLElement | null);
+  if (parentEl === null) throw new Error(`pose-live 层挂载点不存在：${spec.parent}`);
+  parentEl.appendChild(el);
+  return {
+    el,
+    setStyle(style) { Object.assign(el.style, style); },
+    detach() { el.remove(); },
+  };
+};
 
 /** CrossPet 姿势 → 头顶 SVG 动效（T-M6-48）。 */
 const POSE_EFFECTS: Record<string, string> = {
@@ -656,6 +682,16 @@ async function loadCharacterManifest(id: string): Promise<void> {
       lines: poseLines ?? {},
       effects: mergePoseEffects(POSE_EFFECTS, config?.ok === true ? config.fx : undefined),
     });
+  } else if (rawManifest.renderer === 'pose-live') {
+    // V2-P2-12A：单图分层程序动画原型（呼吸/眨眼/指针视差；displayBox 跟随舞台盒，petScale 变化由 applyStageScale 钩子回推）
+    nextRenderer = new PoseLiveRenderer({
+      host,
+      layerFactory: poseLiveLayerFactory,
+      displayBox: { width: BASE_STAGE.width * petScale, height: BASE_STAGE.height * petScale },
+      pointer: () => poseLivePointerValue,
+      scheduleFrame: (cb) => window.requestAnimationFrame(cb),
+      cancelFrame: (id) => window.cancelAnimationFrame(id),
+    });
   } else {
     nextRenderer = new WebmVideoRenderer({ host, videoFactory });
   }
@@ -853,6 +889,9 @@ function playManifestClipHit(hit: ManifestClipHit): void {
     void renderer.playPose(hit.clip.clipId).catch(() => undefined);
   } else if (renderer instanceof WebmVideoRenderer) {
     void renderer.playClip(hit.clip, hit.action).catch(() => undefined);
+  } else if (renderer instanceof PoseLiveRenderer) {
+    // V2-P2-12A：分层原型无多片段，命中 clip → 回放到所属动作（无归属时回 idle）
+    void renderer.play(hit.action ?? 'idle').catch(() => undefined);
   } else {
     void renderer.playClip(hit.clip).catch(() => undefined);
   }
@@ -871,6 +910,10 @@ function playPreviewRequest(detail: { action: string; clipId: string | null; cha
     const ambientEntry = manifest.ambientPool.find((c) => c.clipId === picked.clipId);
     if (renderer instanceof PoseSkinRenderer) {
       void renderer.playPose(picked.clipId).then(() => { lastPoseName = picked.clipId; }).catch(() => undefined);
+    } else if (renderer instanceof PoseLiveRenderer) {
+      // V2-P2-12A：分层原型无多片段 → 把氛围 clipId 反查回所属动作直放
+      const liveAction = manifest.actions.find((entry) => entry.clips.some((clip) => clip.clipId === ambientEntry?.clipId))?.actionState;
+      if (liveAction !== undefined) void renderer.play(liveAction).catch(() => undefined);
     } else if (ambientEntry !== undefined) {
       // ★ V2-P2-11W：复用共享补齐规则（与 11V 空闲链、11U 精确预览同一份 `toPlayableAmbientClip`）
       void renderer.playClip(toPlayableAmbientClip(ambientEntry)).catch(() => undefined);
@@ -1346,6 +1389,10 @@ function applyStageScale(): void {
   for (const img of stage.querySelectorAll('img')) {
     img.style.width = `${BASE_STAGE.width * petScale}px`;
     img.style.height = `${BASE_STAGE.height * petScale}px`;
+  }
+  // V2-P2-12A：pose-live 分层几何跟随舞台盒缩放（contain-fit 重算）
+  if (renderer instanceof PoseLiveRenderer) {
+    renderer.applyDisplayBox({ width: BASE_STAGE.width * petScale, height: BASE_STAGE.height * petScale });
   }
   applyBubbleFontScale();
   widgets?.setStageBox({ width: BASE_STAGE.width * petScale, height: BASE_STAGE.height * petScale });
@@ -2263,7 +2310,13 @@ const ambientLoop = setInterval(() => {
     //   ★ **不改变既有 11 个语义槽位的权重**：这里只播单条，**不往任何既有槽位里加片段**。
     //   ★ 氛围片段不是剧本片段 → 播完不得触发剧本续播（同 `playAmbientClip` 的纪律）。
     activeScriptId = null;
-    void renderer.playClip(toPlayableAmbientClip(picked.item)).catch(() => undefined);
+    if (renderer instanceof PoseLiveRenderer) {
+      // V2-P2-12A：分层原型无多片段 → 氛围 clipId 反查回所属动作直放（不触发剧本续播）
+      const liveAction = renderer.manifest?.actions.find((entry) => entry.clips.some((clip) => clip.clipId === picked.item.clipId))?.actionState;
+      if (liveAction !== undefined) void renderer.play(liveAction).catch(() => undefined);
+    } else {
+      void renderer.playClip(toPlayableAmbientClip(picked.item)).catch(() => undefined);
+    }
     lastAmbientClipId = clipId;
     ambientCooldown.markPlayed(clipId, now, AMBIENT_COOLDOWN_MS);
   }

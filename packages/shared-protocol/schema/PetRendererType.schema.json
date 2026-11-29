@@ -10,7 +10,8 @@
         "webm-alpha",
         "live2d",
         "sprite-sheet",
-        "pose-skin"
+        "pose-skin",
+        "pose-live"
       ]
     }
   }

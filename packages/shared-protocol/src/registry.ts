@@ -152,6 +152,15 @@ import {
  *   - services/audio-ai-worker/protocol_models.py（Pydantic，供 Python 音频服务）
  * 新增/修改契约必须：先改本文件登记 → 跑 `pnpm gen:contracts` → 跑 `pnpm py:check`。
  */
+import {
+  LivePuppetBlinkZoneSchema,
+  LivePuppetBreathSchema,
+  LivePuppetConfigSchema,
+  LivePuppetLayerSchema,
+  LivePuppetRegionSchema,
+  LivePuppetStateSchema,
+} from './live-puppet';
+
 export const CONTRACT_VERSION = '1.0.0';
 
 export const CONTRACT_SCHEMAS: Record<string, ZodType> = {
@@ -315,4 +324,12 @@ export const CONTRACT_SCHEMAS: Record<string, ZodType> = {
   VideoStoryboardResult: VideoStoryboardResultSchema,
   StardewKnowledgeQuery: StardewKnowledgeQuerySchema,
   StardewKnowledgeAnswer: StardewKnowledgeAnswerSchema,
+
+  // V2-P2-12A：分层 2D 程序动画原型（单图 + 呼吸/眨眼/指针视差）
+  LivePuppetRegion: LivePuppetRegionSchema,
+  LivePuppetLayer: LivePuppetLayerSchema,
+  LivePuppetBlinkZone: LivePuppetBlinkZoneSchema,
+  LivePuppetBreath: LivePuppetBreathSchema,
+  LivePuppetState: LivePuppetStateSchema,
+  LivePuppetConfig: LivePuppetConfigSchema,
 };
