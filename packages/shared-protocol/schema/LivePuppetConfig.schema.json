@@ -1,0 +1,242 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "LivePuppetConfig",
+  "contractVersion": "1.0.0",
+  "$ref": "#/$defs/LivePuppetConfig",
+  "$defs": {
+    "LivePuppetConfig": {
+      "type": "object",
+      "properties": {
+        "imagePath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "imageWidth": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "imageHeight": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "layers": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "region": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "y": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "width",
+                  "height"
+                ],
+                "additionalProperties": false
+              },
+              "parallax": {
+                "default": false,
+                "type": "boolean"
+              },
+              "parallaxMaxPx": {
+                "default": 3,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 24
+              },
+              "tiltMaxDeg": {
+                "default": 1.2,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 6
+              },
+              "featherBottomPx": {
+                "default": 24,
+                "type": "number",
+                "minimum": 0
+              },
+              "breathLiftPx": {
+                "default": 0,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 6
+              }
+            },
+            "required": [
+              "id",
+              "region"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "blinkZones": {
+          "default": [],
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "region": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "y": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "width",
+                  "height"
+                ],
+                "additionalProperties": false
+              },
+              "lidRegion": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "y": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "width",
+                  "height"
+                ],
+                "additionalProperties": false
+              },
+              "closedScale": {
+                "default": 0.1,
+                "type": "number",
+                "minimum": 0.02,
+                "maximum": 0.5
+              }
+            },
+            "required": [
+              "region"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "states": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "breath": {
+                "type": "object",
+                "properties": {
+                  "periodMs": {
+                    "default": 4200,
+                    "type": "number",
+                    "minimum": 800,
+                    "maximum": 12000
+                  },
+                  "amplitude": {
+                    "default": 0.008,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 0.05
+                  }
+                },
+                "additionalProperties": false
+              },
+              "blink": {
+                "default": true,
+                "type": "boolean"
+              },
+              "blinkIntervalMs": {
+                "default": 4200,
+                "type": "number",
+                "minimum": 600,
+                "maximum": 20000
+              },
+              "blinkDurationMs": {
+                "default": 150,
+                "type": "number",
+                "minimum": 60,
+                "maximum": 600
+              },
+              "eyesClosed": {
+                "default": false,
+                "type": "boolean"
+              },
+              "bounce": {
+                "default": 0,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 0.8
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "calibrationNote": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "imagePath",
+        "imageWidth",
+        "imageHeight",
+        "layers"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

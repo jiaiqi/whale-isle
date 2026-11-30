@@ -7,12 +7,14 @@ import {
   PetActionKindSchema,
   PetActionScriptSchema,
 } from './animation';
+import { LivePuppetConfigSchema } from './live-puppet';
 
 // ============================================================================
 // 1. 桌宠渲染与音频锁契约 (源自 dsh-pet 复评结论，预留 Live2D 扩展)
 // ============================================================================
 
-export const PetRendererTypeSchema = z.enum(['webm-alpha', 'live2d', 'sprite-sheet', 'pose-skin']);
+// V2-P2-12A：新增 'pose-live'——单图分层程序动画（呼吸/眨眼/指针视差），研究原型路线
+export const PetRendererTypeSchema = z.enum(['webm-alpha', 'live2d', 'sprite-sheet', 'pose-skin', 'pose-live']);
 
 export const PetActionStateSchema = z.enum([
   'idle',              // 常态呼吸待机
@@ -818,7 +820,22 @@ export const PetAvatarManifestSchema = z.object({
    * `scripts` 是「动作剧本 → 规则」的元数据。缺省空数组以保持既有 manifest 合法。
    */
   scripts: z.array(PetActionScriptSchema).default([]),
-});
+  /**
+   * V2-P2-12A：单图分层程序动画配置（renderer='pose-live' 时运行必需，superRefine 强制）。
+   * 其余 renderer 不消费本字段；形状见 ./live-puppet.ts（呼吸/眨眼/指针视差/逐状态参数）。
+   */
+  livePuppet: LivePuppetConfigSchema.optional(),
+  /**
+   * V2-P2-12A：气泡锚点（归一化到 manifest 画布）。全身立绘（pose-skin / pose-live）头顶贴近画布顶部，
+   * 沿用 webm 角色的 0.34 会让气泡浮在头顶上方一个头高；不填则按 webm 默认 0.34。
+   */
+  bubbleAnchor: z.object({ headYRatio: z.number().min(0.05).max(0.65) }).optional(),
+})
+  .superRefine((value, ctx) => {
+    if (value.renderer === 'pose-live' && value.livePuppet === undefined) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['livePuppet'], message: "renderer='pose-live' 时必须提供 livePuppet 配置" });
+    }
+  });
 export type PetAvatarManifest = z.infer<typeof PetAvatarManifestSchema>;
 
 // ───────────────────────── 星露谷 Mod 管理（T-M6-06） ─────────────────────────
@@ -1705,6 +1722,7 @@ export * from './singing';
 export * from './stardew-launch';
 export * from './gemini-astral';
 export * from './animation';
+export * from './live-puppet';
 
 // ───────────────────────── ECO-15：氛围动作放行决定契约 ─────────────────────────
 //

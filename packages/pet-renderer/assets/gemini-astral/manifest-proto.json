@@ -1,0 +1,126 @@
+{
+  "petId": "gemini-astral-proto",
+  "renderer": "pose-live",
+  "licenseScope": "DEV_ONLY_NON_COMMERCIAL",
+  "attribution": "Owner 委托生成原创角色（V2-P2-10 定妆锚点 rev3）；本图为边缘泛洪去底派生（V2-P2-12A 工单证据含处理参数），仅研究用途，权利三开关维持关闭",
+  "width": 400,
+  "height": 260,
+  "footlineRatio": 0.971,
+  "mirrorAllowed": false,
+  "defaultAction": "idle",
+  "actions": [
+    {
+      "actionState": "idle",
+      "clips": [
+        {
+          "clipId": "idle",
+          "webmPath": "assets/gemini-astral/gemini-astral-anchor-live.png"
+        }
+      ]
+    },
+    {
+      "actionState": "happy_maid",
+      "clips": [
+        {
+          "clipId": "happy_maid",
+          "webmPath": "assets/gemini-astral/gemini-astral-anchor-live.png"
+        }
+      ]
+    },
+    {
+      "actionState": "sleep_mute",
+      "clips": [
+        {
+          "clipId": "sleep_mute",
+          "webmPath": "assets/gemini-astral/gemini-astral-anchor-live.png"
+        }
+      ]
+    }
+  ],
+  "livePuppet": {
+    "imagePath": "assets/gemini-astral/gemini-astral-anchor-live.png",
+    "imageWidth": 1024,
+    "imageHeight": 1536,
+    "layers": [
+      {
+        "id": "head",
+        "region": {
+          "x": 170,
+          "y": 25,
+          "width": 680,
+          "height": 560
+        },
+        "parallax": true,
+        "parallaxMaxPx": 2,
+        "tiltMaxDeg": 0.6,
+        "featherBottomPx": 24,
+        "breathLiftPx": 1.2
+      }
+    ],
+    "blinkZones": [
+      {
+        "region": {
+          "x": 286,
+          "y": 396,
+          "width": 146,
+          "height": 94
+        },
+        "lidRegion": {
+          "x": 398,
+          "y": 514,
+          "width": 72,
+          "height": 30
+        },
+        "closedScale": 0.1
+      },
+      {
+        "region": {
+          "x": 444,
+          "y": 386,
+          "width": 170,
+          "height": 96
+        },
+        "lidRegion": {
+          "x": 515,
+          "y": 486,
+          "width": 80,
+          "height": 30
+        },
+        "closedScale": 0.1
+      }
+    ],
+    "states": {
+      "idle": {
+        "breath": {
+          "periodMs": 4200,
+          "amplitude": 0.008
+        },
+        "blink": true,
+        "blinkIntervalMs": 4200,
+        "blinkDurationMs": 280
+      },
+      "happy_maid": {
+        "breath": {
+          "periodMs": 3400,
+          "amplitude": 0.012
+        },
+        "blink": true,
+        "blinkIntervalMs": 3200,
+        "blinkDurationMs": 220,
+        "bounce": 0.3
+      },
+      "sleep_mute": {
+        "breath": {
+          "periodMs": 6000,
+          "amplitude": 0.005
+        },
+        "blink": false,
+        "eyesClosed": true
+      }
+    },
+    "calibrationNote": "标定 2026-11-30（V2-P2-12A 第七版，owner 二次验收后）：眼盒按源图 20px 网格叠框 + 二次截图外扩覆盖外眼角睫毛：左 (286,396,146,94) / 右 (444,386,170,96)；眼睑皮肤取脸中央最小方差纯肤色块 (398,514,72,30) / (515,486,80,30)，经 transform scale(kx≈2, ky≈3) 拉伸到眼盒；贴片不加圆角（几 px 切片的椭圆经 3× 拉伸会让眼盒上下沿露出）；视差 2px/0.6°。第二刀以分层 rig 数据取代。"
+  },
+  "bubbleAnchor": {
+    "headYRatio": 0.12
+  }
+}
