@@ -221,8 +221,8 @@ export function GameWorkspaceView(props: GameWorkspaceViewProps): React.JSX.Elem
                 {stardewPrefs.storageMode === 'isolated' ? '隔离存档' : '常规目录'} · {stardewPrefs.language}
               </span>
             )}
-            <span className="pill">78 个可用动作</span>
-            <span className="pill pill-amber">30 粒米 / 回执</span>
+            <span className="pill" title="BWF Mod 内置动作白名单的静态数量，非运行时读数">动作白名单 78 项（静态）</span>
+            <span className="pill pill-amber" title="实际按 Token 计费（1 粒米 = 1 token），每次回执消耗不同；余额与今日消耗见侧栏饭碗">按 Token 计费 · 余额见侧栏饭碗</span>
             <span className="pill pill-green">攻略 {guidesCount} 专题</span>
             <button
               data-bwf-hud={bwfHud ? 'on' : 'off'}
@@ -507,7 +507,7 @@ export function GameWorkspaceView(props: GameWorkspaceViewProps): React.JSX.Elem
                 title="高级诊断"
                 rows={[
                   ['桥接方式', `BWF Mod 本机服务 (:${bwfPort})`],
-                  ['可用动作', '78 个白名单动作'],
+                  ['可用动作', '78 个白名单动作（BWF 内置静态清单，非运行时读数）'],
                   ['卡死策略', '大脑救援问询 + 离线阶梯兜底'],
                   ['直写工具', '默认关闭（运行期安全锁）'],
                 ]}

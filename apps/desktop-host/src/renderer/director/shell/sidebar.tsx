@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import {
-  AudioLines, Bot, ChevronsUpDown, Compass, Database, Gamepad2, Image as ImageIcon, MessageCircle, Music4, Network, Plus, Puzzle,
+  AudioLines, Bot, ChevronsUpDown, Compass, Database, Gamepad2, Image as ImageIcon, MessageCircle, MonitorPlay, Music4, Network, Plus, Puzzle,
   Radio, Search, Shapes, SquareTerminal, Users, Wheat,
   type LucideIcon,
 } from 'lucide-react';
@@ -14,7 +14,7 @@ import { APP_NAME, APP_TAGLINE, whaleMarkPaths } from '../../../shared/brand';
 import type { CharacterSummary } from '../bridge';
 
 export type Tab =
-  | 'chat' | 'life' | 'memory' | 'voice' | 'pet' | 'stardew' | 'terraria' | 'dst' | 'mods' | 'coop' | 'obs' | 'song' | 'harness' | 'providers' | 'plugins' | 'ecosystem' | 'assets';
+  | 'chat' | 'life' | 'memory' | 'voice' | 'pet' | 'stardew' | 'terraria' | 'dst' | 'mods' | 'coop' | 'live' | 'obs' | 'song' | 'harness' | 'providers' | 'plugins' | 'ecosystem' | 'assets';
 
 export interface NavItem {
   id: Tab;
@@ -48,9 +48,10 @@ export const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
   {
     label: '生活',
     items: [
+      { id: 'live', label: '直播间', icon: Radio, group: '生活' },
       { id: 'stardew', label: '游戏共玩', icon: Gamepad2, group: '生活', live: true },
       { id: 'coop', label: '联机协作', icon: Users, group: '生活' },
-      { id: 'obs', label: '直播与 OBS', icon: Radio, group: '生活' },
+      { id: 'obs', label: 'OBS 挂件', icon: MonitorPlay, group: '生活' },
       { id: 'song', label: '点歌台', icon: Music4, group: '生活' },
     ],
   },

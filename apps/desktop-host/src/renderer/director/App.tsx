@@ -47,6 +47,16 @@ import { Topbar, type ThemeMode, type ThemeSkin, type TideAccent } from './shell
 import { TitleBar, usesCustomTitleBar } from './shell/titlebar';
 import { CommandPalette, type CommandAction } from './shell/command-palette';
 import { ControlOwnershipHud, type ComputerLeaseView } from './v2/signature-widgets';
+import { ProgressSentinelPill } from './v2/progress-sentinel-pill';
+import {
+  applyProgressEvent,
+  emptyProgressMarks,
+  evaluateProgress,
+  IDLE_PROGRESS_VERDICT,
+  type ProgressMarks,
+  type ProgressVerdict,
+} from './v2/progress-sentinel';
+import { LiveShowView } from './views/live-show-view';
 import { ChatAside, ChatView, parseDirective } from './views/chat-view';
 import { GameWorkspaceView, type AvatarSyncViewState } from './views/stardew-view';
 import { LifeConsoleView } from './views/life-console-view';
@@ -102,7 +112,8 @@ function isTabEnabled(tab: Tab, enabledPlugins: Set<string>): boolean {
   // 点歌台与协作/生命中枢同属常驻页：老用户本地已存的插件开关集合里没有 'song'，
   // 若按插件集合过滤会让点歌台对已存在的用户凭空消失。
   // 资产与许可（ECO-06）是常驻只读台账，不属于可插拔插件：不受插件开关过滤
-  if (tab === 'coop' || tab === 'life' || tab === 'song' || tab === 'assets') return true;
+  // 直播导演台（V2-P5-UIUX-01）：同为常驻页，避免新页面对老用户默认不可见（IA-4 教训）
+  if (tab === 'coop' || tab === 'life' || tab === 'song' || tab === 'assets' || tab === 'live') return true;
   if (tab === 'stardew') return GAME_OPTIONS.some((game) => enabledPlugins.has(game.id)) || enabledPlugins.has('mods');
   return enabledPlugins.has(tab);
 }
@@ -270,6 +281,9 @@ export function App({ profiles, slotLabels, providers, store, storeKey }: AppPro
 
   const flowRef = useRef<HTMLDivElement | null>(null);
   const sessionRef = useRef<{ sessionId?: string; gameId?: GameId; generation: number }>({ generation: -1 });
+  // SV-1 无进展哨兵：标记在事件到达时打墙钟戳，5s 重评估；不扩契约、不预测
+  const progressMarksRef = useRef<ProgressMarks>(emptyProgressMarks());
+  const [progressVerdict, setProgressVerdict] = useState<ProgressVerdict>(IDLE_PROGRESS_VERDICT);
   const activeGameRef = useRef<GameId>(activeGame);
   useEffect(() => { activeGameRef.current = activeGame; }, [activeGame]);
   const acceptEvent = (event: AutodriveEventView): boolean =>
@@ -302,10 +316,19 @@ export function App({ profiles, slotLabels, providers, store, storeKey }: AppPro
     };
   }, [refreshV2Snapshot, refreshAutoSnapshot]);
 
+  // SV-1 哨兵重评估：托管状态变化时立即算一次，之后每 5s 刷新；只读 marks ref，不拉接口
+  useEffect(() => {
+    const update = (): void => setProgressVerdict(evaluateProgress(progressMarksRef.current, Date.now(), running));
+    update();
+    const timer = window.setInterval(update, 5000);
+    return () => window.clearInterval(timer);
+  }, [running]);
+
   useEffect(() => {
     window.directorBridge.onAutodriveEvent((event) => {
       if (!acceptEvent(event)) return;
       setEvents((prev) => (prev.length >= 500 ? [...prev.slice(-499), event] : [...prev, event]));
+      progressMarksRef.current = applyProgressEvent(progressMarksRef.current, event, Date.now());
       if (event.type === 'state' || event.type === 'decision' || event.type === 'receipt') setRunning(true);
       if (event.type === 'human-control') {
         setHumanControl(event.active === true);
@@ -345,6 +368,8 @@ export function App({ profiles, slotLabels, providers, store, storeKey }: AppPro
       if (s.running && s.gameId !== undefined) setActiveGame(s.gameId);
       const history = (s.events ?? []).filter(acceptEvent);
       if (history.length > 0) setEvents((prev) => mergeHydrated(history, prev));
+      // 历史事件无墙钟戳（不伪造），只从现在起重新计时哨兵；进行中的会话以新到事件为准
+      if (s.running) progressMarksRef.current = { ...emptyProgressMarks(), startedAtMs: Date.now() };
     });
     void window.directorBridge.plannerStatus().then((s) => {
       setBrain(s);
@@ -736,6 +761,7 @@ export function App({ profiles, slotLabels, providers, store, storeKey }: AppPro
     const res = await window.directorBridge.autodriveStart(activeGame);
     if (res.ok) {
       setRunning(true);
+      progressMarksRef.current = emptyProgressMarks();
       void window.directorBridge.autodriveStatus().then((status) => {
         if (status.sessionId !== undefined) {
           sessionRef.current = { sessionId: status.sessionId, gameId: status.gameId ?? activeGame, generation: status.generation ?? -1 };
@@ -1016,6 +1042,7 @@ export function App({ profiles, slotLabels, providers, store, storeKey }: AppPro
         asleep={asleep}
         busy={hudBusy}
         computerLease={autoSnap === null ? null : buildComputerLeaseView(autoSnap)}
+        progressSlot={<ProgressSentinelPill verdict={progressVerdict} onOpenTimeline={() => setTab('life')} />}
         onEmergencyHalt={() => void emergencyHalt('ControlOwnershipHud 急停')}
         onToggleTakeover={() => void toggleTakeover()}
         onResumeAutonomous={() => void resumeAutonomous()}
@@ -1126,6 +1153,7 @@ export function App({ profiles, slotLabels, providers, store, storeKey }: AppPro
           />
         )}
         {tab === 'obs' && <div className="h-full overflow-y-auto"><ObsPanel rice={rice} riceCap={riceCap} events={events} /></div>}
+        {tab === 'live' && <div className="h-full overflow-y-auto"><LiveShowView onOpenTab={setTab} /></div>}
         {tab === 'song' && (
           <div className="h-full overflow-y-auto">
             <div className="mx-auto w-full max-w-[980px] p-3">

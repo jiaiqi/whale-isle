@@ -274,6 +274,8 @@ export interface ControlOwnershipHudProps {
   busy: boolean;
   /** ADR-004：V2-P3-03 真实设备级租约；不传则诚实显示未接入 */
   computerLease?: ComputerLeaseView | null;
+  /** 无进展哨兵胶囊（SV-1，ProgressSentinelPill）：插在托管 pill 旁，idle 时不渲染 */
+  progressSlot?: React.ReactNode;
   onEmergencyHalt: () => void;
   onToggleTakeover: () => void;
   onResumeAutonomous: () => void;
@@ -295,6 +297,7 @@ export function ControlOwnershipHud(props: ControlOwnershipHudProps): React.JSX.
     asleep,
     busy,
     computerLease,
+    progressSlot,
     onEmergencyHalt,
     onToggleTakeover,
     onResumeAutonomous,
@@ -439,6 +442,8 @@ export function ControlOwnershipHud(props: ControlOwnershipHudProps): React.JSX.
           <span>{isTakeover ? '游戏接管中' : brainMode === 'paused' ? 'AI 安全暂停' : brainMode === 'rule-standin' ? '规则代驾中' : brainMode === 'rule' ? '手动规则模式' : 'AI 自主托管'}</span>
         </span>
       )}
+
+      {progressSlot}
 
       {asleep && (
         <span className="pill pill-amber" style={{ fontSize: 9.5 }}>
