@@ -43,6 +43,8 @@
 - `2026-11-30-taskbook-uiux-analysis.md`：UIUX 全面分析（P1×12/P2×8/P3×4，IA 压力测试：六条未来功能线中五条无承重页面）——本票实施其中 SV-1、IA-1+LV-1、IA-4（部分）、SV-2（部分），其余留后续。
 - `2026-11-30-taskbook-real-device-inventory.md`：真机可测性盘点（本机可测 17 / 需配置 13 / 测不了 10；含本机条件实测与两个执行陷阱：单实例锁、mcp-endpoints 18080→18088）。
 
+**派发史（如实记录）**：代码审查曾首次派发（job `ENC6RY0dsvEK9KRbUvhqAA`）因 agentId 拼写错误直接失败，**未启动、零产出**；同一范围当轮用正确 ID 重派（job `hTBGFGziZNxtz_SQq5qT4w`）并成功完成——上列 review-code-issues.md 即其产物，范围覆盖 ① 线（rt2d-audit：pet-renderer 7 个焦点文件全文 + pet-stage main.ts 2408 行 + realtime-performance.ts + alpha-probe.ts）与 ② 线（layered2d-p1：pose-live.ts / live-puppet.ts / manifest-proto.json / E2E spec 全文 + main.ts 接线段 + 证据文档）；② 线的 git log 核对因子代理无 shell，改用 12A 证据 §4 交付物清单与实际文件逐一相符（报告中已注明）。无未覆盖范围。另：分析师与规划师两个子代理会话未授予写盘工具，报告正文由主会话代为落盘归档（内容未改动，仅截取正文段）。
+
 ## 6. 诚实边界
 
 1. 新页面/新胶囊**未经真机目视**——owner 打开中控台核对观感（哨兵胶囊只在托管运行时出现；导演台侧栏「生活 → 直播间」）。
