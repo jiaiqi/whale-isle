@@ -377,6 +377,7 @@ n> 2026-11-28 14:19 V2-P4-01：参考复评确认本仓晨间计划未吃「今�
 
 ## P5：多自主 AI 角色、多设备协作与扩展游戏生态
 
+- **`V2-P5-UIUX-01`（`IMPLEMENTED_UNVERIFIED`，2026-11-30，`8` 个业务源码文件）：用户任务书三线收拢——中控台 IA 两笔债先还（无进展哨兵 + 直播导演台一级页）**（分支 `feat/whale-isle-v2-uiux-sentinel`，基线 `fa38009`）。① **三线输入**：代码审查（P0 无 / P1×3 / P2×15）、UIUX 全面分析（P1×12）、真机可测性盘点（本机可测 17 / 需配置 13 / 测不了 10），三份报告归档 `docs/v2/evidence/2026-11-30-taskbook-*.md`。② **SV-1 无进展哨兵**：纯渲染层派生（事件到达打墙钟戳，不扩契约），HUD 常驻胶囊三态 `ok / quiet(20min) / stuck(45min 或连续失败≥5)`，世界是否推进钉在 ECO-01 的 `effect==='verified-change'` 口径；首跑单测真红一次（`already-satisfied` 被误算成世界推进），修正后 11/11。③ **IA-1+LV-1 直播导演台**：侧栏「生活→直播间」一级页——事故横幅只在真实异常时出现、开播控制对真实平台如实「待接线」不放假按钮、开播前检查单 4 项、节目实况、弹幕流水、6 项未实现能力灰卡；`live` 加入 `isTabEnabled` 常驻白名单（新页面不得默认不可见）。④ **SV-2 部分修**：`stardew-view` 的「78 个可用动作」「30 粒米/回执」两处硬编码虚假指标改诚实表述。⑤ **实测**：`typecheck` 零错误、director spec 37/37、`pnpm verify:gate` **9 过 / 0 跳过 / 0 待接线**（2026-11-30 合入前复跑）。⑥ **诚实边界**：新 UI 尚未真机目视（编译 + 单测为编译级证据）；哨兵阈值未真机校准；审查 P1×3（webm `play()` 绕过 `clipQueue` 竞态 / 跨渲染器切换先拆旧保旧不成立 / livliv `load()` 无世代守卫）属 RT2D 线未修；IA-2 巨页拆分、GV-1 在飞动作、GV-2 预算闸不在本票。证据 [V2-P5-UIUX-01-console-ia-sentinel.md](./evidence/V2-P5-UIUX-01-console-ia-sentinel.md)。
 - **`V2-P5-01`：多完整自主 AI 角色运行时、独立账号与记忆空间隔离**
 - **`V2-P5-02`：跨设备 `DeviceRegistry` 与多 AI 多人联机游戏协作（`CoopRuntime` Full）**
 - **`V2-P5-03`：多游戏适配器真机解冻与扩展（Terraria / Don't Starve Together / Minecraft）**
