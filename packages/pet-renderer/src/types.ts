@@ -108,14 +108,26 @@ export class PetRendererError extends Error {
 // ───────────────────────── V2-P3-10C：实时网格渲染（LivLiv，RT2D-G §4） ─────────────────────────
 
 /**
+ * 每实例画布句柄（V2-P3-10D）：`mountCanvas` 每次调用返回**独立句柄**——
+ * livliv→livliv 快速切换时新旧两块画布在舞台上短暂共存（旧模型在新 renderReady 前不拆），
+ * 各渲染器实例只 dispose 自己的画布；宿主不再持有单槽（10C 的 fa38009 变体坑根源）。
+ */
+export interface MeshCanvasHandle {
+  /** 画布本体（真实 HTMLCanvasElement；原样交给 playerFactory 构造 Player） */
+  canvas: unknown;
+  /** 上屏/隐藏：新画布在 renderReady 前保持隐藏（旧画面继续可见且可被 alpha 探针采样） */
+  setVisible(visible: boolean): void;
+  /** 从舞台摘除本画布。**不释放 WebGL 上下文**：快速切角色复用画布（LivLiv release.ts：Safari 拿不回已释放上下文）；上下文已死时由渲染器经 player.dispose({release:true}) 放弃槽位 */
+  detach(): void;
+}
+
+/**
  * 网格渲染宿主面：与 `RendererHost`（video 句柄导向）并列——canvas 后端由宿主创建/挂载/摘除。
  * 本包**无 DOM lib**（V2-P2-12A 决策）：canvas 以结构化最小面（宽高）传递，元素创建与挂载在 pet-stage。
  */
 export interface MeshRendererHost {
-  /** 创建一块画布并挂进舞台（pet-stage 设 width/height/样式；返回值原样交给 playerFactory 构造 Player） */
-  mountCanvas(size: { width: number; height: number }): unknown;
-  /** 从舞台摘除画布。**不释放 WebGL 上下文**：快速切角色复用画布（LivLiv release.ts：Safari 拿不回已释放上下文） */
-  detachCanvas(): void;
+  /** 创建一块画布并挂进舞台（pet-stage 设 width/height/样式；返回句柄由本渲染器实例独占持有） */
+  mountCanvas(size: { width: number; height: number }): MeshCanvasHandle;
   applyLayout(layout: { offsetX: number; offsetY: number; width: number; height: number }): void;
   /** Q 弹挤压（与既有 applySquash 同一落点：作用于 #stage，canvas 随舞台一起缩放） */
   applySquash(pose: { scaleX: number; scaleY: number }): void;
@@ -186,6 +198,14 @@ export type LivlivPlayerFactory = (
 export interface ParametricRenderer {
   /** 单条实时表演命令（八通道路由见实现；不在 capabilities 内的通道忽略并如实上报） */
   applyCommand(command: RealtimePerformanceCommand): void;
+  /**
+   * 暂停表演（V2-P3-10D）：停闲时自主动作（呼吸/眨眼/漫游）并关闭命令闸；play() 不闸
+   * （任何交互先退出省电 → resume，闸 play 反而制造「点了没反应」）。
+   * 诚实边界：SDK 0.6.1 无帧循环暂停 API——画面定格**持续渲染**，CPU 只省下参数评估与动作驱动。
+   */
+  pause(): void;
+  /** 恢复表演（pause 的逆；contextLost 重建后按 paused 状态恢复 idle） */
+  resume(): void;
   /** 最近一次上报（null = 尚未 renderReady）；E2E 断言面 */
   getReport(): RealtimePerformanceReport | null;
   onReport?(handler: (report: RealtimePerformanceReport) => void): void;

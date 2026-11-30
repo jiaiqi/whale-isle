@@ -55,6 +55,7 @@ interface TestProbe {
     playAction?: (action: string) => void;
     alphaState?: () => string | null;
     livlivExpressions?: () => string[];
+    livlivPause?: (on: boolean) => boolean;
   };
 }
 
@@ -130,6 +131,31 @@ describe('[E2E-HOST] V2-P3-10C LivLiveRenderer PoC', () => {
     writeFileSync(
       join(userDataDir, 'pet-characters', 'livliv-poc.json'),
       JSON.stringify({ ...CHARACTER_META, manifestPath }, null, 2),
+    );
+    // V2-P3-10D：第二个白名单模型（d01.livliv）——快速双选「最后者胜」目标
+    const model2Path = join(repoRoot, 'reference-clones', 'ruic-2d', 'characters', 'd01.livliv');
+    const manifest2 = {
+      ...manifest,
+      petId: 'livliv-poc2',
+      meshModel: { ...manifest.meshModel, packagePath: model2Path, sha256: createHash('sha256').update(readFileSync(model2Path)).digest('hex') },
+    };
+    const manifest2Path = join(userDataDir, 'livliv-poc2.manifest.json');
+    writeFileSync(manifest2Path, JSON.stringify(manifest2, null, 2));
+    writeFileSync(
+      join(userDataDir, 'pet-characters', 'livliv-poc2.json'),
+      JSON.stringify({ ...CHARACTER_META, id: 'livliv-poc2', displayName: 'LivLiv PoC 2（白名单样本·本地）', manifestPath: manifest2Path }, null, 2),
+    );
+    // V2-P3-10D：坏包角色（packagePath 不存在）——load 失败保旧（镜像 smoke runLoads「10 类恶意包被拒且旧角色保留」）
+    const manifestBad = {
+      ...manifest,
+      petId: 'livliv-broken',
+      meshModel: { ...manifest.meshModel, packagePath: join(userDataDir, 'no-such-model.livliv') },
+    };
+    const manifestBadPath = join(userDataDir, 'livliv-broken.manifest.json');
+    writeFileSync(manifestBadPath, JSON.stringify(manifestBad, null, 2));
+    writeFileSync(
+      join(userDataDir, 'pet-characters', 'livliv-broken.json'),
+      JSON.stringify({ ...CHARACTER_META, id: 'livliv-broken', displayName: 'LivLiv 坏包（保旧断言用）', manifestPath: manifestBadPath }, null, 2),
     );
     // 已有 Whale Isle 实例（不同 userData）共享 18760 网关端口 → 第二实例会在 launch 卡死
     const running = (await import('node:child_process')).execSync(
@@ -282,9 +308,11 @@ describe('[E2E-HOST] V2-P3-10C LivLiveRenderer PoC', () => {
       expect(stateHigh).toBe('interactive');
       expect(stateLow).toBe('passthrough');
 
-      // #14 子集：主动丢上下文 → 恰一次 contextLost 上报
+      // #14 子集 + V2-P3-10D 重建：丢上下文 → renderReady=false（丢失确认）→ 渲染器一次性自动重建
+      //   （死画布 release + 新画布 + 新 Player + 重载同包）→ renderReady=true 恢复、画布节点更换
       await pet.evaluate(() => {
         const canvas = document.querySelector('canvas[data-livliv-canvas]') as HTMLCanvasElement;
+        canvas.dataset.preLost = '1'; // 标记旧画布：重建后新画布不得带此标记
         const gl = canvas.getContext('webgl2');
         gl?.getExtension('WEBGL_lose_context')?.loseContext();
       });
@@ -292,6 +320,52 @@ describe('[E2E-HOST] V2-P3-10C LivLiveRenderer PoC', () => {
         const report = (window as unknown as TestProbe).__petStageTest?.livlivReport?.();
         return report?.contextLost === true && report?.renderReady === false;
       }, undefined, { timeout: 8_000 });
+      await pet.waitForFunction(() => {
+        const report = (window as unknown as TestProbe).__petStageTest?.livlivReport?.();
+        const canvas = document.querySelector('canvas[data-livliv-canvas]') as HTMLCanvasElement | null;
+        return report?.renderReady === true && canvas !== null && canvas.dataset.preLost === undefined;
+      }, undefined, { timeout: 20_000 });
+      const recoveredStats = await canvasPixelStats(pet);
+      expect(recoveredStats.alphaRatio, '重建后的新画布应有真实模型像素').toBeGreaterThan(0.05);
+
+      // V2-P3-10D：pause/resume——呼吸参数定格（idle 停）→ 恢复后继续变化（诚实边界：SDK 无帧循环暂停，画面持续渲染）
+      await pet.evaluate(() => (window as unknown as TestProbe).__petStageTest!.livlivPause!(true));
+      await pet.waitForTimeout(300);
+      const paused1 = await pet.evaluate(() => (window as unknown as TestProbe).__petStageTest!.livlivPose!().params.breath);
+      await pet.waitForTimeout(1300);
+      const paused2 = await pet.evaluate(() => (window as unknown as TestProbe).__petStageTest!.livlivPose!().params.breath);
+      expect(paused1, 'pause 后呼吸应定格').toBe(paused2);
+      await pet.evaluate(() => (window as unknown as TestProbe).__petStageTest!.livlivPause!(false));
+      let breathMoved = false;
+      for (let i = 0; i < 30 && !breathMoved; i += 1) {
+        await pet.waitForTimeout(100);
+        const breath = await pet.evaluate(() => (window as unknown as TestProbe).__petStageTest!.livlivPose!().params.breath);
+        breathMoved = breath !== paused2;
+      }
+      expect(breathMoved, 'resume 后呼吸应恢复').toBe(true);
+
+      // V2-P3-10D：坏包 → load 失败保旧（旧画布/旧报告原样保留，非 livliv 角色不被静默替换）
+      await pet.evaluate(() =>
+        (window as unknown as DirectorProbe).directorBridge!.characterSelect!('livliv-broken'));
+      await pet.waitForTimeout(2000);
+      expect(await pet.evaluate(() => document.querySelectorAll('canvas[data-livliv-canvas]').length), '坏包加载失败后旧画布必须保留').toBe(1);
+      const reportAfterBad = await pet.evaluate(() => (window as unknown as TestProbe).__petStageTest!.livlivReport!());
+      expect(reportAfterBad?.renderReady, '坏包失败后旧渲染器报告必须原样保留').toBe(true);
+      expect(await pet.evaluate(() => document.documentElement.dataset.petCharacterId), '坏包失败不得改写当前角色标记').toBe('livliv-poc');
+
+      // V2-P3-10D：快速双选（同一 tick 两次 select）→ 世代号保证「最后者胜」且恰好一块画布
+      await pet.evaluate(() => {
+        const bridge = (window as unknown as DirectorProbe).directorBridge!;
+        void bridge.characterSelect!('livliv-poc2');
+        void bridge.characterSelect!('livliv-poc');
+      });
+      await pet.waitForFunction(() =>
+        document.documentElement.dataset.petCharacterId === 'livliv-poc'
+        && document.querySelectorAll('canvas[data-livliv-canvas]').length === 1
+        && (window as unknown as TestProbe).__petStageTest?.livlivReport?.()?.renderReady === true,
+      undefined, { timeout: 30_000 });
+      const finalStats = await canvasPixelStats(pet);
+      expect(finalStats.alphaRatio, '快速双选后最终画布应有真实像素').toBeGreaterThan(0.05);
     } finally {
       await app.close();
     }

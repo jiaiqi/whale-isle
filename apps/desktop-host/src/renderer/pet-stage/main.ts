@@ -661,7 +661,7 @@ async function loadCharacterManifest(id: string): Promise<void> {
     nextRenderer = new LivLiveRenderer({
       host: livlivMeshHost,
       playerFactory: livlivPlayerFactory,
-      onContextLost: () => console.warn('[pet-stage] livliv WebGL context lost（回落待 10D）'),
+      onContextLost: () => console.warn('[pet-stage] livliv WebGL context lost（渲染器一次性自动重建，V2-P3-10D）'),
     });
   } else if (rawManifest.renderer === 'live2d') {
     // V2-P3-10B（RT2D-A1 §0.1）：未接线渲染器**显式拒绝**——旧路径的终极 else 会把
@@ -1426,13 +1426,15 @@ function samplePoseImageAlpha(img: HTMLImageElement, vx: number, vy: number): nu
  * V2-P3-10C：LivLiveRenderer 注入面（RT2D-G §4）——真实 `@livliv-dev/player` Player 在本文件构造
  * （渲染器包无 DOM lib），画布由宿主创建并挂进 #stage。
  *
+ * V2-P3-10D：**每实例画布句柄**——mountCanvas 每次返回独立句柄，旧画布在新 renderReady 前不拆
+ * （livliv→livliv 切换窗口期新旧两块共存：新画布 opacity:0 隐藏，旧模型继续可见且可被 alpha
+ * 探针采样——activeMediaOf 按 opacity 择优，天然选到旧画布）。
+ *
  * 诚实边界：SDK 画布**自带 LivLiv 角标且不可关闭**（API.md "The mark"，Apache-2.0 使用 SDK 的合规义务）；
  * `preserveDrawingBuffer` 由 SDK 内部开启 → alpha 探针可经 drawImage 回读 WebGL 像素。
  */
-let livlivCanvas: HTMLCanvasElement | null = null;
 const livlivMeshHost: MeshRendererHost = {
   mountCanvas(size) {
-    livlivCanvas?.remove();
     const canvas = document.createElement('canvas');
     canvas.width = size.width;
     canvas.height = size.height;
@@ -1441,20 +1443,25 @@ const livlivMeshHost: MeshRendererHost = {
     canvas.style.top = '0';
     canvas.style.width = '100%';
     canvas.style.height = '100%';
+    canvas.style.opacity = '0'; // renderReady 前隐藏（句柄 setVisible(true) 上屏）
     canvas.dataset.livlivCanvas = '1';
     stage.appendChild(canvas);
-    livlivCanvas = canvas;
-    return canvas;
-  },
-  detachCanvas() {
-    livlivCanvas?.remove();
-    livlivCanvas = null;
+    return {
+      canvas,
+      setVisible(visible: boolean) {
+        canvas.style.opacity = visible ? '1' : '0';
+      },
+      detach() {
+        canvas.remove();
+      },
+    };
   },
   applyLayout(layout) {
-    // 画布 CSS 已铺满舞台；宽度/高度跟随舞台盒（SDK 逐帧读 canvas 尺寸）
-    if (livlivCanvas !== null) {
-      livlivCanvas.width = Math.round(layout.width);
-      livlivCanvas.height = Math.round(layout.height);
+    // 画布 CSS 已铺满舞台；宽度/高度跟随舞台盒（SDK 逐帧读 canvas 尺寸）。
+    // 切换窗口期舞台上可能有新旧两块画布 → 全部同步尺寸（同一舞台盒，无害）
+    for (const canvas of stage.querySelectorAll<HTMLCanvasElement>('canvas[data-livliv-canvas]')) {
+      canvas.width = Math.round(layout.width);
+      canvas.height = Math.round(layout.height);
     }
   },
   applySquash(pose) {
@@ -1786,6 +1793,11 @@ setInterval(() => {
     document.documentElement.dataset.powerSaver = String(next);
     // 省电模式立即关掉飘字粒子（不再为装饰性动画唤醒 GPU）
     if (next && glyphActive) clearGlyphs();
+    // V2-P3-10D：livliv 暂停恢复（ParametricRenderer——idle 停 + 命令闸；webm/sprite 走各自 FPS/可见性机制）
+    if (renderer instanceof LivLiveRenderer) {
+      if (next) renderer.pause();
+      else renderer.resume();
+    }
   }
   if (interaction.asleep && idle > 90_000 && Math.random() < 0.05) {
     widgets?.show('thought', '唔……梦里也有好多米饭……', {
@@ -2214,6 +2226,13 @@ void bridge.appMeta().then((meta) => {
       livlivPose: () => (renderer instanceof LivLiveRenderer ? { ...renderer.getPose(), eyeLOpenMinRecent: renderer.getEyeLOpenMinRecent() } : null),
       livlivExpressions: () => (renderer instanceof LivLiveRenderer ? renderer.getExpressionIds() : []),
       alphaState: () => probe.state(),
+      // V2-P3-10D：暂停/恢复探针（省电路径 30s 太长，E2E 直驱同一方法；接线由 powerSaver 翻转消费）
+      livlivPause: (on: boolean) => {
+        if (!(renderer instanceof LivLiveRenderer)) return false;
+        if (on) renderer.pause();
+        else renderer.resume();
+        return true;
+      },
       applyLivlivCommand: (command: unknown) => {
         if (renderer instanceof LivLiveRenderer) {
           renderer.applyCommand(command as Parameters<LivLiveRenderer['applyCommand']>[0]);

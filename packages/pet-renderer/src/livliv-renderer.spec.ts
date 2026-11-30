@@ -85,14 +85,18 @@ function makeHost() {
   let mounted = 0;
   let detached = 0;
   const host: MeshRendererHost = {
+    // V2-P3-10D：每实例句柄——每次 mount 独立 handle（旧画布在新 renderReady 前不拆）
     mountCanvas: (size) => {
       mounted += 1;
       calls.push(`mount:${size.width}x${size.height}`);
-      return { width: size.width };
-    },
-    detachCanvas: () => {
-      detached += 1;
-      calls.push('detach');
+      return {
+        canvas: { tag: `canvas-${mounted}` },
+        setVisible: (visible: boolean) => calls.push(`vis:${visible}`),
+        detach: () => {
+          detached += 1;
+          calls.push('detach');
+        },
+      };
     },
     applyLayout: () => undefined,
     applySquash: () => undefined,
@@ -319,5 +323,115 @@ describe('LivLiveRenderer 分支补强（Gate 3 覆盖率）', () => {
     renderer.applyCommand({ ...base, motionChannel: 'fx' } as never); // 不在 capabilities
     expect(fake.calls.filter((c) => c.startsWith('act:') || c.startsWith('expr:') || c.startsWith('look:'))).toEqual([]);
     expect(fake.player.params.mouthOpen).toBeUndefined();
+  });
+});
+
+describe('LivLiveRenderer 生命周期（V2-P3-10D）', () => {
+  it('句柄隔离：livliv→livliv 切换期间旧画布不拆；各实例只 dispose 自己的句柄；上屏时序 vis:false→renderReady→vis:true', async () => {
+    const hostBundle = makeHost();
+    const factory: LivlivPlayerFactory = () => ({ player: makeFakePlayer().player, parameterRanges: RANGES });
+    const first = new LivLiveRenderer({ host: hostBundle.host, playerFactory: factory });
+    await first.load(MANIFEST);
+    expect(hostBundle.mountedOf()).toBe(1);
+    expect(hostBundle.detachedOf()).toBe(0);
+    // 上屏时序：mount → vis:false（renderReady 前隐藏）→ … → vis:true
+    const mountIdx = hostBundle.calls.indexOf('mount:360x520');
+    expect(hostBundle.calls[mountIdx + 1]).toBe('vis:false');
+    expect(hostBundle.calls.lastIndexOf('vis:true')).toBeGreaterThan(mountIdx);
+    // 第二个渲染器挂第二块画布：旧画布仍在舞台（旧模型继续显示）
+    const second = new LivLiveRenderer({ host: hostBundle.host, playerFactory: factory });
+    await second.load(MANIFEST);
+    expect(hostBundle.mountedOf()).toBe(2);
+    expect(hostBundle.detachedOf()).toBe(0); // ★ 关键：第二个 mount 不得拆第一个的画布
+    first.dispose();
+    expect(hostBundle.detachedOf()).toBe(1); // 只有 first 的句柄被摘
+    second.dispose();
+    expect(hostBundle.detachedOf()).toBe(2);
+  });
+
+  it('pause/resume：idle 翻转 + 命令闸（pause 时 lip_sync 不写 params）；resume 后恢复', async () => {
+    const { renderer, fake } = makeRenderer();
+    await renderer.load(MANIFEST);
+    renderer.pause();
+    expect(fake.player.idle).toBe(false);
+    renderer.applyCommand({
+      target: { characterId: 'livliv-poc', petInstanceId: 'w', embodimentInstanceId: 'd', assetVersion: 'v1', generation: 1 },
+      motionChannel: 'lip_sync',
+      lipSync: { timestampMs: 0, durationMs: 60, viseme: 'wide', amplitude: 0.7, rmsDb: -20 },
+      weight: 1,
+      priority: 'vocal_lipsync',
+      interruptibility: 'immediate',
+    } as never);
+    expect(fake.player.params.mouthOpen).toBeUndefined(); // 命令闸关闭
+    renderer.resume();
+    expect(fake.player.idle).toBe(true);
+    renderer.applyCommand({
+      target: { characterId: 'livliv-poc', petInstanceId: 'w', embodimentInstanceId: 'd', assetVersion: 'v1', generation: 2 },
+      motionChannel: 'lip_sync',
+      lipSync: { timestampMs: 0, durationMs: 60, viseme: 'wide', amplitude: 0.7, rmsDb: -20 },
+      weight: 1,
+      priority: 'vocal_lipsync',
+      interruptibility: 'immediate',
+    } as never);
+    expect(fake.player.params.mouthOpen).toBe(0.7);
+  });
+
+  it('contextLost 一次性重建：死画布 release + 新画布 + 新 Player + 重载同包 → renderReady 恢复（contextLost 留历史标记）', async () => {
+    const hostBundle = makeHost();
+    let built = 0;
+    const makePlayer = (): ReturnType<typeof makeFakePlayer> => makeFakePlayer();
+    const players: ReturnType<typeof makeFakePlayer>[] = [];
+    const factory: LivlivPlayerFactory = () => {
+      built += 1;
+      const bundle = makePlayer();
+      players.push(bundle);
+      return { player: bundle.player, parameterRanges: RANGES };
+    };
+    const renderer = new LivLiveRenderer({ host: hostBundle.host, playerFactory: factory, recoveryDelayMs: 0 });
+    await renderer.load(MANIFEST);
+    players[0]!.contextLost();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(built).toBe(2); // 重建：第二个 Player
+    expect(players[0]!.calls).toContain('dispose'); // 旧 Player 已 dispose（release 语义在 Fake 上不可区分，但重建必经 dispose）
+    expect(hostBundle.detachedOf()).toBe(1); // 死画布摘除
+    expect(hostBundle.mountedOf()).toBe(2); // 新画布挂载
+    expect(players[1]!.calls).toContain(`load:${HREF}`); // 重载同一包
+    const report = renderer.getReport();
+    expect(report?.renderReady).toBe(true);
+    expect(report?.contextLost).toBe(true); // 历史标记
+    expect(hostBundle.calls.lastIndexOf('vis:true')).toBeGreaterThan(hostBundle.calls.lastIndexOf('vis:false'));
+    // 重建后的 Player 可继续喳帧（onFrame 已重新接线）
+    players[1]!.frame(QUIET);
+    const pose = renderer.getPose();
+    expect(pose).not.toBeNull();
+    expect(pose?.params.mouthOpen).toBe(0);
+    // 二次丢失（发生在重建后的 Player 上）：不再自动重建（每实例上限 1 次）→ 徽标显式告知
+    hostBundle.calls.length = 0;
+    players[1]!.contextLost();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(built).toBe(2);
+    expect(hostBundle.calls.some((c) => c.startsWith('badge:WebGL 上下文丢失且无法自动重建'))).toBe(true);
+  });
+
+  it('重建失败 → 徽标显式告知（严禁静默黑屏）+ renderReady=false，且不再重试', async () => {
+    const hostBundle = makeHost();
+    let built = 0;
+    const first = makeFakePlayer();
+    const factory: LivlivPlayerFactory = () => {
+      built += 1;
+      if (built === 1) return { player: first.player, parameterRanges: RANGES };
+      const broken = makeFakePlayer();
+      broken.player.load = async () => {
+        throw new Error('disk gone');
+      };
+      return { player: broken.player, parameterRanges: RANGES };
+    };
+    const renderer = new LivLiveRenderer({ host: hostBundle.host, playerFactory: factory, recoveryDelayMs: 0 });
+    await renderer.load(MANIFEST);
+    first.contextLost();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(built).toBe(2); // 重建只尝试一次
+    expect(hostBundle.calls.some((c) => c.startsWith('badge:WebGL 上下文重建失败'))).toBe(true);
+    expect(renderer.getReport()?.renderReady).toBe(false);
   });
 });

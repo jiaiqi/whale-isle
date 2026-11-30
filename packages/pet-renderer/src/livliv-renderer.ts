@@ -17,6 +17,7 @@ import {
   type LivlivModelInfo,
   type LivlivPlayerFactory,
   type LivlivPlayerLike,
+  type MeshCanvasHandle,
   type MeshRendererHost,
   type PetAvatarRenderer,
   type PlayOptions,
@@ -53,8 +54,10 @@ export interface LivLiveRendererOptions {
   host: MeshRendererHost;
   /** 真实 Player 注入（pet-stage：`new Player(canvas, …)` + SDK `PARAM_RANGES`） */
   playerFactory: LivlivPlayerFactory;
-  /** 加载失败/上下文丢失时的回落回调（10C：宿主打 dev-badge 文本；挂回落画面归 10D） */
+  /** 上下文丢失/重建结果通知（宿主可另挂回落画面；10D 渲染器自带一次性重建） */
   onContextLost?: () => void;
+  /** contextLost 自动重建前的等待（默认 1200ms；单测/E2E 传 0 立即重建） */
+  recoveryDelayMs?: number;
 }
 
 export class LivLiveRenderer implements PetAvatarRenderer {
@@ -67,8 +70,13 @@ export class LivLiveRenderer implements PetAvatarRenderer {
   private modelInfo: LivlivModelInfo | null = null;
   private expressionIds: string[] = [];
   private parameterRanges: Record<string, [number, number]> = {};
-  private canvas: unknown = null;
+  private canvasHandle: MeshCanvasHandle | null = null;
   private disposed = false;
+  /** 省电暂停（V2-P3-10D）：idle=false + 命令闸；play() 不闸（交互先退出省电） */
+  private paused = false;
+  /** contextLost 自动重建已尝试（每实例上限 1 次；再丢 → 徽标显式告知，严禁静默黑屏） */
+  private recoveryAttempted = false;
+  private readonly recoveryDelayMs: number;
   private current: PetActionState | null = null;
   /** 已触发、等待包络收敛的动作（motionId → 触发时刻） */
   private pendingMotion: { motionId: string; startedAtMs: number } | null = null;
@@ -84,6 +92,7 @@ export class LivLiveRenderer implements PetAvatarRenderer {
     this.host = options.host;
     this.playerFactory = options.playerFactory;
     this.onContextLost = options.onContextLost ?? null;
+    this.recoveryDelayMs = options.recoveryDelayMs ?? 1200;
   }
 
   get devWatermark(): boolean {
@@ -104,20 +113,22 @@ export class LivLiveRenderer implements PetAvatarRenderer {
     this.host.setDevBadge(manifest.licenseScope === 'DEV_ONLY_NON_COMMERCIAL'
       ? 'DEV-ASSET-ONLY · livliv（SDK 画布自带 LivLiv 角标，不可关闭）'
       : null);
-    this.canvas = this.host.mountCanvas({ width: manifest.width, height: manifest.height });
+    this.canvasHandle = this.host.mountCanvas({ width: manifest.width, height: manifest.height });
+    this.canvasHandle.setVisible(false); // V2-P3-10D：renderReady 前隐藏——旧画面继续可见且可被 alpha 探针采样
     try {
-      const built = this.playerFactory(this.canvas, { followPointer: true });
+      const built = this.playerFactory(this.canvasHandle.canvas, { followPointer: true });
       this.player = built.player;
       this.parameterRanges = built.parameterRanges;
     } catch (error) {
-      this.host.detachCanvas();
-      this.canvas = null; // 画布已摘除：后续 dispose 不得再触发宿主 detach
+      this.canvasHandle.detach();
+      this.canvasHandle = null; // 画布已摘除：后续 dispose 不得再触发宿主 detach
       throw new PetRendererError('NO_FACTORY', `LivLiv Player 构造失败：${error instanceof Error ? error.message : String(error)}`);
     }
     this.player.onContextLost = () => {
       this.report = { ...this.reportOrBase(), renderReady: false, contextLost: true };
       this.emitReport();
       this.onContextLost?.();
+      void this.recoverFromContextLost();
     };
     this.player.onFrame = (pose) => this.observeFrame(pose);
     try {
@@ -127,7 +138,8 @@ export class LivLiveRenderer implements PetAvatarRenderer {
       // 失败保旧（SDK 语义：旧模型原样保留）；本渲染器按加载失败上报，画面交给宿主回落（10D）
       this.player.dispose();
       this.player = null;
-      this.host.detachCanvas();
+      this.canvasHandle.detach();
+      this.canvasHandle = null;
       throw new PetRendererError('CLIP_LOAD_FAILED', `LivLiv 包加载失败（${mesh.packagePath}）：${error instanceof Error ? error.message : String(error)}`);
     }
     this.report = {
@@ -137,6 +149,7 @@ export class LivLiveRenderer implements PetAvatarRenderer {
       capabilities: this.capabilitiesOf(this.modelInfo),
       parameterRange: rangesOf(this.parameterRanges),
     };
+    this.canvasHandle.setVisible(true); // renderReady → 上屏（切换窗口期旧画面已让位）
     this.emitReport();
     // 语义槽位 → 模型动作映射缺省：idle 不打盹
     if (manifest.defaultAction === 'idle' || this.motionsOf().some((m) => m.motionId === manifest.defaultAction)) {
@@ -195,7 +208,7 @@ export class LivLiveRenderer implements PetAvatarRenderer {
 
   applyCommand(command: RealtimePerformanceCommand): void {
     const player = this.player;
-    if (player === null || command.target.assetVersion !== (this.manifestValue?.assetVersion ?? '')) return;
+    if (this.paused || player === null || command.target.assetVersion !== (this.manifestValue?.assetVersion ?? '')) return;
     switch (command.motionChannel) {
       case 'lip_sync': {
         if (command.lipSync === undefined) return;
@@ -236,6 +249,83 @@ export class LivLiveRenderer implements PetAvatarRenderer {
     return [...this.expressionIds];
   }
 
+  /** 暂停表演：停闲时自主动作 + 关命令闸（SDK 无帧循环暂停——画面定格持续渲染，见 types.ts 注） */
+  pause(): void {
+    this.paused = true;
+    if (this.player !== null) this.player.idle = false;
+  }
+
+  /** 恢复表演（pause 的逆；重建后的 Player 按当前 paused 状态取 idle） */
+  resume(): void {
+    this.paused = false;
+    if (this.player !== null) this.player.idle = true;
+  }
+
+  /**
+   * V2-P3-10D：WebGL 上下文丢失后的一次性自动重建（SDK 语义「put a new canvas in its place and make
+   * a new player」）。死画布 `dispose({release:true})` 放弃上下文槽位（Chromium 上限「40 进 1 留」），
+   * 新画布由宿主挂载。每实例上限 1 次：再丢或重建失败 → setDevBadge 显式告知 + renderReady=false，
+   * 严禁静默黑屏（宪章 §5.3：模型不可用时告知用户，不静默退化）。
+   */
+  private async recoverFromContextLost(): Promise<void> {
+    if (this.disposed || this.manifestValue === null) return;
+    const mesh = this.manifestValue.meshModel;
+    if (mesh === undefined || this.recoveryAttempted) {
+      this.host.setDevBadge('WebGL 上下文丢失且无法自动重建——请重启桌宠或切换角色');
+      return;
+    }
+    this.recoveryAttempted = true;
+    const deadPlayer = this.player;
+    if (deadPlayer !== null) {
+      deadPlayer.onFrame = undefined;
+      deadPlayer.onContextLost = undefined;
+      deadPlayer.dispose({ release: true }); // 上下文已死：放弃槽位（复用语义不适用于死画布）
+      this.player = null;
+    }
+    this.canvasHandle?.detach();
+    this.canvasHandle = null;
+    if (this.recoveryDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, this.recoveryDelayMs));
+    if (this.disposed || this.manifestValue === null) return;
+    this.host.setDevBadge('WebGL 上下文丢失——正在重建…');
+    this.canvasHandle = this.host.mountCanvas({ width: this.manifestValue.width, height: this.manifestValue.height });
+    this.canvasHandle.setVisible(false);
+    try {
+      const built = this.playerFactory(this.canvasHandle.canvas, { followPointer: true });
+      this.player = built.player;
+      this.parameterRanges = built.parameterRanges;
+      this.player.idle = !this.paused;
+      this.player.onContextLost = () => {
+        this.report = { ...this.reportOrBase(), renderReady: false, contextLost: true };
+        this.emitReport();
+        this.onContextLost?.();
+        void this.recoverFromContextLost();
+      };
+      this.player.onFrame = (pose) => this.observeFrame(pose);
+      this.modelInfo = await this.player.load(mesh.packagePath);
+      this.expressionIds = this.modelInfo.expressions.map((entry) => entry.id);
+    } catch (error) {
+      this.player?.dispose();
+      this.player = null;
+      this.canvasHandle.detach();
+      this.canvasHandle = null;
+      this.host.setDevBadge(`WebGL 上下文重建失败：${error instanceof Error ? error.message : String(error)}——请重启桌宠或切换角色`);
+      return;
+    }
+    this.host.setDevBadge(this.manifestValue.licenseScope === 'DEV_ONLY_NON_COMMERCIAL'
+      ? 'DEV-ASSET-ONLY · livliv（SDK 画布自带 LivLiv 角标，不可关闭）'
+      : null);
+    this.report = {
+      target: this.targetOf(),
+      renderReady: true,
+      firstFrameAtMs: 0,
+      capabilities: this.capabilitiesOf(this.modelInfo as LivlivModelInfo),
+      parameterRange: rangesOf(this.parameterRanges),
+      contextLost: true, // 历史标记：本实例发生过上下文丢失（恢复成功也保留，供 E2E/运维判读）
+    };
+    this.canvasHandle.setVisible(true);
+    this.emitReport();
+  }
+
   /** 最近一帧姿态副本（E2E 断言面：blink/gaze/expression 的参数级验证）；未渲染时 null */
   getPose(): LivlivPose | null {
     return this.lastPose;
@@ -262,10 +352,10 @@ export class LivLiveRenderer implements PetAvatarRenderer {
       this.player.dispose();
       this.player = null;
     }
-    if (this.canvas !== null) this.host.detachCanvas(); // ★ 仅在确实挂了画布时摘除（load 入口的防御性 dispose 不触发宿主空操作）
+    this.canvasHandle?.detach(); // ★ 句柄为 null（未挂载/构造失败已摘）时不触发宿主操作
+    this.canvasHandle = null;
     this.modelInfo = null;
     this.manifestValue = null;
-    this.canvas = null;
     this.current = null;
     this.pendingMotion = null;
     this.report = null;
