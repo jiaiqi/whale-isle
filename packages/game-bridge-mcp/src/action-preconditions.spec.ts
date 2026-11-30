@@ -20,6 +20,13 @@ const STATE = `## 基本状态
 背包空位：5 个（共 12 格）`;
 
 const NO_BAG = '## 基本状态\n体力：98/270\n## 位置\n地点：Farm';
+const STATE_NO_CHEST = `${STATE}\n## 箱子\n还没有放过箱子。`;
+const STATE_WITH_CHEST = `${STATE}\n## 箱子\n1. 农场 (60,15)：木材x10。`;
+const STATE_WITH_FOOD = STATE.replace('7: 花椰菜 x3', '7: 花椰菜 x3\n8: 野山葵 [可食用 +25体力]');
+const STATE_WITH_QUALITY = STATE.replace(
+  '7: 花椰菜 x3',
+  '7: 花椰菜 x3\n9: 太阳鱼 金星 [可食用 +23体力]【留着：社区中心“河鱼”要交】',
+);
 
 function check(tool: string, args: Record<string, unknown>, overrides: Partial<Parameters<typeof checkActionPreconditions>[0]> = {}) {
   return checkActionPreconditions({ tool, args, stamina: 98, staminaMax: 270, stateRaw: STATE, ...overrides });
@@ -91,5 +98,40 @@ describe('工具/物品前置', () => {
   it('背包段缺失时不误拦物品类动作', () => {
     expect(check('fish', {}, { stateRaw: NO_BAG }).ok).toBe(true);
     expect(check('give_gift', { item: '土豆' }, { stateRaw: NO_BAG }).ok).toBe(true);
+  });
+
+  it('没有箱子时拒绝 tidy_backpack/list_chests；有箱子放行', () => {
+    expect(check('tidy_backpack', {}, { stateRaw: STATE_NO_CHEST }).ok).toBe(false);
+    expect(check('list_chests', {}, { stateRaw: STATE_NO_CHEST }).ok).toBe(false);
+    const no = check('tidy_backpack', {}, { stateRaw: STATE_NO_CHEST });
+    expect(no.reason).toContain('craft Chest');
+    expect(check('tidy_backpack', {}, { stateRaw: STATE_WITH_CHEST }).ok).toBe(true);
+    expect(check('list_chests', {}, { stateRaw: STATE_WITH_CHEST }).ok).toBe(true);
+  });
+
+  it('eat 物品不在背包时拒绝，并列出背包现有可食用', () => {
+    expect(check('eat', { item: '野山葵' }, { stateRaw: STATE_WITH_FOOD }).ok).toBe(true);
+    const r = check('eat', { item: '虫肉' }, { stateRaw: STATE_WITH_FOOD });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('背包里现有可食用');
+    expect(r.reason).toContain('野山葵');
+  });
+
+  it('give_gift 拒绝时给出可行动选项，而不是只报“没有”', () => {
+    const r = check('give_gift', { npc: '乔迪', item: '鲤鱼' });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('背包里现有可送');
+    expect(r.reason).toContain('花椰菜');
+    expect(r.reason).toContain('任务需求');
+  });
+
+  it('背包物品名会剥掉 [可食用] 注释', () => {
+    expect(parseBackpackItems(STATE_WITH_FOOD)).toContain('野山葵');
+  });
+
+  it('品质前缀（金星/银星/铱星）不影响 eat/give_gift 匹配', () => {
+    expect(parseBackpackItems(STATE_WITH_QUALITY)).toContain('太阳鱼');
+    expect(check('eat', { item: '太阳鱼' }, { stateRaw: STATE_WITH_QUALITY }).ok).toBe(true);
+    expect(check('give_gift', { npc: '乔迪', item: '太阳鱼' }, { stateRaw: STATE_WITH_QUALITY }).ok).toBe(true);
   });
 });

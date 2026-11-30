@@ -49,15 +49,31 @@ const TOOL_NAMES: Record<string, readonly string[]> = {
   rod: ['鱼竿'],
 };
 
-/** 从 `## 背包` 段取出物品名（去掉序号、手持标记与数量） */
-export function parseBackpackItems(stateRaw: string): string[] | null {
-  const start = stateRaw.indexOf('## 背包');
+/** 取某个 `##` 段落的正文；没有该段返回 null */
+function sectionOf(stateRaw: string, heading: string): string | null {
+  const start = stateRaw.indexOf(heading);
   if (start < 0) return null;
   const headerEnd = stateRaw.indexOf('\n', start);
   if (headerEnd < 0) return null;
   const rest = stateRaw.slice(headerEnd + 1);
   const next = rest.indexOf('\n## ');
-  const section = next < 0 ? rest : rest.slice(0, next);
+  return next < 0 ? rest : rest.slice(0, next);
+}
+
+/** 背包物品名归一化：去掉品质词（金星/银星/铱星/普通）与 []/【】 注释 */
+function normalizeItemName(name: string): string {
+  return name
+    .replace(/【[^】]*】/g, '')
+    .replace(/\[[^\]]*\]/g, '')
+    .replace(/\s*(金星|银星|铱星|普通)\s*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** 从 `## 背包` 段取出物品名（去掉序号、手持标记、[] 注释、品质词与数量） */
+export function parseBackpackItems(stateRaw: string): string[] | null {
+  const section = sectionOf(stateRaw, '## 背包');
+  if (section === null) return null;
   const names: string[] = [];
   for (const rawLine of section.split('\n')) {
     const line = rawLine.trim();
@@ -65,19 +81,44 @@ export function parseBackpackItems(stateRaw: string): string[] | null {
     const withoutIndex = line.replace(/^\d+\s*[:：]\s*/, '');
     const withoutSuffix = withoutIndex
       .replace(/（[^）]*）/g, '')
+      .replace(/\[[^\]]*\]/g, '')
       .replace(/\s+x\d+\s*$/i, '')
       .trim();
-    if (withoutSuffix !== '') names.push(withoutSuffix);
+    const normalized = normalizeItemName(withoutSuffix);
+    if (normalized !== '') names.push(normalized);
   }
   return names.length > 0 ? names : null;
 }
 
+/** 背包里带 [可食用 +N体力] 标注的物品名（用于 eat 前置的可行动提示） */
+function edibleItems(stateRaw: string): string[] {
+  const section = sectionOf(stateRaw, '## 背包');
+  if (section === null) return [];
+  const names: string[] = [];
+  for (const rawLine of section.split('\n')) {
+    const line = rawLine.trim();
+    if (!/可食用|\+\d+\s*体力/.test(line)) continue;
+    const name = line.replace(/^\d+\s*[:：]\s*/, '').split(/[\[（(【]/)[0]?.trim() ?? '';
+    const normalized = normalizeItemName(name);
+    if (normalized !== '' && !names.includes(normalized)) names.push(normalized);
+  }
+  return names;
+}
+
+const TOOL_WORDS = ['斧头', '锄头', '喷壶', '水壶', '十字镐', '镐', '镰刀', '鱼竿'] as const;
+
+/** 背包里非工具的候选礼物（给 give_gift 前置提供可行动选项） */
+function giftableItems(items: readonly string[]): string[] {
+  return items.filter((item) => !TOOL_WORDS.some((tool) => item.includes(tool)));
+}
+
 function hasLoose(items: readonly string[], candidates: readonly string[]): boolean {
-  return candidates.some((candidate) => items.some((item) => item.includes(candidate)));
+  return candidates.some((candidate) => items.some((item) => normalizeItemName(item).includes(normalizeItemName(candidate))));
 }
 
 function hasExact(items: readonly string[], name: string): boolean {
-  return items.some((item) => item === name);
+  const target = normalizeItemName(name);
+  return items.some((item) => normalizeItemName(item) === target);
 }
 
 function textArg(value: unknown): string {
@@ -113,7 +154,18 @@ export function checkActionPreconditions(input: ActionPreconditionInput): Action
     }
   }
 
-  // 2) 工具/物品前置：背包段缺失时无法判断 → 放行（宁可漏拦不可误拦）。
+  // 2) 箱子前置：没有箱子时 tidy_backpack/list_chests 必然失败；先 craft + place。
+  if (tool === 'tidy_backpack' || tool === 'list_chests') {
+    const chest = sectionOf(stateRaw, '## 箱子') ?? '';
+    if (/还没有放过箱子|没有箱子|无箱子|农场上没有箱子/.test(chest) || stateRaw.includes('农场上没有箱子')) {
+      return {
+        ok: false,
+        reason: '农场上还没有箱子：先 craft Chest（50 木材）再 place_item 放到农场上，之后才能 tidy_backpack/list_chests',
+      };
+    }
+  }
+
+  // 3) 工具/物品前置：背包段缺失时无法判断 → 放行（宁可漏拦不可误拦）。
   const items = parseBackpackItems(stateRaw);
   if (items === null) return { ok: true };
 
@@ -130,10 +182,27 @@ export function checkActionPreconditions(input: ActionPreconditionInput): Action
       return { ok: false, reason: `背包里没有工具「${names[0]}」：先确认工具在背包里，或先取/买/升级` };
     }
   }
+  if (tool === 'eat') {
+    const item = textArg(args['item']);
+    if (item !== '' && !hasExact(items, item)) {
+      const edibles = edibleItems(stateRaw);
+      const hint = edibles.length > 0
+        ? `背包里现有可食用：${edibles.slice(0, 3).join('、')}`
+        : '背包里没有可食用物品，先找/买食物';
+      return { ok: false, reason: `背包里没有「${item}」；${hint}` };
+    }
+  }
   if (tool === 'give_gift') {
     const item = textArg(args['item']);
     if (item !== '' && !hasExact(items, item)) {
-      return { ok: false, reason: `背包里没有「${item}」：先 take_items/购买/种植，别直接送` };
+      const gifts = giftableItems(items).slice(0, 3);
+      const hint = gifts.length > 0
+        ? `背包里现有可送：${gifts.join('、')}`
+        : '背包里没有可送物品';
+      return {
+        ok: false,
+        reason: `背包里没有「${item}」；${hint}。如果这是任务需求，先去获得它，别换名字重试`,
+      };
     }
   }
 
