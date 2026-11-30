@@ -1281,6 +1281,45 @@ describe('重复执行防护（2026-11-28 秋13 真机：同周期连发两次 t
   });
 });
 
+describe('动作前置校验（V2-P4-01Q2）', () => {
+  it('低体力 clear_area 不发往游戏，回执带具体前置原因', async () => {
+    const events: AutodriveEvent[] = [];
+    const executed: string[] = [];
+    const runner = new AutodriveRunner((e) => { if (events.length < 200) events.push(e); }, {
+      sleep: async () => {},
+      endpoint: 'http://mock/mcp',
+      maxCycles: 2,
+    });
+    runner.setPlanner({
+      name: 'always-clear',
+      decide: async () => ({ kind: 'act', tool: 'clear_area', args: { x: 1, y: 1 }, intent: '清地' }),
+    });
+    const lowStamina = STATE_OK.replace('体力：98/270', '体力：40/270');
+    const impl = async (_url: unknown, init?: { body?: string }) => {
+      const body = JSON.parse(init?.body ?? '{}') as { params: { name: string } };
+      const tool = body.params.name;
+      if (tool !== 'get_state') executed.push(tool);
+      const text = tool === 'get_state' ? lowStamina : '成功：清理完成';
+      return {
+        text: async () => JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          result: { content: [{ type: 'text', text }], isError: false },
+        }),
+      } as Response;
+    };
+    (runner.client as unknown as { fetchImpl: typeof fetch }).fetchImpl = impl as unknown as typeof fetch;
+    await runner.start();
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(executed).not.toContain('clear_area');
+    const blocked = events.find((e): e is Extract<AutodriveEvent, { type: 'receipt' }> =>
+      e.type === 'receipt' && e.summary.includes('前置校验'),
+    );
+    expect(blocked).toBeDefined();
+    expect(blocked?.summary).toContain('体力只剩 40/270');
+  });
+});
+
 describe('全局防刷屏熔断（2026-11-24 真机没鱼竿 fish 循环）', () => {
   it('相同失败签名 + 时钟未推进连续 3 次 → watchdog 暂停 30s，不再无限刷屏', async () => {
     const events: AutodriveEvent[] = [];

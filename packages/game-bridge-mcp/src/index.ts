@@ -12,6 +12,7 @@ export * from './skill-tool';
 export * from './stardew-knowledge-server';
 export * from './state-cache';
 export * from './state-hints';
+export * from './action-preconditions';
 export * from './receipt-window';
 export * from './plan-fact-check';
 export * from './team-blackboard';

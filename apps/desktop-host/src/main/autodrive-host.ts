@@ -53,7 +53,7 @@ import { stripThink } from '@workbench/persona-brain';
 import { readVaultKey } from './provider-vault';
 import { pushBwfPlayerInControl } from './bwf-settings'; // T-M6-73 临时接管同步到游戏侧
 import { currentPersonaPrompt, currentPersonaReflex } from './character-persona'; // T-M6-21 多角色口吻与 persona-brain 雷区钩子
-import { createTokenMeter } from './token-meter';
+import { createTokenMeter, riceBudgetBlockReason } from './token-meter';
 import { dayKeyOf, type MemoryHost } from './memory-host';
 import {
   buildDirectiveSystemPrompt,
@@ -301,10 +301,28 @@ export function createAutodriveHost(
   const busListeners = new Set<(event: ScopedEvent) => void>();
 
   // 饭碗：真实 token 计量（1 粒米 = 1 Token，日预算 500,000）；流水落 userData/meter/token-ledger.jsonl
-  const meter = createTokenMeter({ dir: vaultPath ? join(dirname(vaultPath), 'meter') : join(process.cwd(), '.workbench-meter') });
+  // V2-P4-01Q2：可用 WHALE_RICE_BUDGET 抬高单日预算（质量浸泡用），缺省仍 500,000。
+  const riceBudgetOverride = Number(process.env.WHALE_RICE_BUDGET ?? '');
+  const riceBudget = Number.isFinite(riceBudgetOverride) && riceBudgetOverride > 0
+    ? Math.round(riceBudgetOverride)
+    : undefined;
+  const meter = createTokenMeter({
+    dir: vaultPath ? join(dirname(vaultPath), 'meter') : join(process.cwd(), '.workbench-meter'),
+    ...(riceBudget === undefined ? {} : { budget: riceBudget }),
+  });
   let riceStatus = meter.status();
   let riceBalance = riceStatus.balance;
   let riceLevel: string = riceStatus.level;
+
+  /** 饭碗硬闸：余额为 0 时在发起 LLM 调用前拦截（21 天 soak 实测：只计量不拦截会无感超支） */
+  const assertRiceBudget = (slot: string): void => {
+    const reason = riceBudgetBlockReason(meter.status(), slot);
+    if (reason === null) return;
+    riceStatus = meter.status();
+    riceBalance = riceStatus.balance;
+    console.error('[rice]', reason);
+    throw new Error(reason);
+  };
 
   interface BrainApplyResult {
     ok: boolean;
@@ -387,14 +405,16 @@ export function createAutodriveHost(
     llmPlanner = new LlmPlanner({
       allowRuleStandin: config?.allowRuleStandin === true,
       ...(config?.gatewayFailureGraceMs === undefined ? {} : { gatewayFailureGraceMs: config.gatewayFailureGraceMs }),
-      chat: (slot, messages, opts) =>
-        plannerGateway.chat(slot as never, messages, {
+      chat: (slot, messages, opts) => {
+        assertRiceBudget(slot);
+        return plannerGateway.chat(slot as never, messages, {
           maxTokens: opts?.maxTokens,
           signal: AbortSignal.timeout(plannerTimeoutMs),
         }).catch((error: unknown) => {
           console.error('[llm-planner] gateway.chat 失败:', error instanceof Error ? error.message : String(error));
           throw error;
-        }),
+        });
+      },
       recentReceipts,
       guides: initialGuides,
       ...(notesDir === undefined ? {} : { notesDir }),
@@ -637,6 +657,7 @@ export function createAutodriveHost(
             : `\n\n【你刚刚接下主人的多步目标：「${order.objective}」，会持续去做直到完成。】`;
       const base = memoryContext === '' ? personaSystemPrompt() : `${personaSystemPrompt()}\n\n${memoryContext}\n（以上是你的长期记忆；回答时自然地使用，不要编造记忆里没有的事）`;
       const system = ackHint === '' ? base : `${base}\n${ackHint}`;
+      assertRiceBudget('MAIN_PERSONA_BRAIN');
       const receipt = await gateway.chat('MAIN_PERSONA_BRAIN', [
         { role: 'system', content: system },
         { role: 'user', content: text },
@@ -1128,11 +1149,13 @@ export function createAutodriveHost(
       if (gateway === null) return null;
       return new LlmPlanner({
         slot,
-        chat: (requestedSlot, messages, opts) =>
-          gateway!.chat(requestedSlot as never, messages, { maxTokens: opts?.maxTokens }).catch((error: unknown) => {
+        chat: (requestedSlot, messages, opts) => {
+          assertRiceBudget(String(requestedSlot));
+          return gateway!.chat(requestedSlot as never, messages, { maxTokens: opts?.maxTokens }).catch((error: unknown) => {
             console.error('[coop-planner] gateway.chat 失败:', error instanceof Error ? error.message : String(error));
             throw error;
-          }),
+          });
+        },
         ...(plannerOptions.fallbackPlanner === undefined ? {} : { fallbackPlanner: plannerOptions.fallbackPlanner }),
         ...(plannerOptions.toolWhitelist === undefined ? {} : { toolWhitelist: plannerOptions.toolWhitelist }),
         ...(plannerOptions.systemPrompt === undefined ? {} : { systemPrompt: plannerOptions.systemPrompt }),
@@ -1177,6 +1200,7 @@ export function createAutodriveHost(
     },
     async completeForCoop(slot, system, user, maxTokens = 400) {
       if (gateway === null) return null;
+      assertRiceBudget(slot);
       const receipt = await gateway.chat(slot, [
         { role: 'system', content: system },
         { role: 'user', content: user },
@@ -1188,6 +1212,7 @@ export function createAutodriveHost(
     },
     async chatViaGateway(slot, messages, opts) {
       if (gateway === null) return null;
+      assertRiceBudget(slot);
       const receipt = await gateway.chat(slot, messages, opts);
       return { content: receipt.content, modelId: receipt.route.modelId };
     },

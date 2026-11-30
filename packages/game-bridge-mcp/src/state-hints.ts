@@ -906,7 +906,7 @@ export function extractEnvironmentHints(
     if (stamina <= 0) {
       urgent.push(`体力已经透支（${stamina}/${staminaMax}）：再耗会「筋疲力尽」只能慢走，回家都变慢。这是今天最后一次能安全收工的窗口`);
     } else if (ratio <= 0.25 && stamina > 50) {
-      urgent.push(`体力只剩 ${stamina}/${staminaMax}（约 ${Math.round(ratio * 100)}%）：留够走回家和收工的余量，别再开新的一段耗体大事`);
+      urgent.push(`体力只剩 ${stamina}/${staminaMax}（约 ${Math.round(ratio * 100)}%）：留够走回家/收工的余量；clear_area/explore_mine/hoe/axe 会被前置校验拦截`);
     }
     if (stamina <= 50) {
       const edibles = listEdibleNames(bag);

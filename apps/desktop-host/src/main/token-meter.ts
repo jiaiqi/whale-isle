@@ -53,6 +53,18 @@ export function riceLevelOf(balance: number, budget: number): RiceBowlStatus['le
   return 'ok';
 }
 
+/**
+ * 饭碗硬闸（V2-P4-01Q2）：余额为 0 时禁止再发起 LLM 调用。
+ *
+ * 2026-11-30 的 21 天真机 soak 暴露：饭碗只计量不拦截，本地记录消耗 6,933,625 粒，
+ * 日预算 500,000，界面显示 0 但调用继续——既可能产生真实费用，也让「余额」失去意义。
+ * 这里返回 null（可调用）或一句人话原因；调用方在 gateway.chat 之前拦截。
+ */
+export function riceBudgetBlockReason(status: RiceBowlStatus, slot: string): string | null {
+  if (status.balance > 0) return null;
+  return `饭碗空了：今日已用 ${status.consumedToday}/${status.budget} 粒（${slot}）；LLM 调用已拦截，请投喂或等明日重置`;
+}
+
 export function createTokenMeter(options: {
   dir: string;
   budget?: number;

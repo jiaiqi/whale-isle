@@ -16,6 +16,7 @@ import { GameCharacterControlLease, type GameCharacterControlLeaseState } from '
 import type { DayPlanItem } from './day-plan';
 import type { ChatStanceEmission, PlanEmission } from './llm-planner';
 import { parseGameState, RulePlanner, type Planner, type PlannerDecision } from './planner';
+import { checkActionPreconditions } from './action-preconditions';
 import type { GameActionEffect } from './receipt-effect';
 import { actionSignature, judgeRepeat, stateDigest, type RepeatMemo } from './repeat-guard';
 import { BwfStateSectionCache } from './state-cache';
@@ -662,6 +663,35 @@ export class AutodriveRunner {
           continue;
         }
         this.repeatSkipCount = 0;
+        // 动作前置校验（V2-P4-01Q2）：体力过低/工具物品不在背包时，动作发出去必然失败，
+        // 还会白耗真实游戏时间。这里只拦「当前状态明确不满足」的动作，不替模型决定玩法。
+        const precondition = checkActionPreconditions({
+          tool: decision.tool,
+          args: decision.args,
+          stamina: state.stamina,
+          staminaMax: state.staminaMax,
+          stateRaw: rawStateText,
+        });
+        if (!precondition.ok) {
+          const summary = `失败：前置校验：${precondition.reason ?? ''}`;
+          this.onEvent({ type: 'receipt', tool: decision.tool, status: 'FAILED', summary });
+          this.planner.observeReceipt?.(decision.tool, 'FAILED', summary);
+          this.lastFailedAction = { signature: actionSignature(decision.tool, decision.args), digest, summary };
+          const blockedTimes = this.noteStall(decision.tool, summary, state.gameClock);
+          if (blockedTimes >= 3) {
+            this.onEvent({
+              type: 'watchdog',
+              kind: 'stuck',
+              detail: `同一动作被前置校验连续拦截 ${blockedTimes} 次：${decision.tool}（${summary.slice(0, 100)}）→ 暂停 30s，先解决体力/工具/物品前置`,
+            });
+            this.onEvent({ type: 'cycle-end', delayMs: 30_000 });
+            this.stallCount = 0;
+            this.stallSignature = null;
+            await sleep(30_000);
+          }
+          await sleep(stepDelay);
+          continue;
+        }
         const result = await this.lock.execute(decision.tool, decision.args);
         this.lastMutationAt = clock();
         const receipt = this.adapter.classifyReceipt({

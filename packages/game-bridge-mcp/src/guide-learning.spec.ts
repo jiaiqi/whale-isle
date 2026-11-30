@@ -67,6 +67,7 @@ const makeState = (overrides: { day?: string; clock?: string; money?: number; lo
 地点：${location}，室外
 ## 背包（序号: 物品）
 0: 斧头
+1: 喷壶（水 40/40）
 背包空位：10 个（共 12 格）
 ${overrides.extra ?? ''}`;
   return parseGameState(raw);

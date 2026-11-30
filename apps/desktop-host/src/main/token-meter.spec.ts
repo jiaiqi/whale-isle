@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createTokenMeter, DAILY_RICE_BUDGET, riceLevelOf } from './token-meter';
+import { createTokenMeter, DAILY_RICE_BUDGET, riceBudgetBlockReason, riceLevelOf } from './token-meter';
 
 const dirs: string[] = [];
 function tempDir(): string {
@@ -25,6 +25,20 @@ const usage = (input: number, output: number) => ({
   cachedInputTokens: 0,
   outputTokens: output,
   latencyMs: 120,
+});
+
+describe('riceBudgetBlockReason', () => {
+  it('余额 > 0 放行；余额 0 时给出人类可读原因并带槽位', () => {
+    expect(riceBudgetBlockReason({ balance: 1, budget: 500_000, consumedToday: 499_999, level: 'starving' }, 'STARDEW_GAME_PLANNER')).toBeNull();
+    const reason = riceBudgetBlockReason(
+      { balance: 0, budget: 500_000, consumedToday: 536_000, level: 'starving' },
+      'STARDEW_GAME_PLANNER',
+    );
+    expect(reason).toContain('饭碗空了');
+    expect(reason).toContain('536000/500000');
+    expect(reason).toContain('STARDEW_GAME_PLANNER');
+    expect(reason).toContain('投喂');
+  });
 });
 
 describe('token-meter', () => {
