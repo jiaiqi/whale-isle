@@ -36,6 +36,7 @@ import {
 } from '@workbench/game-bridge-mcp';
 import { BUILTIN_PROVIDER_PRESETS, ModelGateway } from '@workbench/model-gateway';
 import {
+  DEFAULT_BWF_MCP_PORT,
   ModelProviderConfigSchema,
   type DiningProfilePreset,
   type ModelProviderConfig,
@@ -62,7 +63,7 @@ import {
   type StuckEntry,
 } from './report';
 
-export const DEFAULT_ENDPOINT = 'http://127.0.0.1:18080/mcp';
+export const DEFAULT_ENDPOINT = `http://127.0.0.1:${DEFAULT_BWF_MCP_PORT}/mcp`;
 export const DEFAULT_OBSERVER_MS = 30_000;
 
 export interface SoakOptions {
@@ -74,6 +75,10 @@ export interface SoakOptions {
   endpoint: string;
   outRoot: string;
   saveDir: string | null;
+  /** 质量门槛：失败率上限（0–1）；null = 不判。用于「星露谷质量」验收 */
+  maxFailureRate: number | null;
+  /** 质量门槛：每个游戏日的最少动作数；null = 不判。用于排除「只跑半天的零失败日」 */
+  minActionsPerDay: number | null;
 }
 
 export class SoakUsageError extends Error {
@@ -95,6 +100,8 @@ export const HELP_TEXT = `soak:real —— 星露谷真机浸泡（T-M6-67，[RE
   --endpoint <URL>      BWF MCP 端点（默认 ${DEFAULT_ENDPOINT}）
   --out <DIR>           现场包根目录（默认 <repo>/artifacts/soak）
   --save-dir <DIR>      存档目录（卡死现场包会拷贝；默认自动探测泡泡湾存档）
+  --max-failure-rate <R>  失败率上限（0–1，例如 0.10）；超过即判未达标
+  --min-actions-per-day <N>  每个游戏日最少动作数；低于即判未达标（排除半天样本）
   --help                打印本帮助
 
 LLM 环境变量：WHALE_SOAK_PROVIDER / WHALE_SOAK_API_KEY / WHALE_SOAK_MODEL，
@@ -125,6 +132,8 @@ export function defaultSoakOptions(): SoakOptions {
     endpoint: DEFAULT_ENDPOINT,
     outRoot: join(repoRoot(), 'artifacts', 'soak'),
     saveDir: defaultSaveDir(),
+    maxFailureRate: null,
+    minActionsPerDay: null,
   };
 }
 
@@ -136,6 +145,8 @@ const VALUE_FLAGS = new Set([
   '--endpoint',
   '--out',
   '--save-dir',
+  '--max-failure-rate',
+  '--min-actions-per-day',
 ]);
 
 function numberFlag(name: string, value: string, min: number, max: number, integer: boolean): number {
@@ -193,6 +204,12 @@ export function parseArgs(argv: readonly string[]): SoakOptions {
         break;
       case '--save-dir':
         options.saveDir = resolve(value);
+        break;
+      case '--max-failure-rate':
+        options.maxFailureRate = numberFlag(name, value, 0, 1, false);
+        break;
+      case '--min-actions-per-day':
+        options.minActionsPerDay = numberFlag(name, value, 0, 1000, true);
         break;
       default:
         throw new SoakUsageError(`无法识别的参数：${raw}`);
@@ -658,6 +675,8 @@ export class SoakSession {
       maxHours: this.options.maxHours,
       observerMs: this.options.observerMs,
       endpoint: this.options.endpoint,
+      ...(this.options.maxFailureRate === null ? {} : { maxFailureRate: this.options.maxFailureRate }),
+      ...(this.options.minActionsPerDay === null ? {} : { minActionsPerDay: this.options.minActionsPerDay }),
     };
     if (this.observerErrors > 0) this.notes.push(`观察者 get_state 失败 ${this.observerErrors} 次（不影响事件流判定）`);
     const summary = buildSummary({

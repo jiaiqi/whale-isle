@@ -121,6 +121,8 @@ function baseOptions(overrides: Partial<SoakOptions> = {}): SoakOptions {
     endpoint: 'http://fake/mcp',
     outRoot: mkdtempSync(join(tmpdir(), 'soak-out-')),
     saveDir: null,
+    maxFailureRate: null,
+    minActionsPerDay: null,
     ...overrides,
   };
 }
@@ -201,7 +203,7 @@ describe('parseDayOpportunity', () => {
 // ---------------------------------------------------------------------------
 
 describe('parseArgs', () => {
-  it('默认值：1 天、LLM 开、观察者 30s、18080 端点、artifacts/soak', () => {
+  it('默认值：1 天、LLM 开、观察者 30s、18088 端点、artifacts/soak', () => {
     const options = parseArgs([]);
     expect(options).toMatchObject({
       days: 1,
@@ -209,7 +211,9 @@ describe('parseArgs', () => {
       onStuck: 'continue',
       maxHours: 0,
       observerMs: 30_000,
-      endpoint: 'http://127.0.0.1:18080/mcp',
+      endpoint: 'http://127.0.0.1:18088/mcp',
+      maxFailureRate: null,
+      minActionsPerDay: null,
     });
     expect(options.outRoot.endsWith(join('artifacts', 'soak'))).toBe(true);
   });
@@ -234,6 +238,15 @@ describe('parseArgs', () => {
     expect(parseArgs(['--', '--days', '3']).days).toBe(3); // pnpm 透传的 -- 也跳过
   });
 
+  it('质量门槛：--max-failure-rate 与 --min-actions-per-day', () => {
+    const options = parseArgs(['--max-failure-rate', '0.1', '--min-actions-per-day=20']);
+    expect(options.maxFailureRate).toBe(0.1);
+    expect(options.minActionsPerDay).toBe(20);
+    // 0 是合法值：失败率 0% / 动作数 0 都允许显式设置
+    expect(parseArgs(['--max-failure-rate', '0']).maxFailureRate).toBe(0);
+    expect(parseArgs(['--min-actions-per-day', '0']).minActionsPerDay).toBe(0);
+  });
+
   it('非法参数抛 SoakUsageError（退出码 2 的入口）', () => {
     const cases: string[][] = [
       ['--wat'],
@@ -244,6 +257,10 @@ describe('parseArgs', () => {
       ['--observer-ms', '-1'],
       ['--max-hours', '999'],
       ['--endpoint', 'ftp://x'],
+      ['--max-failure-rate', '1.1'],
+      ['--max-failure-rate', '-0.1'],
+      ['--min-actions-per-day', '1.5'],
+      ['--min-actions-per-day', '-1'],
       ['--days'],
       ['--days='],
     ];

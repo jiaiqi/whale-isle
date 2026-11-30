@@ -109,6 +109,51 @@ describe('buildSummary', () => {
     expect(exitCodeFor(summary)).toBe(0);
   });
 
+  it('质量门槛：失败率超限与每日动作数不足都会判未达标', () => {
+    const days = [
+      makeDay('Y1-春-16', { receipts: { completed: 5, failed: 5, timeout: 0, uncertain: 0, error: 0 } }),
+      makeDay('Y1-春-17', { receipts: { completed: 2, failed: 0, timeout: 0, uncertain: 0, error: 0 } }),
+    ];
+    const events = [
+      ...Array.from({ length: 5 }, () => ({ type: 'receipt', tool: 'travel_to', status: 'COMPLETED' })),
+      ...Array.from({ length: 5 }, () => ({ type: 'receipt', tool: 'take_items', status: 'FAILED' })),
+    ];
+    const summary = buildSummary({
+      runId: 'quality-gate',
+      startedAt: START,
+      endedAt: END,
+      options: {
+        days: 2,
+        onStuck: 'continue',
+        maxHours: 0,
+        observerMs: 0,
+        endpoint: 'http://x/mcp',
+        maxFailureRate: 0.2,
+        minActionsPerDay: 6,
+      },
+      llm: { mode: 'rule', degradedReason: '--no-llm' },
+      days,
+      stucks: [],
+      failureCounts: new Map(),
+      interrupted: false,
+      events,
+    });
+    expect(summary.quality.failureRate).toBeCloseTo(0.5, 5);
+    expect(summary.pass).toBe(false);
+    expect(summary.reasons).toEqual(expect.arrayContaining([
+      expect.stringContaining('失败率 50% 超过上限 20%'),
+      expect.stringContaining('动作数不足（< 6）：1 天（Y1-春-17(2)）'),
+    ]));
+    expect(exitCodeFor(summary)).toBe(1);
+  });
+
+  it('质量门槛未设置时不改变默认达标口径', () => {
+    const summary = summaryOf([makeDay('Y1-春-16'), makeDay('Y1-春-17')]);
+    expect(summary.options.maxFailureRate).toBeUndefined();
+    expect(summary.options.minActionsPerDay).toBeUndefined();
+    expect(summary.pass).toBe(true);
+  });
+
   it('游戏日不足、中断、2:00 遣返都会写进原因；空数据不伪造金币', () => {
     const summary = buildSummary({
       runId: 'r',

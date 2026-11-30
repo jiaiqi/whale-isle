@@ -18,6 +18,10 @@ export interface SoakRunOptions {
   maxHours: number;
   observerMs: number;
   endpoint: string;
+  /** 质量门槛：失败率上限（0–1）；缺省 = 不判 */
+  maxFailureRate?: number;
+  /** 质量门槛：每个游戏日最少动作数；缺省 = 不判 */
+  minActionsPerDay?: number;
 }
 
 export interface SoakLlmInfo {
@@ -121,6 +125,12 @@ function ratio(numerator: number, denominator: number): number | null {
   return denominator <= 0 ? null : numerator / denominator;
 }
 
+/** 当天真实回执总数（动作数；用于「半天零失败日」的样本有效性门槛） */
+function dayActionCount(day: DayRecord): number {
+  return day.receipts.completed + day.receipts.failed + day.receipts.timeout
+    + day.receipts.uncertain + day.receipts.error;
+}
+
 export function buildSummary(input: SummaryInput): SoakSummary {
   const receipts = { completed: 0, failed: 0, timeout: 0, uncertain: 0, error: 0, total: 0 };
   for (const day of input.days) {
@@ -193,6 +203,25 @@ export function buildSummary(input: SummaryInput): SoakSummary {
     reasons.push(`游戏日不足：完成 ${input.days.length}/${input.options.days}`);
   }
   if (input.stucks.length > 0) reasons.push(`卡死 ${input.stucks.length} 次`);
+  // 质量门槛（可选）：显式设置才判，避免改变历史 soak 的默认达标口径。
+  const maxFailureRate = input.options.maxFailureRate;
+  if (
+    maxFailureRate !== undefined
+    && quality.failureRate !== null
+    && quality.failureRate > maxFailureRate
+  ) {
+    reasons.push(`失败率 ${percent(quality.failureRate)} 超过上限 ${percent(maxFailureRate)}（${quality.failed}/${quality.receipts}）`);
+  }
+  const minActionsPerDay = input.options.minActionsPerDay;
+  if (minActionsPerDay !== undefined) {
+    const lowDays = input.days
+      .map((day) => ({ dayKey: day.dayKey, actions: dayActionCount(day) }))
+      .filter((day) => day.actions < minActionsPerDay);
+    if (lowDays.length > 0) {
+      const names = lowDays.slice(0, 5).map((day) => `${day.dayKey}(${day.actions})`).join('、');
+      reasons.push(`动作数不足（< ${minActionsPerDay}）：${lowDays.length} 天（${names}${lowDays.length > 5 ? '…' : ''}）`);
+    }
+  }
   if (input.llm.mode === 'llm') {
     if (moneyStart === null || moneyEnd === null || moneyEnd <= moneyStart) {
       reasons.push(`金币未增长（${money(moneyStart)} → ${money(moneyEnd)}）`);
@@ -317,6 +346,10 @@ export function renderReport(summary: SoakSummary): string {
   lines.push(`| 起止（本地时间） | ${summary.startedAt} → ${summary.endedAt}（现实 ${minutesText(summary.elapsedMs)}） |`);
   lines.push(`| 计划 / 实际游戏日 | ${options.days} / ${totals.days} |`);
   lines.push(`| BWF 端点 | \`${options.endpoint}\` |`);
+  const gateParts: string[] = [];
+  if (options.maxFailureRate !== undefined) gateParts.push(`失败率 ≤ ${percent(options.maxFailureRate)}`);
+  if (options.minActionsPerDay !== undefined) gateParts.push(`每日动作 ≥ ${options.minActionsPerDay}`);
+  if (gateParts.length > 0) lines.push(`| 质量门槛 | ${gateParts.join(' · ')} |`);
   lines.push(`| 观察者间隔 | ${options.observerMs > 0 ? `${options.observerMs}ms` : '关闭'} |`);
   lines.push(`| 卡死策略 | ${options.onStuck}${options.maxHours > 0 ? ` · 现实上限 ${options.maxHours}h` : ''} |`);
   lines.push(`| 中断 | ${summary.interrupted ? '是（Ctrl+C / 上限 / 卡死即停）' : '否'} |`);
