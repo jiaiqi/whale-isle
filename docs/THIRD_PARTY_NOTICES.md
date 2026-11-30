@@ -27,6 +27,7 @@
 | fake-indexeddb | 6.2 | Apache-2.0 | devDependencies（local-store 测试） | Dexie 内存替身 | ✅ 已登记（2026-11-28 补登） |
 | playwright-core | 1.65 | Apache-2.0 | devDependencies | Electron E2E | ✅ 已登记 |
 | ws | 8.23 | MIT | 依赖 | WebUI HTTP/WS 回环网关 | ✅ 已登记 |
+| @livliv-dev/player | 0.6.1（精确锁版） | Apache-2.0（随包附 LICENSE/NOTICE） | 依赖（desktop-host 渲染层） | V2-P3-10C：实时二维网格渲染后端（LivLivRenderer 经注入消费）。合规义务：SDK 画布自带 LivLiv 角标（不可关闭，Apache-2.0 使用即合规）；白名单样本模型仅本地使用不随包（owner D2 拍板 2026-11-30） | ✅ 已登记（2026-11-30） |
 | better-sqlite3 | 12.x | MIT | 已退役（V2-P0-03 迁移至 Node 内置 `node:sqlite`） | 原常客账本/Token 流水/点歌缓存，现由零原生依赖内置 SQLite 承接 | ✅ 已退役 |
 | fastapi / uvicorn | 0.115 / 0.34 | MIT / BSD-3-Clause | 依赖（audio-ai-worker） | 本地音频 Sidecar | ✅ 已登记 |
 | cmdk | 1.1.1 | MIT | 依赖（desktop-host UI） | ⌘K 命令面板（含 Radix Dialog 传递依赖，MIT） | ✅ 已登记 |

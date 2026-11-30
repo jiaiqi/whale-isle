@@ -32,6 +32,9 @@ importers:
 
   apps/desktop-host:
     dependencies:
+      '@livliv-dev/player':
+        specifier: 0.6.1
+        version: 0.6.1
       '@workbench/agent-harness':
         specifier: workspace:*
         version: link:../../packages/agent-harness
@@ -751,6 +754,20 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@livliv-dev/player@0.6.1':
+    resolution: {integrity: sha512-BCPlDuU8KxYkuMFQA7pSVOg2I1l95UGWdQ8pwHX7x0TfUntderasABS6yv5udvfHAtuxCXDdadJUFC35ADd3iA==}
+    peerDependencies:
+      '@mediapipe/tasks-vision': 1.1.1
+      '@pixiv/three-vrm': ^3.5.5
+      three: '>=0.170.0'
+    peerDependenciesMeta:
+      '@mediapipe/tasks-vision':
+        optional: true
+      '@pixiv/three-vrm':
+        optional: true
+      three:
+        optional: true
 
   '@malept/cross-spawn-promise@2.0.0':
     resolution: {integrity: sha512-1DpKU0Z5ThltBwjNySMC14g0CkbyhCaz9FkhxqNsZI6uAPJXFS8cMXlBKo26FJ8ZuW6S9GCMcR9IO5k2X5/9Fg==}
@@ -3515,6 +3532,8 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@livliv-dev/player@0.6.1': {}
 
   '@malept/cross-spawn-promise@2.0.0':
     dependencies:

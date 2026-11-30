@@ -7,6 +7,7 @@ export * from './squash';
 export { WebmVideoRenderer, computeFootlineLayout, pickAmbient, resolveMirrorAllowed, toPlayableAmbientClip, type AmbientManifestClip, type WebmRendererOptions } from './webm-renderer';
 export { SpritesheetRenderer, spriteFrameIndex, spriteFrameRect, type SpriteAudioController, type SpriteMetaLoader, type SpriteSurfaceFactory, type SpritesheetRendererOptions } from './spritesheet-renderer';
 export { PoseSkinRenderer, type PoseImageFactory, type PoseImageHandle, type PoseSkinRendererOptions } from './pose-skin';
+export { LivLiveRenderer, type LivLiveRendererOptions } from './livliv-renderer';
 export { findManifestClip, type ManifestClipHit } from './manifest-clip-lookup';
 export { mergePoseEffects, normalizePoseEffect, poseEffectOffsets, poseEffectSvg, type PoseEffectKind } from './pose-effects';
 export {

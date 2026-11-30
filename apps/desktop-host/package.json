@@ -85,6 +85,7 @@
     }
   },
   "dependencies": {
+    "@livliv-dev/player": "0.6.1",
     "@workbench/agent-harness": "workspace:*",
     "@workbench/character-core": "workspace:*",
     "@workbench/ecosystem-catalog": "workspace:*",

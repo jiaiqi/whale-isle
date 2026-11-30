@@ -2,9 +2,10 @@
  * pet-stage 渲染层装配（T-M1-02）：WebmVideoRenderer + alpha 穿透探针 + 拖拽甩抛。
  * 注意：webm 资产不入库（DEV_ONLY_NON_COMMERCIAL），未放置资产时舞台为透明空窗——属预期。
  */
-import { findManifestClip, createActionCooldownTable, createScriptPlayer, handleScriptEnded, mergePoseEffects, normalizePoseEffect, pickWeightedDistinct, PoseSkinRenderer, resolveMirrorAllowed, SpritesheetRenderer, toPlayableAmbientClip, WebmVideoRenderer, pickAmbient, poseEffectOffsets, poseEffectSvg, spriteFrameIndex, spriteFrameRect, type ManifestClipHit, type RendererHost, type ScriptPlayer, type SpriteAudioController, type VideoHandle } from '@workbench/pet-renderer';
+import { findManifestClip, createActionCooldownTable, createScriptPlayer, handleScriptEnded, mergePoseEffects, normalizePoseEffect, pickWeightedDistinct, PoseSkinRenderer, resolveMirrorAllowed, SpritesheetRenderer, toPlayableAmbientClip, WebmVideoRenderer, pickAmbient, poseEffectOffsets, poseEffectSvg, spriteFrameIndex, spriteFrameRect, type ManifestClipHit, type RendererHost, type ScriptPlayer, type SpriteAudioController, type VideoHandle , LivLiveRenderer, type MeshRendererHost, type LivlivPlayerFactory, type LivlivPlayerLike, type LivlivModelInfo } from '@workbench/pet-renderer';
 import { classifyAutodriveReceipt, GAME_EVENT_ACTION_MAP, RICE_LEVEL_ACTION_MAP } from '@workbench/pet-renderer/emotion-map';
 import { PetActionStateSchema, type PetActionState, type PetAvatarClip, type PetBubbleKind, type PetBubbleMood } from '@workbench/shared-protocol';
+import { Player as LivlivPlayer, PARAM_RANGES as LivlivParamRanges } from '@livliv-dev/player';
 import { ALPHA_THRESHOLD, createAlphaProbe } from './alpha-probe';
 import { bubbleTick, createBubbleLifecycle, showBubble, speakerIdle, speechResult, speechStarted, type BubbleLifecycleState } from './bubble-lifecycle';
 import { createInteractionState, DIZZY_ACTIONS, dockEdgeFor, headPat, recordShake, setAsleep, settleWorkGrudge, shouldBlockWhileAsleep, shouldEnterPowerSaver, type ShakeContext } from './interaction';
@@ -295,7 +296,7 @@ const host: RendererHost = {
 // V2-P2-11J：视频工厂抽到独立模块（E2E 要用**生产代码**验证「注册进清单的片段真的会被播出来」）
 const videoFactory = stageVideoFactory;
 
-let renderer: WebmVideoRenderer | SpritesheetRenderer | PoseSkinRenderer = new WebmVideoRenderer({ host, videoFactory });
+let renderer: WebmVideoRenderer | SpritesheetRenderer | PoseSkinRenderer | LivLiveRenderer = new WebmVideoRenderer({ host, videoFactory });
 
 /**
  * V2-P2-11C：动作剧本通道（真实软件事件 → 选剧本 → 找片段 → 播放 → 记冷却）。
@@ -656,13 +657,19 @@ async function loadCharacterManifest(id: string): Promise<void> {
       lines: poseLines ?? {},
       effects: mergePoseEffects(POSE_EFFECTS, config?.ok === true ? config.fx : undefined),
     });
-  } else if (rawManifest.renderer === 'live2d' || rawManifest.renderer === 'livliv') {
+  } else if (rawManifest.renderer === 'livliv') {
+    nextRenderer = new LivLiveRenderer({
+      host: livlivMeshHost,
+      playerFactory: livlivPlayerFactory,
+      onContextLost: () => console.warn('[pet-stage] livliv WebGL context lost（回落待 10D）'),
+    });
+  } else if (rawManifest.renderer === 'live2d') {
     // V2-P3-10B（RT2D-A1 §0.1）：未接线渲染器**显式拒绝**——旧路径的终极 else 会把
     //   'live2d' 清单静默交给 WebmVideoRenderer，把「渲染后端缺失」伪装成「换了种素材」，
     //   真机只看到角色消失而无任何日志线索。'live2d' 留给 Cubism（08C）；
-    //   'livliv' 由 V2-P3-10C 接入 LivLiveRenderer，届时本分支先于终态 else 命中。
+    //   'livliv' 已由 V2-P3-10C 接入（上方分支先于本分支命中）。
     throw new Error(
-      `[pet-stage] renderer='${rawManifest.renderer}' 尚无渲染实现（拒绝静默回落 webm）：live2d→08C / livliv→V2-P3-10C`,
+      `[pet-stage] renderer='live2d' 尚无渲染实现（拒绝静默回落 webm）：Cubism 路线见 08C`,
     );
   } else {
     nextRenderer = new WebmVideoRenderer({ host, videoFactory });
@@ -674,7 +681,12 @@ async function loadCharacterManifest(id: string): Promise<void> {
       return;
     }
     renderer.dispose();
-    for (const media of stage.querySelectorAll('video, canvas, img')) media.remove();
+    // V2-P3-10C：livliv 自家画布（data-livliv-canvas）不是旧渲染器残留——刚 swap 上来就被这里删掉
+    //   会导致「renderReady=true 但画布已脱离 DOM」（12A 时期同类坑的 fa38009 变体）
+    for (const media of stage.querySelectorAll('video, canvas, img')) {
+      if (media.hasAttribute('data-livliv-canvas')) continue;
+      media.remove();
+    }
     renderer = nextRenderer;
     // V2-P2-11D：渲染器实例换了 → 重新订阅「片段播完」（旧实例的订阅随 dispose 失效）
     subscribeRendererEnded();
@@ -861,6 +873,9 @@ function playManifestClipHit(hit: ManifestClipHit): void {
     void renderer.playPose(hit.clip.clipId).catch(() => undefined);
   } else if (renderer instanceof WebmVideoRenderer) {
     void renderer.playClip(hit.clip, hit.action).catch(() => undefined);
+  } else if (renderer instanceof LivLiveRenderer) {
+    // livliv：命中槽位 = 语义动作（meshModel.motions 映射）；未映射由渲染器显式拒绝（catch 吞掉防中断链路）
+    void renderer.play(hit.action ?? 'idle').catch(() => undefined);
   } else {
     void renderer.playClip(hit.clip).catch(() => undefined);
   }
@@ -879,6 +894,8 @@ function playPreviewRequest(detail: { action: string; clipId: string | null; cha
     const ambientEntry = manifest.ambientPool.find((c) => c.clipId === picked.clipId);
     if (renderer instanceof PoseSkinRenderer) {
       void renderer.playPose(picked.clipId).then(() => { lastPoseName = picked.clipId; }).catch(() => undefined);
+    } else if (renderer instanceof LivLiveRenderer) {
+      // livliv PoC：闲时呼吸/眨眼由 SDK idle 自演（RT2D-G §6「闲时不是花活」），氛围池不进
     } else if (ambientEntry !== undefined) {
       // ★ V2-P2-11W：复用共享补齐规则（与 11V 空闲链、11U 精确预览同一份 `toPlayableAmbientClip`）
       void renderer.playClip(toPlayableAmbientClip(ambientEntry)).catch(() => undefined);
@@ -1405,6 +1422,64 @@ function samplePoseImageAlpha(img: HTMLImageElement, vx: number, vy: number): nu
 }
 
 /** 同步采样舞台局部坐标 (vx, vy) 处的像素 alpha；越界或读图失败统一返回 0（透明不可拖）。 */
+/**
+ * V2-P3-10C：LivLiveRenderer 注入面（RT2D-G §4）——真实 `@livliv-dev/player` Player 在本文件构造
+ * （渲染器包无 DOM lib），画布由宿主创建并挂进 #stage。
+ *
+ * 诚实边界：SDK 画布**自带 LivLiv 角标且不可关闭**（API.md "The mark"，Apache-2.0 使用 SDK 的合规义务）；
+ * `preserveDrawingBuffer` 由 SDK 内部开启 → alpha 探针可经 drawImage 回读 WebGL 像素。
+ */
+let livlivCanvas: HTMLCanvasElement | null = null;
+const livlivMeshHost: MeshRendererHost = {
+  mountCanvas(size) {
+    livlivCanvas?.remove();
+    const canvas = document.createElement('canvas');
+    canvas.width = size.width;
+    canvas.height = size.height;
+    canvas.style.position = 'absolute';
+    canvas.style.left = '0';
+    canvas.style.top = '0';
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    canvas.dataset.livlivCanvas = '1';
+    stage.appendChild(canvas);
+    livlivCanvas = canvas;
+    return canvas;
+  },
+  detachCanvas() {
+    livlivCanvas?.remove();
+    livlivCanvas = null;
+  },
+  applyLayout(layout) {
+    // 画布 CSS 已铺满舞台；宽度/高度跟随舞台盒（SDK 逐帧读 canvas 尺寸）
+    if (livlivCanvas !== null) {
+      livlivCanvas.width = Math.round(layout.width);
+      livlivCanvas.height = Math.round(layout.height);
+    }
+  },
+  applySquash(pose) {
+    // 与 webm/sprite 同一落点：#stage 变换（canvas 是 stage 子元素，随舞台缩放）
+    stage.style.transformOrigin = '50% 100%';
+    stage.style.transform = `scale(${pose.scaleX}, ${pose.scaleY})`;
+  },
+  setDevBadge(text) {
+    badgeEl.textContent = text;
+    badgeEl.style.display = text === null ? 'none' : 'block';
+  },
+};
+const livlivPlayerFactory: LivlivPlayerFactory = (canvas, options) => {
+  if (!(LivlivPlayer.isSupported())) throw new Error('WebGL2 不可用（LivLiv Player.isSupported()=false）');
+  const player = new LivlivPlayer(canvas as HTMLCanvasElement, {
+    idle: true,
+    followPointer: options.followPointer ? 'page' : false,
+    autoplay: true,
+    renderWhenHidden: false,
+  });
+  // 结构化边界：SDK Params 含方法，注入面只需要可写数值键（12A 注入模式同款，接缝处一次性收窄）
+  const playerLike = player as unknown as LivlivPlayerLike & { params: Record<string, number> };
+  return { player: playerLike, parameterRanges: LivlivParamRanges as unknown as Record<string, [number, number]> };
+};
+
 function sampleAlphaAtStage(vx: number, vy: number): number {
   if (vx < 0 || vy < 0 || vx >= BASE_STAGE.width || vy >= BASE_STAGE.height) return 0;
   const video = activeMediaOf<HTMLVideoElement>('video');
@@ -1419,13 +1494,23 @@ function sampleAlphaAtStage(vx: number, vy: number): number {
   }
   const sprite = activeMediaOf<HTMLCanvasElement>('canvas');
   if (sprite !== null) {
-    const ctx = sprite.getContext('2d');
-    if (ctx === null) return 0;
     const px = Math.round(vx * sprite.width / BASE_STAGE.width);
     const py = Math.round(vy * sprite.height / BASE_STAGE.height);
     if (px < 0 || py < 0 || px >= sprite.width || py >= sprite.height) return 0;
+    const ctx = sprite.getContext('2d');
+    if (ctx !== null) {
+      try {
+        return ctx.getImageData(px, py, 1, 1).data[3] ?? 0;
+      } catch {
+        return 0;
+      }
+    }
+    // V2-P3-10C：WebGL 画布（livliv）没有 2d context → 经离屏探针 drawImage 回读
+    //   （SDK preserveDrawingBuffer:true 使 drawImage 可靠；首帧前 alpha=0 属正常穿透）
     try {
-      return ctx.getImageData(px, py, 1, 1).data[3] ?? 0;
+      probeCtx?.clearRect(0, 0, 1, 1);
+      probeCtx?.drawImage(sprite, px, py, 1, 1, 0, 0, 1, 1);
+      return probeCtx?.getImageData(0, 0, 1, 1).data[3] ?? 0;
     } catch {
       return 0;
     }
@@ -2124,6 +2209,18 @@ void bridge.appMeta().then((meta) => {
       playAction: (action: PetActionState) => safePlayAction(action),
       // V2-P2-11D REAL-DEVICE 验收探针：读回真实结束信号（DOM ended / 末帧到达）
       endedEvents: () => endedProbeLog.map((event) => ({ ...event })),
+      // V2-P3-10C：livliv 渲染报告探针（load/首帧/capabilities/motionCompletion；非 livliv 角色返回 null）
+      livlivReport: () => (renderer instanceof LivLiveRenderer ? renderer.getReport() : null),
+      livlivPose: () => (renderer instanceof LivLiveRenderer ? { ...renderer.getPose(), eyeLOpenMinRecent: renderer.getEyeLOpenMinRecent() } : null),
+      livlivExpressions: () => (renderer instanceof LivLiveRenderer ? renderer.getExpressionIds() : []),
+      alphaState: () => probe.state(),
+      applyLivlivCommand: (command: unknown) => {
+        if (renderer instanceof LivLiveRenderer) {
+          renderer.applyCommand(command as Parameters<LivLiveRenderer['applyCommand']>[0]);
+          return true;
+        }
+        return false;
+      },
       resetEndedEvents: () => {
         endedProbeLog.length = 0;
       },
@@ -2271,7 +2368,11 @@ const ambientLoop = setInterval(() => {
     //   ★ **不改变既有 11 个语义槽位的权重**：这里只播单条，**不往任何既有槽位里加片段**。
     //   ★ 氛围片段不是剧本片段 → 播完不得触发剧本续播（同 `playAmbientClip` 的纪律）。
     activeScriptId = null;
-    void renderer.playClip(toPlayableAmbientClip(picked.item)).catch(() => undefined);
+    if (renderer instanceof LivLiveRenderer) {
+      // livliv PoC：剧本片段语义未映射（10F）——如实跳过，不冒充播放
+    } else {
+      void renderer.playClip(toPlayableAmbientClip(picked.item)).catch(() => undefined);
+    }
     lastAmbientClipId = clipId;
     ambientCooldown.markPlayed(clipId, now, AMBIENT_COOLDOWN_MS);
   }
