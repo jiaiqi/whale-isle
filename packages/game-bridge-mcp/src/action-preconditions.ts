@@ -88,9 +88,10 @@ export function parseBackpackItems(stateRaw: string): string[] | null {
     const withoutSuffix = withoutIndex
       .replace(/（[^）]*）/g, '')
       .replace(/\[[^\]]*\]/g, '')
+      .replace(/【[^】]*】/g, '')
       .replace(/\s+x\d+\s*$/i, '')
       .trim();
-    const normalized = normalizeItemName(withoutSuffix);
+    const normalized = normalizeItemName(withoutSuffix).replace(/\s+x\d+\s*$/i, '').trim();
     if (normalized !== '') names.push(normalized);
   }
   return names.length > 0 ? names : null;
@@ -105,7 +106,7 @@ function edibleItems(stateRaw: string): string[] {
     const line = rawLine.trim();
     if (!/可食用|\+\d+\s*体力/.test(line)) continue;
     const name = line.replace(/^\d+\s*[:：]\s*/, '').split(/[\[（(【]/)[0]?.trim() ?? '';
-    const normalized = normalizeItemName(name);
+    const normalized = normalizeItemName(name).replace(/\s+x\d+\s*$/i, '').trim();
     if (normalized !== '' && !names.includes(normalized)) names.push(normalized);
   }
   return names;

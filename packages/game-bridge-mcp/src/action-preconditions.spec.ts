@@ -28,6 +28,10 @@ const STATE_WITH_QUALITY = STATE.replace(
   '7: 花椰菜 x3\n9: 太阳鱼 金星 [可食用 +23体力]【留着：社区中心“河鱼”要交】',
 );
 const STATE_SHOP = STATE.replace('无（可以自由行动）', '商店界面（Shop）');
+const STATE_FISH_QTY = STATE.replace(
+  '7: 花椰菜 x3',
+  '7: 花椰菜 x3\n10: 沙丁鱼 x3【留着：社区中心“河鱼”要交】 [可食用 +30体力]',
+);
 
 function check(tool: string, args: Record<string, unknown>, overrides: Partial<Parameters<typeof checkActionPreconditions>[0]> = {}) {
   return checkActionPreconditions({ tool, args, stamina: 98, staminaMax: 270, stateRaw: STATE, ...overrides });
@@ -132,6 +136,12 @@ describe('工具/物品前置', () => {
     expect(r.ok).toBe(false);
     expect(r.reason).toContain('背包里现有可食用');
     expect(r.reason).toContain('野山葵');
+  });
+
+  it('带数量与【留着】注释的可食用物品仍能精确匹配', () => {
+    expect(parseBackpackItems(STATE_FISH_QTY)).toContain('沙丁鱼');
+    expect(check('eat', { item: '沙丁鱼' }, { stateRaw: STATE_FISH_QTY }).ok).toBe(true);
+    expect(check('give_gift', { npc: '乔迪', item: '沙丁鱼' }, { stateRaw: STATE_FISH_QTY }).ok).toBe(true);
   });
 
   it('give_gift 拒绝时给出可行动选项，而不是只报“没有”', () => {
