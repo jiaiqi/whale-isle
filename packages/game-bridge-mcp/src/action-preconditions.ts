@@ -20,8 +20,12 @@ export interface ActionPreconditionInput {
   args: Record<string, unknown>;
   stamina: number;
   staminaMax: number;
-  /** get_state 原文；用于读取 `## 背包` 段。缺段时不判物品。 */
+  /** get_state 原文；用于读取 `## 背包` / `## 当前界面` 段。 */
   stateRaw: string;
+  /** 当前地点（parseGameState.location），用于商店营业时间判断 */
+  location?: string;
+  /** 当前游戏时钟（第1年春7日 18:50），用于商店营业时间判断 */
+  clock?: string;
 }
 
 export interface ActionPreconditionResult {
@@ -127,6 +131,38 @@ function textArg(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+/** 商店营业时间（保守表：只覆盖确定常见店；不在表里的地点一律放行） */
+const SHOP_HOURS: Record<string, { open: number; close: number }> = {
+  Blacksmith: { open: 9 * 60, close: 16 * 60 },
+  Saloon: { open: 12 * 60, close: 24 * 60 },
+  SeedShop: { open: 9 * 60, close: 17 * 60 },
+  AnimalShop: { open: 9 * 60, close: 18 * 60 },
+  ScienceHouse: { open: 9 * 60, close: 20 * 60 },
+  FishShop: { open: 9 * 60, close: 17 * 60 },
+  Hospital: { open: 9 * 60, close: 15 * 60 },
+  JojaMart: { open: 9 * 60, close: 23 * 60 },
+};
+
+/** 从 `第1年春7日 18:50` 取当日分钟；解析失败返回 null */
+function clockMinutes(clock: string | undefined): number | null {
+  if (clock === undefined) return null;
+  const match = /(\d{1,2}):(\d{2})/.exec(clock);
+  if (match === null) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return null;
+  return hour * 60 + minute;
+}
+
+/** 工具/武器/任务物品不能出货：只做明显名字匹配，未知物品放行 */
+const NON_SHIPPABLE_RE = /(剑|斧头|锄头|十字镐|镐|镰刀|鱼竿|钓竿|喷壶|水壶|弹弓|工具|武器)/;
+
+/** 当前是否停在“无（可以自由行动）”界面 */
+function isFreeActionScreen(stateRaw: string): boolean {
+  const ui = sectionOf(stateRaw, '## 当前界面') ?? '';
+  return /无（可以自由行动）|^\s*无\s*$/m.test(ui.trim());
+}
+
 export function checkActionPreconditions(input: ActionPreconditionInput): ActionPreconditionResult {
   const { tool, args, stamina, staminaMax, stateRaw } = input;
   const ratio = staminaMax > 0 ? stamina / staminaMax : 1;
@@ -168,7 +204,38 @@ export function checkActionPreconditions(input: ActionPreconditionInput): Action
     }
   }
 
-  // 2) 箱子前置：没有箱子时 tidy_backpack/list_chests 必然失败；先 craft + place。
+  // 2) 商店流程前置：buy 必须先 open_shop；open_shop 在确定关门时段直接拒绝。
+  if (tool === 'buy' && isFreeActionScreen(stateRaw)) {
+    return { ok: false, reason: '当前没有打开商店：先 open_shop，再 buy；别在自由行动界面直接买' };
+  }
+  if (tool === 'open_shop') {
+    const loc = input.location ?? '';
+    const key = Object.keys(SHOP_HOURS).find((name) => loc.includes(name));
+    const minutes = clockMinutes(input.clock);
+    if (key !== undefined && minutes !== null) {
+      const hours = SHOP_HOURS[key] as { open: number; close: number };
+      if (minutes < hours.open || minutes >= hours.close) {
+        const fmt = (value: number): string => `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
+        return {
+          ok: false,
+          reason: `${key} 营业 ${fmt(hours.open)}-${fmt(hours.close)}，现在 ${fmt(minutes)}：先做别的或 wait 到开门，别在关门时开店`,
+        };
+      }
+    }
+  }
+  // 3) 出货前置：工具/武器/任务物品不能出货（按明显名字拦，未知物品放行）。
+  if (tool === 'ship_items') {
+    const raw = args['item'] ?? args['items'];
+    const names = Array.isArray(raw)
+      ? raw.map((item) => String(item))
+      : String(raw ?? '').split(/[，,、]/);
+    const bad = names.map((name) => name.trim()).find((name) => name !== '' && NON_SHIPPABLE_RE.test(name));
+    if (bad !== undefined) {
+      return { ok: false, reason: `「${bad}」是工具/武器/任务物品，不能出货：先留在背包，别放进出货箱` };
+    }
+  }
+
+  // 4) 箱子前置：没有箱子时 tidy_backpack/list_chests 必然失败；先 craft + place。
   if (tool === 'tidy_backpack' || tool === 'list_chests') {
     const chest = sectionOf(stateRaw, '## 箱子') ?? '';
     if (/还没有放过箱子|没有箱子|无箱子|农场上没有箱子/.test(chest) || stateRaw.includes('农场上没有箱子')) {
@@ -179,7 +246,7 @@ export function checkActionPreconditions(input: ActionPreconditionInput): Action
     }
   }
 
-  // 3) 工具/物品前置：背包段缺失时无法判断 → 放行（宁可漏拦不可误拦）。
+  // 5) 工具/物品前置：背包段缺失时无法判断 → 放行（宁可漏拦不可误拦）。
   const items = parseBackpackItems(stateRaw);
   if (items === null) return { ok: true };
 

@@ -671,6 +671,8 @@ export class AutodriveRunner {
           stamina: state.stamina,
           staminaMax: state.staminaMax,
           stateRaw: rawStateText,
+          location: state.location,
+          clock: state.gameClock,
         });
         if (!precondition.ok) {
           const summary = `失败：前置校验：${precondition.reason ?? ''}`;

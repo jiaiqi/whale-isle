@@ -1450,7 +1450,7 @@ describe('objectiveDone 闭环（T-M6-57）', () => {
     const events: AutodriveEvent[] = [];
     const impl = async (_url: unknown, init?: { body?: string }): Promise<Response> => {
       const tool = (JSON.parse(init?.body ?? '{}') as { params: { name: string } }).params.name;
-      const text = tool === 'get_state' ? STATE_OK : '成功：买到了鱼竿';
+      const text = tool === 'get_state' ? STATE_OK : '成功：浇好了';
       return { text: async () => JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ text }], isError: false } }) } as unknown as Response;
     };
     let donePending: string | null = '去鱼店买鱼竿';
@@ -1462,7 +1462,7 @@ describe('objectiveDone 闭环（T-M6-57）', () => {
     (runner.client as unknown as { fetchImpl: typeof fetch }).fetchImpl = impl as unknown as typeof fetch;
     runner.setPlanner({
       name: 'llm-test',
-      decide: async () => ({ kind: 'act', tool: 'buy', args: { item: '鱼竿' }, intent: '买鱼竿' }),
+      decide: async () => ({ kind: 'act', tool: 'water_crops', args: {}, intent: '浇水' }),
       setObjective: () => undefined,
       hasObjective: () => false,
       consumeObjectiveDone: () => { const value = donePending; donePending = null; return value; },
@@ -1501,7 +1501,7 @@ describe('objectiveDone 闭环（T-M6-57）', () => {
     const events: AutodriveEvent[] = [];
     const impl = async (_url: unknown, init?: { body?: string }): Promise<Response> => {
       const tool = (JSON.parse(init?.body ?? '{}') as { params: { name: string } }).params.name;
-      const text = tool === 'get_state' ? STATE_OK : '失败：钱不够';
+      const text = tool === 'get_state' ? STATE_OK : '失败：没有水壶';
       const isError = tool !== 'get_state';
       return { text: async () => JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ text }], isError } }) } as unknown as Response;
     };
@@ -1515,7 +1515,7 @@ describe('objectiveDone 闭环（T-M6-57）', () => {
     (runner.client as unknown as { fetchImpl: typeof fetch }).fetchImpl = impl as unknown as typeof fetch;
     runner.setPlanner({
       name: 'llm-test',
-      decide: async () => ({ kind: 'act', tool: 'buy', args: { item: '鱼竿' }, intent: '买鱼竿' }),
+      decide: async () => ({ kind: 'act', tool: 'water_crops', args: {}, intent: '浇水' }),
       setObjective: () => undefined,
       hasObjective: () => false,
       consumeObjectiveDone: () => { const value = donePending; donePending = null; return value; },

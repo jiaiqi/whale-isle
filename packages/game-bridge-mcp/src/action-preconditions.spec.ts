@@ -27,6 +27,7 @@ const STATE_WITH_QUALITY = STATE.replace(
   '7: 花椰菜 x3',
   '7: 花椰菜 x3\n9: 太阳鱼 金星 [可食用 +23体力]【留着：社区中心“河鱼”要交】',
 );
+const STATE_SHOP = STATE.replace('无（可以自由行动）', '商店界面（Shop）');
 
 function check(tool: string, args: Record<string, unknown>, overrides: Partial<Parameters<typeof checkActionPreconditions>[0]> = {}) {
   return checkActionPreconditions({ tool, args, stamina: 98, staminaMax: 270, stateRaw: STATE, ...overrides });
@@ -77,7 +78,7 @@ describe('体力安全护栏', () => {
     }
     expect(check('travel_to', { location: 'FarmHouse' }, { stamina: 0, staminaMax: 270 }).ok).toBe(true);
     expect(check('eat', { item: '野山葵' }, { stamina: 0, staminaMax: 270, stateRaw: STATE_WITH_FOOD }).ok).toBe(true);
-    expect(check('buy', { item: '面包' }, { stamina: 0, staminaMax: 270 }).ok).toBe(true);
+    expect(check('buy', { item: '面包' }, { stamina: 0, staminaMax: 270, stateRaw: STATE_SHOP }).ok).toBe(true);
   });
 
   it('体力 ≤10% 拦截钓鱼，>10% 放行', () => {
@@ -139,6 +140,26 @@ describe('工具/物品前置', () => {
     expect(r.reason).toContain('背包里现有可送');
     expect(r.reason).toContain('花椰菜');
     expect(r.reason).toContain('任务需求');
+  });
+
+  it('buy 在自由行动界面直接拒绝；商店界面放行', () => {
+    expect(check('buy', { item: '面包' }).ok).toBe(false);
+    expect(check('buy', { item: '面包' }).reason).toContain('open_shop');
+    const shop = STATE.replace('无（可以自由行动）', '商店界面（Shop）');
+    expect(check('buy', { item: '面包' }, { stateRaw: shop }).ok).toBe(true);
+  });
+
+  it('ship_items 拒绝工具/武器/任务物品，普通物品放行', () => {
+    expect(check('ship_items', { item: '生锈的剑' }).ok).toBe(false);
+    expect(check('ship_items', { item: '生锈的剑' }).reason).toContain('不能出货');
+    expect(check('ship_items', { items: ['木材', '石头'] }).ok).toBe(true);
+  });
+
+  it('open_shop 在确定关门时段拒绝，营业时段放行', () => {
+    expect(check('open_shop', {}, { location: 'Blacksmith', clock: '第1年春7日 18:50' }).ok).toBe(false);
+    expect(check('open_shop', {}, { location: 'Blacksmith', clock: '第1年春7日 10:00' }).ok).toBe(true);
+    expect(check('open_shop', {}, { location: 'Saloon', clock: '第1年春7日 18:50' }).ok).toBe(true);
+    expect(check('open_shop', {}, { location: 'UnknownShop', clock: '第1年春7日 23:00' }).ok).toBe(true);
   });
 
   it('背包物品名会剥掉 [可食用] 注释', () => {

@@ -62,12 +62,12 @@ function fakeBwf(handler: (tool: string) => McpReply): typeof fetch {
   }) as unknown as typeof fetch;
 }
 
-function stateText(clock: string, extra: { weather?: string; money?: number; stamina?: number } = {}): string {
+function stateText(clock: string, extra: { weather?: string; money?: number; stamina?: number; menu?: string } = {}): string {
   return `## 基本状态
 时间：${clock}，天气：${extra.weather ?? '晴'}，明天天气：晴
 金钱：${extra.money ?? 640}g  体力：${extra.stamina ?? 270}/270  生命：100/100
 ## 当前界面
-无（可以自由行动）
+${extra.menu ?? '无（可以自由行动）'}
 ## 位置
 地点：Farm（泡泡湾农场），室外
 ## 背包
@@ -539,8 +539,15 @@ describe('SoakSession', () => {
   it('完整 1 个游戏日：闭环全勾、报告达标、退出码 0', async () => {
     const options = baseOptions();
     let slept = false;
+    let shopOpen = false;
     const adapter = new StardewAdapter(options.endpoint, fakeBwf((tool) => {
-      if (tool === 'get_state') return { text: stateText(slept ? DAY17 : DAY16) };
+      if (tool === 'get_state') {
+        return { text: stateText(slept ? DAY17 : DAY16, shopOpen ? { menu: '商店界面（Shop）' } : {}) };
+      }
+      if (tool === 'open_shop') {
+        shopOpen = true;
+        return { text: '商店已打开' };
+      }
       if (tool === 'sleep') {
         slept = true;
         return { text: '睡了一觉，第 17 天' };
@@ -552,6 +559,7 @@ describe('SoakSession', () => {
       { tool: 'water_crops' },
       { tool: 'harvest_crops' },
       { tool: 'ship_items' },
+      { tool: 'open_shop' },
       { tool: 'buy', args: { item: '防风草种子' } },
       { tool: 'plant_seeds' },
       { tool: 'sleep' },
