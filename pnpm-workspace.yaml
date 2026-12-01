@@ -9,6 +9,10 @@ packages:
   - "tools/*"
 # 注意：mods/ 为 C# SMAPI Mod（dotnet 构建），不纳入 pnpm 工作区
 
+# 安全覆盖：cross-spawn <7.1.0 有 Windows 命令注入（GHSA-ghv9-86vm-4v8m，critical）
+overrides:
+  cross-spawn: 7.1.0
+
 # 允许运行安装脚本的依赖（原生模块/构建工具）
 allowBuilds:
   '@parcel/watcher': true
