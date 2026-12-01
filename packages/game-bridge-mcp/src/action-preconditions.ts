@@ -34,6 +34,8 @@ export interface ActionPreconditionResult {
 export const STAMINA_GUARD_RATIO = 0.25;
 
 const HEAVY_STAMINA_TOOLS = new Set(['clear_area', 'explore_mine']);
+/** 体力为 0 时一律不做的耗体动作（先 eat/sleep，走路/对话/买卖仍允许） */
+const ZERO_STAMINA_TOOLS = new Set(['clear_area', 'explore_mine', 'use_tool', 'fish', 'water_crops', 'fight']);
 
 /** use_tool 的 tool 参数 → 背包里应出现的工具名（一个工具可对应多个中文名） */
 const TOOL_NAMES: Record<string, readonly string[]> = {
@@ -130,6 +132,18 @@ export function checkActionPreconditions(input: ActionPreconditionInput): Action
   const ratio = staminaMax > 0 ? stamina / staminaMax : 1;
 
   // 1) 体力安全护栏：只拦会继续大量耗体力、且在低体力下风险最高的动作。
+  if (stamina <= 0 && ZERO_STAMINA_TOOLS.has(tool)) {
+    return {
+      ok: false,
+      reason: `体力已经 0/${staminaMax}：${tool} 会继续耗体力，先 eat 或回家 sleep；走路/对话/买卖仍可做`,
+    };
+  }
+  if (ratio <= 0.10 && tool === 'fish') {
+    return {
+      ok: false,
+      reason: `体力只剩 ${stamina}/${staminaMax}（≤10%）：钓鱼会继续耗体力，先 eat/回家 sleep，别把体力钓到 0`,
+    };
+  }
   if (ratio <= STAMINA_GUARD_RATIO) {
     if (HEAVY_STAMINA_TOOLS.has(tool)) {
       return {

@@ -54,6 +54,7 @@ import { readVaultKey } from './provider-vault';
 import { pushBwfPlayerInControl } from './bwf-settings'; // T-M6-73 临时接管同步到游戏侧
 import { currentPersonaPrompt, currentPersonaReflex } from './character-persona'; // T-M6-21 多角色口吻与 persona-brain 雷区钩子
 import { createTokenMeter, riceBudgetBlockReason } from './token-meter';
+import { chatWithRetry } from './chat-retry';
 import { dayKeyOf, type MemoryHost } from './memory-host';
 import {
   buildDirectiveSystemPrompt,
@@ -407,13 +408,13 @@ export function createAutodriveHost(
       ...(config?.gatewayFailureGraceMs === undefined ? {} : { gatewayFailureGraceMs: config.gatewayFailureGraceMs }),
       chat: (slot, messages, opts) => {
         assertRiceBudget(slot);
-        return plannerGateway.chat(slot as never, messages, {
+        return chatWithRetry(() => plannerGateway.chat(slot as never, messages, {
           maxTokens: opts?.maxTokens,
           signal: AbortSignal.timeout(plannerTimeoutMs),
         }).catch((error: unknown) => {
           console.error('[llm-planner] gateway.chat 失败:', error instanceof Error ? error.message : String(error));
           throw error;
-        });
+        }), { retries: 2 });
       },
       recentReceipts,
       guides: initialGuides,
@@ -657,11 +658,13 @@ export function createAutodriveHost(
             : `\n\n【你刚刚接下主人的多步目标：「${order.objective}」，会持续去做直到完成。】`;
       const base = memoryContext === '' ? personaSystemPrompt() : `${personaSystemPrompt()}\n\n${memoryContext}\n（以上是你的长期记忆；回答时自然地使用，不要编造记忆里没有的事）`;
       const system = ackHint === '' ? base : `${base}\n${ackHint}`;
+      const gw = gateway;
+      if (gw === null) return { ok: false, error: '模型网关未就绪' };
       assertRiceBudget('MAIN_PERSONA_BRAIN');
-      const receipt = await gateway.chat('MAIN_PERSONA_BRAIN', [
+      const receipt = await chatWithRetry(() => gw.chat('MAIN_PERSONA_BRAIN', [
         { role: 'system', content: system },
         { role: 'user', content: text },
-      ], { maxTokens: 260 });
+      ], { maxTokens: 260 }), { retries: 2 });
       const replyVisible = stripVisible(receipt.content);
       broadcastCurrent({ type: 'receipt', tool: 'chat_reply', status: 'COMPLETED', summary: replyVisible } as AutodriveEvent);
       if (replyVisible !== '') speak({ text: replyVisible, scene: 'normal' });
@@ -1151,10 +1154,10 @@ export function createAutodriveHost(
         slot,
         chat: (requestedSlot, messages, opts) => {
           assertRiceBudget(String(requestedSlot));
-          return gateway!.chat(requestedSlot as never, messages, { maxTokens: opts?.maxTokens }).catch((error: unknown) => {
+          return chatWithRetry(() => gateway!.chat(requestedSlot as never, messages, { maxTokens: opts?.maxTokens }).catch((error: unknown) => {
             console.error('[coop-planner] gateway.chat 失败:', error instanceof Error ? error.message : String(error));
             throw error;
-          });
+          }), { retries: 2 });
         },
         ...(plannerOptions.fallbackPlanner === undefined ? {} : { fallbackPlanner: plannerOptions.fallbackPlanner }),
         ...(plannerOptions.toolWhitelist === undefined ? {} : { toolWhitelist: plannerOptions.toolWhitelist }),
@@ -1199,21 +1202,23 @@ export function createAutodriveHost(
       runner = createRunner();
     },
     async completeForCoop(slot, system, user, maxTokens = 400) {
-      if (gateway === null) return null;
+      const gw = gateway;
+      if (gw === null) return null;
       assertRiceBudget(slot);
-      const receipt = await gateway.chat(slot, [
+      const receipt = await chatWithRetry(() => gw.chat(slot, [
         { role: 'system', content: system },
         { role: 'user', content: user },
-      ], { maxTokens });
+      ], { maxTokens }), { retries: 2 });
       return {
         content: receipt.content,
         tokensUsed: receipt.usage.inputTokens + receipt.usage.outputTokens,
       };
     },
     async chatViaGateway(slot, messages, opts) {
-      if (gateway === null) return null;
+      const gw = gateway;
+      if (gw === null) return null;
       assertRiceBudget(slot);
-      const receipt = await gateway.chat(slot, messages, opts);
+      const receipt = await chatWithRetry(() => gw.chat(slot, messages, opts), { retries: 2 });
       return { content: receipt.content, modelId: receipt.route.modelId };
     },
   };

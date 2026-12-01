@@ -68,6 +68,22 @@ describe('体力安全护栏', () => {
     const justAbove = Math.ceil(270 * STAMINA_GUARD_RATIO) + 1;
     expect(check('clear_area', {}, { stamina: justAbove, staminaMax: 270 }).ok).toBe(true);
   });
+
+  it('体力 0 时拦截所有耗体动作，但走路/对话/买卖/吃仍可做', () => {
+    for (const tool of ['fish', 'water_crops', 'use_tool', 'clear_area', 'explore_mine', 'fight']) {
+      const r = check(tool, {}, { stamina: 0, staminaMax: 270 });
+      expect(r.ok, tool).toBe(false);
+      expect(r.reason, tool).toContain('体力已经 0/270');
+    }
+    expect(check('travel_to', { location: 'FarmHouse' }, { stamina: 0, staminaMax: 270 }).ok).toBe(true);
+    expect(check('eat', { item: '野山葵' }, { stamina: 0, staminaMax: 270, stateRaw: STATE_WITH_FOOD }).ok).toBe(true);
+    expect(check('buy', { item: '面包' }, { stamina: 0, staminaMax: 270 }).ok).toBe(true);
+  });
+
+  it('体力 ≤10% 拦截钓鱼，>10% 放行', () => {
+    expect(check('fish', {}, { stamina: 20, staminaMax: 270 }).ok).toBe(false);
+    expect(check('fish', {}, { stamina: 40, staminaMax: 270 }).ok).toBe(true);
+  });
 });
 
 describe('工具/物品前置', () => {
